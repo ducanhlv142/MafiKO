@@ -108,38 +108,6 @@ export function parseBackup(text: string): FinanceBackup {
             categoryRecords
         );
 
-    // Temporary compatibility gate.
-    // Remove when dynamic categories are fully integrated.
-
-    const defaults = createDefaultCategories();
-
-    const isDefaultCatalog =
-        categoryRecords.length === defaults.length &&
-
-        defaults.every(expected =>
-
-            categoryRecords.some(current =>
-
-                current.id === expected.id &&
-
-                current.kind === expected.kind &&
-
-                current.name === expected.name &&
-
-                current.archived === expected.archived &&
-
-                current.parentId === expected.parentId
-            )
-        );
-
-    if (!isDefaultCatalog) {
-
-        throw new DomainError(
-            "INVALID_BACKUP",
-            "Danh mục tùy chỉnh chưa được hỗ trợ trong phiên bản này."
-        );
-    }
-
     if (
         !Array.isArray(data.savingsPlans) ||
         !Array.isArray(data.savingsMovements)

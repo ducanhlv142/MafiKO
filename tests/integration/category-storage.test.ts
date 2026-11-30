@@ -206,7 +206,9 @@ describe("Category Persistence", () => {
         ).toThrow();
     });
 
-    it("blocks custom catalog activation before financial integration", () => {
+    it("restores custom categories after financial integration", async () => {
+
+        db = await openDatabase();
 
         const fixture = makeFinanceFixture();
 
@@ -217,12 +219,37 @@ describe("Category Persistence", () => {
             "food"
         );
 
-        expect(() =>
-            parseBackup(
-                JSON.stringify(fixture)
-            )
-        ).toThrow(
-            "Danh mục tùy chỉnh chưa được hỗ trợ"
+        const custom = fixture.categories[
+            fixture.categories.length - 1
+        ];
+
+        fixture.transactions[0].categoryId =
+            custom.id;
+
+        const parsed = parseBackup(
+            JSON.stringify(fixture)
         );
+
+        await restoreBackup(
+            db,
+            parsed
+        );
+
+        const current = await createBackup(db);
+
+        expect(current.categories)
+            .toContainEqual(custom);
+
+        expect(
+            current.transactions.find(
+                t => t.id === "tx-food"
+            )?.categoryId
+        ).toBe(custom.id);
+
+        expect(
+            buildFinanceOverview(current)
+                .currencyTotals[0]
+                .netWorthMinor
+        ).toBe(-5852);
     });
 });

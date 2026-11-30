@@ -83,7 +83,8 @@ export function commitCsvImport(
 
                 const result = prepareCsvImport(
                     content,
-                    backup.accounts
+                    backup.accounts,
+                    backup.categories
                 );
 
                 if (result.errors.length > 0) {

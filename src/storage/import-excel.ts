@@ -3,8 +3,11 @@ import type { FinanceBackup } from "./backup";
 import type { ImportRow } from "./import-csv";
 import type { Transaction } from "../domain/finance/transaction";
 import type { Transfer } from "../domain/finance/transfer";
+import { createCategoryCatalog } from
+    "../domain/finance/category-catalog.js";
 
-import { categories } from "../domain/finance/category.js";
+import { resolveImportedCategory } from
+    "../domain/finance/category-exchange.js";
 import { parseBackup } from "./restore.js";
 import { detectDuplicates } from "./detect-duplicates.js";
 
@@ -98,6 +101,35 @@ export async function prepareExcelImport(
         "Tiền tệ", "Nội dung",
     ];
 
+    const extraHeader =
+        transactionsSheet
+            .getRow(1)
+            .getCell(10)
+            .value;
+
+    const hasCategoryId =
+        extraHeader === "ID danh mục";
+
+    if (
+
+        extraHeader !== null &&
+
+        extraHeader !== undefined &&
+
+        extraHeader !== "" &&
+
+        !hasCategoryId
+    ) {
+
+        throw new Error(
+            "Cột ID danh mục không hợp lệ."
+        );
+    }
+
+    const catalog = createCategoryCatalog(
+        backup.categories
+    );
+
     for (const [sheet, headers] of [
         [transactionsSheet, transactionHeaders],
         [transfersSheet, transferHeaders],
@@ -150,19 +182,19 @@ export async function prepareExcelImport(
 
             const category = text(row, 6);
 
-            let categoryId: Transaction["categoryId"];
+            const categoryId =
+                resolveImportedCategory(
 
-            if (category && category !== "Chưa phân loại") {
-                const match = Object.entries(categories[kind])
-                    .find(([, name]) => name === category);
+                    catalog,
 
-                if (!match) {
-                    throw new Error("Danh mục không hợp lệ.");
-                }
+                    kind,
 
-                categoryId =
-                    match[0] as Transaction["categoryId"];
-            }
+                    category,
+
+                    hasCategoryId
+                        ? text(row, 10)
+                        : undefined
+                );
 
             rows.push({
                 rowNumber: rows.length + 1,

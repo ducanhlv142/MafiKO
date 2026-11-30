@@ -1,5 +1,4 @@
 import type { FinanceBackup } from "./backup";
-import { categories } from "../domain/finance/category.js";
 import { calculateBalance } from "../domain/finance/balance.js";
 import { toMovement } from "../domain/finance/transaction.js";
 import { transferMovement } from "../domain/finance/transfer.js";
@@ -10,7 +9,8 @@ import {
     summarizeLoan,
     paymentTotal,
 } from "../domain/finance/debt.js";
-
+import { getCategoryExportLabel } from
+    "../domain/finance/category-exchange.js";
 import {
     estimateLoanInterest,
     getLoanMaturity,
@@ -108,28 +108,49 @@ export async function createExcelWorkbook(
         { header: "Số tiền", key: "amount", width: 20 },
         { header: "Tiền tệ", key: "currency", width: 12 },
         { header: "Nội dung", key: "note", width: 40 },
+        {
+            header: "ID danh mục",
+            key: "categoryId",
+            width: 48,
+        },
     ];
 
     for (const t of backup.transactions) {
+
         const account = accountMap.get(t.accountId);
 
         if (!account) {
-            throw new Error(`Không tìm thấy tài khoản ${t.accountId}.`);
+
+            throw new Error(
+                `Không tìm thấy tài khoản ${t.accountId}.`
+            );
         }
 
-        const labels: Readonly<Record<string, string>> =
-            categories[t.kind];
-
         transactionsSheet.addRow({
+
             id: t.id,
+
             date: t.date,
+
             kind: t.kind === "income" ? "Thu" : "Chi",
+
             accountId: t.accountId,
+
             account: account.name,
-            category: labels[t.categoryId ?? ""] ?? "Chưa phân loại",
+
+            category: getCategoryExportLabel(
+                catalog,
+                t.kind,
+                t.categoryId
+            ),
+
             amount: t.amountMinor,
+
             currency: account.currency,
+
             note: t.note,
+
+            categoryId: t.categoryId ?? "",
         });
     }
 
@@ -186,7 +207,10 @@ export async function createExcelWorkbook(
             { state: "frozen", ySplit: 1 },
         ];
 
-        ws.autoFilter = "A1:I1";
+        ws.autoFilter =
+            ws === transactionsSheet
+                ? "A1:J1"
+                : "A1:I1";
     }
 
     const overviewSheet = workbook.addWorksheet("Overview");
@@ -341,12 +365,18 @@ export async function createExcelWorkbook(
         { header: "Tiền tệ", key: "currency", width: 14 },
         { header: "Số giao dịch", key: "count", width: 18 },
         { header: "Tổng số tiền", key: "amount", width: 24 },
+        {
+            header: "ID danh mục",
+            key: "categoryId",
+            width: 48,
+        },
     ];
 
     interface CategoryTotal {
         month: string;
         kind: string;
         category: string;
+        categoryId: string;
         currency: string;
         count: number;
         amount: number;
@@ -359,11 +389,12 @@ export async function createExcelWorkbook(
 
         const month = t.date.slice(0, 7);
 
-        const labels: Readonly<Record<string, string>> =
-            categories[t.kind];
-
         const category =
-            labels[t.categoryId ?? ""] ?? "Chưa phân loại";
+            getCategoryExportLabel(
+                catalog,
+                t.kind,
+                t.categoryId
+            );
 
         const key = JSON.stringify([
             month,
@@ -379,6 +410,7 @@ export async function createExcelWorkbook(
                 month,
                 kind: t.kind === "income" ? "Thu" : "Chi",
                 category,
+                categoryId: t.categoryId ?? "",
                 currency: account.currency,
                 count: 0,
                 amount: 0,
@@ -404,7 +436,7 @@ export async function createExcelWorkbook(
     }
 
     categoriesSheet.getColumn("amount").numFmt = "#,##0";
-    categoriesSheet.autoFilter = "A1:F1";
+    categoriesSheet.autoFilter = "A1:G1";
 
     const budgetsSheet = workbook.addWorksheet("Budgets");
 
@@ -418,6 +450,11 @@ export async function createExcelWorkbook(
         { header: "Còn lại", key: "remaining", width: 22 },
         { header: "Sử dụng (%)", key: "usage", width: 18 },
         { header: "Trạng thái", key: "status", width: 25 },
+        {
+            header: "ID danh mục",
+            key: "categoryId",
+            width: 48,
+        },
     ];
 
     const budgetStatusLabels = {
@@ -456,6 +493,7 @@ export async function createExcelWorkbook(
                 budget.categoryId,
                 "expense"
             ).name,
+            categoryId: budget.categoryId,
             limit: budget.limitMinor,
             spent: summary.spentMinor,
             remaining: summary.remainingMinor,
@@ -473,7 +511,7 @@ export async function createExcelWorkbook(
 
     budgetsSheet.getColumn("usage").numFmt = "0.0%";
 
-    budgetsSheet.autoFilter = "A1:I1";
+    budgetsSheet.autoFilter = "A1:J1";
 
     const reportDate = new Date(backup.exportedAt);
 

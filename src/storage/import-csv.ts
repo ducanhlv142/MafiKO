@@ -3,12 +3,19 @@ import type { Transaction } from "../domain/finance/transaction";
 import type { Transfer } from "../domain/finance/transfer";
 import { isValidCurrency } from
     "../domain/finance/currency.js";
-import { categories } from "../domain/finance/category.js";
 import { createTransfer } from "../domain/finance/transfer.js";
 import { parseCsv } from "./parse-csv.js";
 import {
     isISODate as validDate,
 } from "../domain/finance/validation.js";
+import type { CategoryRecord } from
+    "../domain/finance/category-catalog";
+
+import { createCategoryCatalog } from
+    "../domain/finance/category-catalog.js";
+
+import { resolveImportedCategory } from
+    "../domain/finance/category-exchange.js";
 
 export type ImportRow =
     | { rowNumber: number; type: "transaction"; data: Transaction }
@@ -32,6 +39,29 @@ const expectedHeader = [
     "Tiền tệ",
     "Nội dung",
 ];
+
+const modernHeader = [
+    ...expectedHeader,
+    "ID danh mục",
+];
+
+function matchesHeader(
+    actual: string[] | undefined,
+    expected: readonly string[]
+): boolean {
+
+    return (
+
+        actual !== undefined &&
+
+        actual.length === expected.length &&
+
+        expected.every(
+            (value, index) =>
+                actual[index] === value
+        )
+    );
+}
 
 function findAccount(
     accounts: Account[],
@@ -67,16 +97,34 @@ function findAccount(
 export function prepareCsvImport(
     content: string,
     accounts: Account[],
+    categoryRecords: readonly CategoryRecord[]
 ): CsvImportResult {
-    const [header, ...records] = parseCsv(content);
+
+    const [header, ...records] =
+        parseCsv(content);
+
+    const hasCategoryId = matchesHeader(
+        header,
+        modernHeader
+    );
 
     if (
-        !header ||
-        header.length !== expectedHeader.length ||
-        !expectedHeader.every((value, i) => header[i] === value)
+        !hasCategoryId &&
+
+        !matchesHeader(
+            header,
+            expectedHeader
+        )
     ) {
-        throw new Error("CSV không đúng định dạng MafiKO.");
+
+        throw new Error(
+            "CSV không đúng định dạng MafiKO."
+        );
     }
+
+    const catalog = createCategoryCatalog(
+        categoryRecords
+    );
 
     const result: CsvImportResult = {
         rows: [],
@@ -91,13 +139,26 @@ export function prepareCsvImport(
         }
 
         try {
-            if (record.length !== 8) {
-                throw new Error("Dòng dữ liệu phải có đủ 8 cột.");
+            const columnCount =
+                hasCategoryId ? 9 : 8;
+
+            if (record.length !== columnCount) {
+
+                throw new Error(
+                    `Dòng dữ liệu phải có đủ ${columnCount} cột.`
+                );
             }
 
             const [
-                date, type, source, destination,
-                category, amountText, currency, note,
+                date,
+                type,
+                source,
+                destination,
+                category,
+                amountText,
+                currency,
+                note,
+                importedCategoryId,
             ] = record;
 
             const amountMinor = Number(amountText);
@@ -119,7 +180,10 @@ export function prepareCsvImport(
             }
 
             if (type === "Chuyển tiền") {
-                if (category !== "") {
+                if (
+                    category !== "" ||
+                    (importedCategoryId ?? "") !== ""
+                ) {
                     throw new Error("Chuyển tiền không có danh mục.");
                 }
 
@@ -164,20 +228,19 @@ export function prepareCsvImport(
                 date,
             );
 
-            let categoryId: Transaction["categoryId"];
+            const categoryId =
+                resolveImportedCategory(
 
-            if (category !== "" && category !== "Chưa phân loại") {
-                const match = Object.entries(categories[kind])
-                    .find(([, label]) => label === category);
+                    catalog,
 
-                if (!match) {
-                    throw new Error(
-                        `Danh mục "${category}" không hợp lệ.`
-                    );
-                }
+                    kind,
 
-                categoryId = match[0] as Transaction["categoryId"];
-            }
+                    category,
+
+                    hasCategoryId
+                        ? importedCategoryId
+                        : undefined
+                );
 
             const transaction: Transaction = {
                 id: crypto.randomUUID(),

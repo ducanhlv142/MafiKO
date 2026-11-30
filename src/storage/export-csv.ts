@@ -1,60 +1,138 @@
 import type { FinanceBackup } from "./backup";
-import { categories } from "../domain/finance/category.js";
 
-function csvCell(value: string | number): string {
-    if (typeof value === "number") return String(value);
+import { createCategoryCatalog } from
+    "../domain/finance/category-catalog.js";
 
-    // Giữ nội dung người dùng nhập dưới dạng văn bản khi mở bằng Excel.
-    const text = /^\s*[=+\-@]/.test(value) || /^[\t\r\n]/.test(value)
-        ? `'${value}`
-        : value;
+import { getCategoryExportLabel } from
+    "../domain/finance/category-exchange.js";
+
+function csvCell(
+    value: string | number
+): string {
+
+    if (typeof value === "number") {
+        return String(value);
+    }
+
+    const text =
+        /^\s*[=+\-@]/.test(value) ||
+            /^[\t\r\n]/.test(value)
+
+            ? `'${value}`
+
+            : value;
 
     return `"${text.replaceAll('"', '""')}"`;
 }
 
-export function createLedgerCsv(backup: FinanceBackup): string {
-    const accounts = new Map(backup.accounts.map((a) => [a.id, a]));
+export function createLedgerCsv(
+    backup: FinanceBackup
+): string {
+
+    const catalog = createCategoryCatalog(
+        backup.categories
+    );
+
+    const accounts = new Map(
+        backup.accounts.map(
+            a => [a.id, a]
+        )
+    );
 
     function getAccount(id: string) {
+
         const account = accounts.get(id);
-        if (!account) throw new Error(`Không tìm thấy tài khoản ${id}.`);
+
+        if (!account) {
+
+            throw new Error(
+                `Không tìm thấy tài khoản ${id}.`
+            );
+        }
+
         return account;
     }
 
     const header = [
-        "Ngày", "Loại", "Tài khoản nguồn", "Tài khoản đích",
-        "Danh mục", "Số tiền", "Tiền tệ", "Nội dung",
+        "Ngày",
+        "Loại",
+        "Tài khoản nguồn",
+        "Tài khoản đích",
+        "Danh mục",
+        "Số tiền",
+        "Tiền tệ",
+        "Nội dung",
+        "ID danh mục",
     ];
+
     const rows: (string | number)[][] = [];
 
     for (const t of backup.transactions) {
-        const account = getAccount(t.accountId);
-        const isExpense = t.kind === "expense";
-        const labels: Readonly<Record<string, string>> = categories[t.kind];
+
+        const account =
+            getAccount(t.accountId);
+
+        const isExpense =
+            t.kind === "expense";
 
         rows.push([
+
             t.date,
+
             isExpense ? "Chi" : "Thu",
+
             isExpense ? account.name : "",
+
             isExpense ? "" : account.name,
-            labels[t.categoryId ?? ""] ?? "Chưa phân loại",
+
+            getCategoryExportLabel(
+                catalog,
+                t.kind,
+                t.categoryId
+            ),
+
             t.amountMinor,
+
             account.currency,
+
             t.note,
+
+            t.categoryId ?? "",
         ]);
     }
 
     for (const t of backup.transfers) {
+
         rows.push([
-            t.date, "Chuyển tiền",
+
+            t.date,
+
+            "Chuyển tiền",
+
             getAccount(t.fromAccountId).name,
+
             getAccount(t.toAccountId).name,
-            "", t.amountMinor, t.currency, t.note,
+
+            "",
+
+            t.amountMinor,
+
+            t.currency,
+
+            t.note,
+
+            "",
         ]);
     }
 
-    rows.sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+    rows.sort(
+        (a, b) => String(a[0])
+            .localeCompare(String(b[0]))
+    );
+
     return "\uFEFF" + [header, ...rows]
-        .map((row) => row.map(csvCell).join(","))
+        .map(
+            row => row.map(csvCell).join(",")
+        )
         .join("\r\n");
 }

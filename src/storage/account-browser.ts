@@ -448,7 +448,8 @@ async function start() {
 
       const result = prepareCsvImport(
         content,
-        backup.accounts
+        backup.accounts,
+        backup.categories
       );
 
       const duplicates = detectDuplicates(
