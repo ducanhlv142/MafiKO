@@ -12,6 +12,9 @@ import type {
     LoanPayment,
 } from "../../domain/finance/debt";
 
+import type { CategoryMutationCommand } from
+    "./category-mutation";
+
 export type TransactionChanges = Pick<
     Transaction,
     "kind" |
@@ -47,6 +50,8 @@ export type DebtChange =
     };
 
 export type FinanceMutationCommand =
+    | CategoryMutationCommand
+
     | {
         type: "transaction.update";
         expected: Transaction;

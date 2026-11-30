@@ -62,6 +62,9 @@ import type { CategoryRecord } from
 import { readCategories } from
     "./finance-query.js";
 
+import { mutateCategory } from
+    "./category-mutation.js";
+
 export class IndexedDbFinanceRepository
     implements FinanceRepository {
 
@@ -218,6 +221,16 @@ export class IndexedDbFinanceRepository
     ): Promise<void> {
 
         switch (command.type) {
+            case "category.create":
+
+            case "category.update":
+
+            case "category.setArchived":
+
+                return mutateCategory(
+                    this.db,
+                    command
+                );
 
             case "transaction.update":
                 return updateTransaction(

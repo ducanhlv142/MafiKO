@@ -32,8 +32,13 @@ import type {
     DebtSnapshot,
 } from "../queries/finance-snapshot";
 
-import type { CategoryRecord } from
-    "../../domain/finance/category-catalog";
+import type {
+    CategoryRecord,
+    CategoryKind,
+} from "../../domain/finance/category-catalog";
+
+import type { CategoryDefinitionChanges } from
+    "../commands/category-mutation";
 
 export class FinanceService {
 
@@ -237,5 +242,70 @@ export class FinanceService {
     listCategories(): Promise<CategoryRecord[]> {
 
         return this.repository.listCategories();
+    }
+
+    // ========================================
+    // CATEGORY MUTATIONS
+    // ========================================
+
+    createCategory(
+        kind: CategoryKind,
+        name: string,
+        parentId?: string
+    ): Promise<void> {
+
+        return this.repository.mutate({
+
+            type: "category.create",
+
+            kind,
+
+            name,
+
+            parentId,
+        });
+    }
+
+    updateCategory(
+        expected: CategoryRecord,
+        changes: CategoryDefinitionChanges
+    ): Promise<void> {
+
+        return this.repository.mutate({
+
+            type: "category.update",
+
+            expected,
+
+            changes,
+        });
+    }
+
+    archiveCategory(
+        expected: CategoryRecord
+    ): Promise<void> {
+
+        return this.repository.mutate({
+
+            type: "category.setArchived",
+
+            expected,
+
+            archived: true,
+        });
+    }
+
+    restoreCategory(
+        expected: CategoryRecord
+    ): Promise<void> {
+
+        return this.repository.mutate({
+
+            type: "category.setArchived",
+
+            expected,
+
+            archived: false,
+        });
     }
 }
