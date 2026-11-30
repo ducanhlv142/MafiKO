@@ -46,6 +46,18 @@ export function populateCategorySelect(
                 ""
             )
         );
+
+    } else {
+
+        const placeholder =
+            new Option(
+                "Chọn danh mục",
+                ""
+            );
+
+        placeholder.disabled = true;
+
+        select.add(placeholder);
     }
 
     for (const category of records) {
@@ -69,6 +81,11 @@ export function populateCategorySelect(
             option => option.value === selectedId
         )
     ) {
+
         select.value = selectedId;
+
+    } else {
+
+        select.value = "";
     }
 }
