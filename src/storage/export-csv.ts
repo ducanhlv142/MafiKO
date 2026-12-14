@@ -1,138 +1,54 @@
 import type { FinanceBackup } from "./backup";
+import { createCategoryCatalog } from "../domain/finance/category-catalog.js";
+import { getCategoryExportLabel } from "../domain/finance/category-exchange.js";
+import { minorToDecimalString } from "../domain/finance/money.js";
+import { CSV_V3_HEADER, encodeCsvText, quoteCsvCell } from "./csv-format.js";
 
-import { createCategoryCatalog } from
-    "../domain/finance/category-catalog.js";
-
-import { getCategoryExportLabel } from
-    "../domain/finance/category-exchange.js";
-
-function csvCell(
-    value: string | number
-): string {
-
-    if (typeof value === "number") {
-        return String(value);
-    }
-
-    const text =
-        /^\s*[=+\-@]/.test(value) ||
-            /^[\t\r\n]/.test(value)
-
-            ? `'${value}`
-
-            : value;
-
-    return `"${text.replaceAll('"', '""')}"`;
-}
-
-export function createLedgerCsv(
-    backup: FinanceBackup
-): string {
-
-    const catalog = createCategoryCatalog(
-        backup.categories
-    );
-
-    const accounts = new Map(
-        backup.accounts.map(
-            a => [a.id, a]
-        )
-    );
+export function createLedgerCsv(backup: FinanceBackup): string {
+    const catalog = createCategoryCatalog(backup.categories);
+    const accounts = new Map(backup.accounts.map(a => [a.id, a]));
 
     function getAccount(id: string) {
-
         const account = accounts.get(id);
-
-        if (!account) {
-
-            throw new Error(
-                `Không tìm thấy tài khoản ${id}.`
-            );
-        }
-
+        if (!account) throw new Error("Không tìm thấy tài khoản " + id + ".");
         return account;
     }
 
-    const header = [
-        "Ngày",
-        "Loại",
-        "Tài khoản nguồn",
-        "Tài khoản đích",
-        "Danh mục",
-        "Số tiền",
-        "Tiền tệ",
-        "Nội dung",
-        "ID danh mục",
-    ];
-
-    const rows: (string | number)[][] = [];
+    const rows: string[][] = [];
 
     for (const t of backup.transactions) {
-
-        const account =
-            getAccount(t.accountId);
-
-        const isExpense =
-            t.kind === "expense";
-
+        const account = getAccount(t.accountId);
+        const expense = t.kind === "expense";
         rows.push([
-
             t.date,
-
-            isExpense ? "Chi" : "Thu",
-
-            isExpense ? account.name : "",
-
-            isExpense ? "" : account.name,
-
-            getCategoryExportLabel(
-                catalog,
-                t.kind,
-                t.categoryId
-            ),
-
-            t.amountMinor,
-
+            expense ? "Chi" : "Thu",
+            expense ? account.name : "",
+            expense ? "" : account.name,
+            getCategoryExportLabel(catalog, t.kind, t.categoryId),
+            minorToDecimalString(t.amountMinor, account.currency),
             account.currency,
-
             t.note,
-
             t.categoryId ?? "",
+            t.id,
+            expense ? account.id : "",
+            expense ? "" : account.id,
         ]);
     }
 
     for (const t of backup.transfers) {
-
         rows.push([
-
-            t.date,
-
-            "Chuyển tiền",
-
+            t.date, "Chuyển tiền",
             getAccount(t.fromAccountId).name,
-
             getAccount(t.toAccountId).name,
-
             "",
-
-            t.amountMinor,
-
-            t.currency,
-
-            t.note,
-
-            "",
+            minorToDecimalString(t.amountMinor, t.currency),
+            t.currency, t.note, "", t.id, t.fromAccountId, t.toAccountId,
         ]);
     }
 
-    rows.sort(
-        (a, b) => String(a[0])
-            .localeCompare(String(b[0]))
-    );
-
-    return "\uFEFF" + [header, ...rows]
-        .map(
-            row => row.map(csvCell).join(",")
-        )
-        .join("\r\n");
+    rows.sort((a, b) => a[0].localeCompare(b[0]));
+    return "\uFEFF" + [
+        CSV_V3_HEADER.map(quoteCsvCell).join(","),
+        ...rows.map(row => row.map(value => quoteCsvCell(encodeCsvText(value))).join(",")),
+    ].join("\r\n");
 }

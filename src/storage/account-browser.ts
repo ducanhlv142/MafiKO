@@ -7,7 +7,7 @@ import type { FinanceBackup } from "./backup";
 import { parseBackup, restoreBackup } from "./restore.js";
 import { createLedgerCsv } from "./export-csv.js";
 import { prepareCsvImport } from "./import-csv.js";
-import { detectDuplicates } from "./detect-duplicates.js";
+import { analyzeCsvIdentity } from "./csv-identity.js";
 import { commitCsvImport } from "./commit-csv.js";
 import type { ImportRow } from "./import-csv";
 import { createExcelWorkbook } from "./export-excel.js";
@@ -453,18 +453,13 @@ async function start() {
         backup.categories
       );
 
-      const duplicates = detectDuplicates(
-        result.rows,
-        backup
-      );
+      const { duplicates, conflicts, newRows } = analyzeCsvIdentity(result.rows, backup);
 
-      const newCount = result.rows.length - duplicates.size;
-      if (result.errors.length === 0 && newCount > 0) {
+      const newCount = newRows.length;
+      if (result.errors.length === 0 && conflicts.size === 0 && newCount > 0) {
         pendingCsv = {
           content,
-          rows: result.rows.filter(
-            row => !duplicates.has(row.rowNumber)
-          ),
+          rows: newRows,
         };
 
         importCsvButton.disabled = false;
@@ -513,14 +508,10 @@ async function start() {
         }
 
         const duplicate = duplicates.get(row.rowNumber);
-
+        const conflict = conflicts.get(row.rowNumber);
         const statusCell = tr.insertCell();
-
-        statusCell.textContent = duplicate ?? "Giao dịch mới";
-
-        statusCell.style.color = duplicate
-          ? "#b45309"
-          : "#15803d";
+        statusCell.textContent = conflict ?? duplicate ?? "Giao dịch mới";
+        statusCell.style.color = conflict ? "#dc2626" : duplicate ? "#b45309" : "#15803d";
 
       }
 
@@ -539,7 +530,8 @@ async function start() {
         `${file.name} · ` +
         `${result.rows.length} giao dịch hợp lệ · ` +
         `${newCount} giao dịch mới · ` +
-        `${duplicates.size} nghi trùng · ` +
+        `${duplicates.size} trùng hoặc nghi trùng · ` +
+        `${conflicts.size} xung đột · ` +
         `${result.errors.length} lỗi.`;
 
     } catch (error) {

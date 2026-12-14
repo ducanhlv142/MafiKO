@@ -8,20 +8,14 @@ import {
     BACKUP_FORMAT_VERSION,
 } from "./backup.js";
 import { prepareCsvImport } from "./import-csv.js";
-import { detectDuplicates } from "./detect-duplicates.js";
-
-function fingerprint(rows: ImportRow[]): string {
-    return JSON.stringify(
-        rows,
-        (key, value) => key === "id" ? undefined : value
-    );
-}
+import { analyzeCsvIdentity, csvPreviewFingerprint } from "./csv-identity.js";
 
 export function commitCsvImport(
     db: IDBDatabase,
     content: string,
     expectedRows: ImportRow[],
 ): Promise<number> {
+    const expectedFingerprint = csvPreviewFingerprint(expectedRows);
     return new Promise((resolve, reject) => {
         const tx = db.transaction(
             [...FINANCE_STORES],
@@ -91,17 +85,14 @@ export function commitCsvImport(
                     throw new Error("CSV có dữ liệu không hợp lệ.");
                 }
 
-                const duplicates = detectDuplicates(
-                    result.rows,
-                    backup
-                );
+                const { conflicts, newRows } = analyzeCsvIdentity(result.rows, backup);
 
-                const newRows = result.rows.filter(
-                    row => !duplicates.has(row.rowNumber)
-                );
+                if (conflicts.size > 0) {
+                    throw new Error("CSV có xung đột ID. Không ghi đè dữ liệu đã tồn tại.");
+                }
 
                 if (
-                    fingerprint(newRows) !== fingerprint(expectedRows)
+                    csvPreviewFingerprint(newRows) !== expectedFingerprint
                 ) {
                     throw new Error(
                         "Dữ liệu sổ đã thay đổi. Hãy chọn lại file CSV."

@@ -1,3 +1,6 @@
+import { CSV_V1_HEADER, CSV_V2_HEADER, CSV_V3_HEADER, matchesCsvHeader, decodeCsvText } from "./csv-format.js";
+import { parseMoney } from "../domain/finance/money.js";
+import { isValidTransaction } from "../domain/finance/transaction.js";
 import type { Account } from "../domain/finance/account";
 import type { Transaction } from "../domain/finance/transaction";
 import type { Transfer } from "../domain/finance/transfer";
@@ -18,8 +21,8 @@ import { resolveImportedCategory } from
     "../domain/finance/category-exchange.js";
 
 export type ImportRow =
-    | { rowNumber: number; type: "transaction"; data: Transaction }
-    | { rowNumber: number; type: "transfer"; data: Transfer };
+    | { rowNumber: number; type: "transaction"; data: Transaction; stableIdentity?: true }
+    | { rowNumber: number; type: "transfer"; data: Transfer; stableIdentity?: true };
 
 export interface CsvImportResult {
     rows: ImportRow[];
@@ -29,49 +32,17 @@ export interface CsvImportResult {
     }[];
 }
 
-const expectedHeader = [
-    "Ngày",
-    "Loại",
-    "Tài khoản nguồn",
-    "Tài khoản đích",
-    "Danh mục",
-    "Số tiền",
-    "Tiền tệ",
-    "Nội dung",
-];
-
-const modernHeader = [
-    ...expectedHeader,
-    "ID danh mục",
-];
-
-function matchesHeader(
-    actual: string[] | undefined,
-    expected: readonly string[]
-): boolean {
-
-    return (
-
-        actual !== undefined &&
-
-        actual.length === expected.length &&
-
-        expected.every(
-            (value, index) =>
-                actual[index] === value
-        )
-    );
-}
-
 function findAccount(
     accounts: Account[],
     name: string,
     currency: string,
     date: string,
+    explicitId?: string,
 ): Account {
-    const matches = accounts.filter(
-        a => a.name === name && a.currency === currency
-    );
+    // An explicit identity is authoritative, including after renaming.
+    const matches = explicitId === undefined
+        ? accounts.filter(a => a.name === name && a.currency === currency)
+        : accounts.filter(a => a.id === explicitId && a.currency === currency);
 
     if (matches.length === 0) {
         throw new Error(
@@ -103,23 +74,10 @@ export function prepareCsvImport(
     const [header, ...records] =
         parseCsv(content);
 
-    const hasCategoryId = matchesHeader(
-        header,
-        modernHeader
-    );
-
-    if (
-        !hasCategoryId &&
-
-        !matchesHeader(
-            header,
-            expectedHeader
-        )
-    ) {
-
-        throw new Error(
-            "CSV không đúng định dạng MafiKO."
-        );
+    const stableIdentity = matchesCsvHeader(header, CSV_V3_HEADER);
+    const hasCategoryId = stableIdentity || matchesCsvHeader(header, CSV_V2_HEADER);
+    if (!hasCategoryId && !matchesCsvHeader(header, CSV_V1_HEADER)) {
+        throw new Error("CSV không đúng định dạng MafiKO.");
     }
 
     const catalog = createCategoryCatalog(
@@ -140,7 +98,7 @@ export function prepareCsvImport(
 
         try {
             const columnCount =
-                hasCategoryId ? 9 : 8;
+                stableIdentity ? 12 : hasCategoryId ? 9 : 8;
 
             if (record.length !== columnCount) {
 
@@ -159,24 +117,27 @@ export function prepareCsvImport(
                 currency,
                 note,
                 importedCategoryId,
-            ] = record;
-
-            const amountMinor = Number(amountText);
+                recordId,
+                sourceId,
+                destinationId,
+            ] = stableIdentity ? record.map(decodeCsvText) : record;
 
             if (!validDate(date)) {
                 throw new Error("Ngày không hợp lệ, yêu cầu YYYY-MM-DD.");
             }
 
-            if (
-                !/^\d+$/.test(amountText) ||
-                !Number.isSafeInteger(amountMinor) ||
-                amountMinor <= 0
-            ) {
-                throw new Error("Số tiền phải là số nguyên dương.");
-            }
-
             if (!isValidCurrency(currency)) {
                 throw new Error("Tiền tệ không được hỗ trợ.");
+            }
+
+            // Legacy files use minor units; v3 uses exact major-unit decimal strings.
+            const amountMinor = stableIdentity ? parseMoney(amountText, currency) : Number(amountText);
+            if ((!stableIdentity && !/^\d+$/.test(amountText)) ||
+                !Number.isSafeInteger(amountMinor) || amountMinor <= 0) {
+                throw new Error("Số tiền phải lớn hơn 0 và đúng định dạng.");
+            }
+            if (stableIdentity && !recordId.trim()) {
+                throw new Error("CSV v3 thiếu ID giao dịch.");
             }
 
             if (type === "Chuyển tiền") {
@@ -187,13 +148,13 @@ export function prepareCsvImport(
                     throw new Error("Chuyển tiền không có danh mục.");
                 }
 
-                const from = findAccount(
-                    accounts, source, currency, date
-                );
-
-                const to = findAccount(
-                    accounts, destination, currency, date
-                );
+                if (stableIdentity && (!sourceId.trim() || !destinationId.trim())) {
+                    throw new Error("CSV v3 thiếu ID tài khoản chuyển tiền.");
+                }
+                const from = findAccount(accounts, source, currency, date,
+                    stableIdentity ? sourceId : undefined);
+                const to = findAccount(accounts, destination, currency, date,
+                    stableIdentity ? destinationId : undefined);
 
                 const transfer = createTransfer(
                     from, to, amountMinor, date, note
@@ -202,7 +163,8 @@ export function prepareCsvImport(
                 result.rows.push({
                     rowNumber,
                     type: "transfer",
-                    data: transfer,
+                    data: stableIdentity ? { ...transfer, id: recordId } : transfer,
+                    ...(stableIdentity ? { stableIdentity: true as const } : {}),
                 });
 
                 continue;
@@ -221,11 +183,19 @@ export function prepareCsvImport(
                 throw new Error("Sai tài khoản nguồn hoặc đích.");
             }
 
+            const accountId = kind === "income" ? destinationId : sourceId;
+            if (stableIdentity && (
+                !accountId.trim() ||
+                (kind === "income" ? sourceId !== "" : destinationId !== "")
+            )) {
+                throw new Error("CSV v3 thiếu hoặc sai ID tài khoản nguồn/đích.");
+            }
             const account = findAccount(
                 accounts,
                 kind === "income" ? destination : source,
                 currency,
                 date,
+                stableIdentity ? accountId : undefined,
             );
 
             const categoryId =
@@ -243,7 +213,7 @@ export function prepareCsvImport(
                 );
 
             const transaction: Transaction = {
-                id: crypto.randomUUID(),
+                id: stableIdentity ? recordId : crypto.randomUUID(),
                 accountId: account.id,
                 kind,
                 amountMinor,
@@ -252,10 +222,14 @@ export function prepareCsvImport(
                 categoryId,
             };
 
+            if (!isValidTransaction(transaction)) {
+                throw new Error("Giao dịch không hợp lệ.");
+            }
             result.rows.push({
                 rowNumber,
                 type: "transaction",
                 data: transaction,
+                ...(stableIdentity ? { stableIdentity: true as const } : {}),
             });
 
         } catch (error) {

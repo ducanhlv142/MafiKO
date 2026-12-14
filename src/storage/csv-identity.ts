@@ -1,0 +1,65 @@
+import type { ImportRow } from "./import-csv";
+import type { FinanceBackup } from "./backup";
+import { detectDuplicates } from "./detect-duplicates.js";
+
+// IDs are scoped by record type, matching the existing IndexedDB stores.
+function identity(row: ImportRow): string {
+    return JSON.stringify([row.type, row.data.id]);
+}
+
+function signature(row: ImportRow): string {
+    if (row.type === "transaction") {
+        const t = row.data;
+        return JSON.stringify([t.accountId, t.kind, t.date, t.amountMinor, t.note, t.categoryId ?? null]);
+    }
+    const t = row.data;
+    return JSON.stringify([t.fromAccountId, t.toAccountId, t.currency, t.date, t.amountMinor, t.note]);
+}
+
+export function analyzeCsvIdentity(rows: ImportRow[], backup: FinanceBackup) {
+    // Old files have no stable record ID and retain the previous heuristic.
+    const duplicates = detectDuplicates(rows.filter(row => !row.stableIdentity), backup);
+    const conflicts = new Map<number, string>();
+    const existing = new Map<string, string>();
+    const seen = new Map<string, string>();
+
+    for (const data of backup.transactions) {
+        const row: ImportRow = { rowNumber: 0, type: "transaction", data };
+        existing.set(identity(row), signature(row));
+    }
+    for (const data of backup.transfers) {
+        const row: ImportRow = { rowNumber: 0, type: "transfer", data };
+        existing.set(identity(row), signature(row));
+    }
+
+    for (const row of rows) {
+        if (!row.stableIdentity) continue;
+        const key = identity(row);
+        const value = signature(row);
+        const previous = existing.get(key) ?? seen.get(key);
+
+        if (previous !== undefined) {
+            if (previous === value) {
+                duplicates.set(row.rowNumber, "Trùng ID gốc");
+            } else {
+                conflicts.set(row.rowNumber, "Xung đột ID: nội dung giao dịch khác nhau.");
+            }
+        }
+        if (!seen.has(key)) seen.set(key, value);
+    }
+
+    const newRows = rows.filter(row =>
+        !duplicates.has(row.rowNumber) && !conflicts.has(row.rowNumber)
+    );
+    return { duplicates, conflicts, newRows };
+}
+
+// Legacy IDs are generated on each parse; v3 IDs must remain part of the lease.
+export function csvPreviewFingerprint(rows: ImportRow[]): string {
+    return JSON.stringify(rows.map(row => [
+        row.rowNumber,
+        row.type,
+        row.stableIdentity ? row.data.id : null,
+        signature(row),
+    ]));
+}
