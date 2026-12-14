@@ -172,7 +172,7 @@ describe("IndexedDB Database", () => {
         }
     });
 
-    it("rolls back a failed restore atomically", async () => {
+    it("rejects duplicate IDs before starting a restore", async () => {
         db = await openDatabase();
 
         const original = makeFinanceFixture();
@@ -185,8 +185,7 @@ describe("IndexedDB Database", () => {
             ...invalid.accounts[0],
         });
 
-        // Intentionally bypass parseBackup to test
-        // rollback at database level.
+        // Even a direct restore call must validate before writing.
         await expect(
             restoreBackup(db, invalid)
         ).rejects.toBeDefined();

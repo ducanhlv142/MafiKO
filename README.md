@@ -7,3 +7,8 @@
 - Financial reports use numeric cells when the minor-unit value fits the 15-digit precision budget; larger values are text to prevent rounding. Text amounts do not participate automatically in Excel SUM formulas.
 - Import only adds Transactions and Transfers, requires existing referenced accounts/categories, and does not overwrite matching IDs with changed content. JSON backup remains the complete restore format.
 - Database v7 and JSON backup v5 are unchanged. Additional currencies are not enabled by this checkpoint.
+
+
+## JSON backup migration and restore
+
+JSON backup v5 is independent of IndexedDB schema v7. Supported legacy backups migrate sequentially v1 → v2 (budgets) → v3 (loans/payments) → v4 (savings/movements) → v5 (categories). Existing amounts and IDs are unchanged. Missing required stores, unsupported versions and nonempty newer stores under an older declared version are rejected. Restore revalidates the complete migrated payload before starting a write transaction. The web preview records the current ledger snapshot, and restore compares all stores within the same write transaction to prevent overwriting changes made since preview. Export a separate JSON backup before replacing your ledger. No schema or backup version change in this checkpoint.

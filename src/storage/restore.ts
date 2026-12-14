@@ -1,4 +1,6 @@
 import type { FinanceBackup } from "./backup";
+import { migrateBackup } from "./backup-migration.js";
+import type { BackupVersion, CurrentBackupCandidate } from "./backup-migration";
 import { isValidBudget } from "../domain/finance/budget.js";
 import {
     FINANCE_STORES,
@@ -6,14 +8,10 @@ import {
 } from "./backup.js";
 
 import {
-    createDefaultCategories,
-    assertValidCategoryCatalog,
     createCategoryCatalog,
     assertCategoryReference,
 } from "../domain/finance/category-catalog.js";
 
-import type { CategoryRecord } from
-    "../domain/finance/category-catalog";
 import type {
     SavingsPlan,
     SavingsMovement,
@@ -59,54 +57,9 @@ function checkIds(rows: unknown[], label: string) {
     }
 }
 
-export function parseBackup(text: string): FinanceBackup {
-    const data = JSON.parse(text);
-
-    if (data?.app !== "MafiKO" || ![1, 2, 3, 4, 5].includes(data.formatVersion) ||
-        typeof data.exportedAt !== "string" || !Number.isFinite(Date.parse(data.exportedAt)) ||
-        !Array.isArray(data.accounts) || !Array.isArray(data.transactions) ||
-        !Array.isArray(data.transfers)) {
-        throw new Error("Sai định dạng bản sao MafiKO.");
-    }
-
-    if (data.formatVersion === 1) {
-        data.budgets = [];
-    }
-
-    if (data.formatVersion < 3) {
-        data.loans = [];
-        data.loanPayments = [];
-    }
-
-    if (data.formatVersion < 4) {
-        data.savingsPlans = [];
-        data.savingsMovements = [];
-    }
-
-    if (data.formatVersion < 5) {
-
-        data.categories =
-            createDefaultCategories();
-    }
-
-    if (!Array.isArray(data.categories)) {
-
-        throw new DomainError(
-            "INVALID_BACKUP"
-        );
-    }
-
-    const categoryRecords: CategoryRecord[] =
-        data.categories;
-
-    assertValidCategoryCatalog(
-        categoryRecords
-    );
-
-    const catalog =
-        createCategoryCatalog(
-            categoryRecords
-        );
+// Validate every record and financial reference after envelope migration.
+function validateCurrentBackup(data: CurrentBackupCandidate): FinanceBackup {
+    const catalog = createCategoryCatalog(data.categories as FinanceBackup["categories"]);
 
     if (
         !Array.isArray(data.savingsPlans) ||
@@ -397,29 +350,81 @@ export function parseBackup(text: string): FinanceBackup {
         );
     }
 
-    return {
-        ...data,
-        formatVersion: BACKUP_FORMAT_VERSION,
-    };
+    return data as FinanceBackup;
 }
 
-export function restoreBackup(db: IDBDatabase, backup: FinanceBackup): Promise<void> {
-    const stores = FINANCE_STORES;
+export function parseBackupWithMetadata(text: string): {
+    backup: FinanceBackup;
+    sourceVersion: BackupVersion;
+} {
+    let raw: unknown;
+    try {
+        raw = JSON.parse(text.replace(/^\uFEFF/, ""));
+    } catch {
+        throw new DomainError("INVALID_BACKUP", "File JSON không hợp lệ.");
+    }
+    const { data, sourceVersion } = migrateBackup(raw);
+    return { backup: validateCurrentBackup(data), sourceVersion };
+}
+
+export function parseBackup(text: string): FinanceBackup {
+    return parseBackupWithMetadata(text).backup;
+}
+
+export async function restoreBackup(
+    db: IDBDatabase,
+    backup: FinanceBackup,
+    expected?: FinanceBackup
+): Promise<void> {
+    // Freeze and revalidate even if the caller bypassed parseBackup.
+    const input = structuredClone(backup);
+    if (input.formatVersion !== BACKUP_FORMAT_VERSION) {
+        throw new DomainError("INVALID_BACKUP", "Hãy migrate bản sao trước khi khôi phục.");
+    }
+    const validated = validateCurrentBackup(migrateBackup(input).data);
+    const expectedSnapshot = expected === undefined ? undefined : structuredClone(expected);
 
     return new Promise((resolve, reject) => {
-        const tx = db.transaction([...stores], "readwrite");
+        const tx = db.transaction([...FINANCE_STORES], "readwrite");
+        let failure: unknown;
         tx.oncomplete = () => resolve();
-        tx.onabort = () => reject(tx.error ?? new Error("Khôi phục đã bị hủy."));
+        tx.onabort = () => reject(failure ?? tx.error ?? new Error("Khôi phục đã bị hủy."));
 
-        try {
-            for (const name of stores) {
+        function replaceAll(): void {
+            for (const name of FINANCE_STORES) {
                 const store = tx.objectStore(name);
                 store.clear();
-                for (const record of backup[name]) store.add(record);
+                for (const record of validated[name]) store.add(record);
             }
-        } catch (error) {
+        }
+
+        function fail(error: unknown): void {
+            failure = error;
             tx.abort();
-            reject(error);
+        }
+
+        try {
+            if (expectedSnapshot === undefined) {
+                replaceAll();
+                return;
+            }
+
+            // Compare and replace in the same atomic transaction.
+            const requests = FINANCE_STORES.map(name => tx.objectStore(name).getAll());
+            requests[requests.length - 1].onsuccess = () => {
+                try {
+                    for (const [index, name] of FINANCE_STORES.entries()) {
+                        if (JSON.stringify(requests[index].result) !== JSON.stringify(expectedSnapshot[name])) {
+                            throw new DomainError("RECORD_CONFLICT", "Sổ đã thay đổi sau khi xem trước. Hãy chọn lại file sao lưu.");
+                        }
+                    }
+                    replaceAll();
+                } catch (error) {
+                    fail(error);
+                }
+            };
+        } catch (error) {
+            fail(error);
         }
     });
 }

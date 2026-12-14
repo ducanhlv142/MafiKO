@@ -4,7 +4,7 @@ import type { Account } from "../domain/finance/account";
 import { openDatabase } from "./database.js";
 import { createBackup } from "./backup.js";
 import type { FinanceBackup } from "./backup";
-import { parseBackup, restoreBackup } from "./restore.js";
+import { parseBackupWithMetadata, restoreBackup } from "./restore.js";
 import { createLedgerCsv } from "./export-csv.js";
 import { prepareCsvImport } from "./import-csv.js";
 import { analyzeCsvIdentity } from "./csv-identity.js";
@@ -598,7 +598,7 @@ async function start() {
   const preview = document.querySelector<HTMLElement>("#restore-preview")!;
 
   const restoreButton = document.querySelector<HTMLButtonElement>("#restore-backup")!;
-  let pending: FinanceBackup | null = null;
+  let pending: { backup: FinanceBackup; expected: FinanceBackup } | null = null;
 
   backupFile.onchange = async () => {
     const file = backupFile.files?.[0];
@@ -608,12 +608,13 @@ async function start() {
     if (!file) return;
 
     try {
-      const backup = parseBackup(await file.text());
+      const { backup, sourceVersion } = parseBackupWithMetadata(await file.text());
+      const expected = await createBackup(db);
       if (backupFile.files?.[0] !== file) return;
 
-      pending = backup;
+      pending = { backup, expected };
       preview.textContent =
-        `${file.name} · ` +
+        `${file.name} · v${sourceVersion} → v${backup.formatVersion} · ` +
         `${backup.accounts.length} tài khoản · ` +
         `${backup.transactions.length} giao dịch · ` +
         `${backup.transfers.length} lần chuyển · ` +
@@ -621,7 +622,8 @@ async function start() {
         `${backup.loans.length} khoản vay · ` +
         `${backup.loanPayments.length} lần thanh toán · ` +
         `${backup.savingsPlans.length} sổ tiết kiệm · ` +
-        `${backup.savingsMovements.length} biến động tiết kiệm.`;
+        `${backup.savingsMovements.length} biến động tiết kiệm · ` +
+        `${backup.categories.length} danh mục.`;
       restoreButton.disabled = false;
     } catch (error) {
       if (backupFile.files?.[0] !== file) return;
@@ -630,8 +632,9 @@ async function start() {
   };
 
   restoreButton.onclick = async () => {
-    const backup = pending;
-    if (!backup) return;
+    const selected = pending;
+    if (!selected) return;
+    const { backup, expected } = selected;
 
     const confirmed = window.confirm(
       `Thay thế toàn bộ sổ bằng ` +
@@ -647,7 +650,7 @@ async function start() {
       `${backup.savingsPlans.length} sổ tiết kiệm\n` +
       `${backup.savingsMovements.length} biến động tiết kiệm\n\n` +
 
-      "Toàn bộ dữ liệu hiện tại sẽ bị thay thế."
+      "Toàn bộ dữ liệu hiện tại sẽ bị thay thế. Nên xuất JSON backup của sổ hiện tại trước khi tiếp tục."
     );
     if (!confirmed) return;
 
@@ -655,14 +658,20 @@ async function start() {
     backupFile.disabled = true;
 
     try {
-      await restoreBackup(db, backup);
+      await restoreBackup(db, backup, expected);
       pending = null;
       backupFile.value = "";
-      await showAccounts(finance);
-      preview.textContent = "Đã khôi phục sổ.";
+      try {
+        await showAccounts(finance);
+        preview.textContent = "Đã khôi phục sổ.";
+      } catch {
+        preview.textContent = "Đã khôi phục sổ, nhưng chưa cập nhật được giao diện. Hãy tải lại trang.";
+      }
     } catch (error) {
-      preview.textContent = error instanceof Error ? error.message : "Khôi phục thất bại.";
-      restoreButton.disabled = false;
+      pending = null;
+      backupFile.value = "";
+      preview.textContent = (error instanceof Error ? error.message : "Khôi phục thất bại.") +
+        " Hãy chọn lại file để xem trước.";
     } finally {
       backupFile.disabled = false;
     }
