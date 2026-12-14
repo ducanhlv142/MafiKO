@@ -12,7 +12,8 @@
     <nav>
         <a href="./account-demo.html">Tài khoản</a> |
         <a href="./transactions.html">Thu chi</a> |
-        <a href="./budgets.html">Ngân sách</a>
+        <a href="./budgets.html">Ngân sách</a> |
+        <a href="./categories.html">Danh mục</a>
     </nav>
 
     <h1>Quản lý vay và cho vay</h1>
@@ -44,7 +45,7 @@
 
         <p>
             <label>Tiền gốc
-                <input id="loan-principal" type="number" min="1" step="1" required>
+                <input id="loan-principal" type="text" inputmode="decimal" autocomplete="off" required>
             </label>
         </p>
 
@@ -153,19 +154,19 @@
 
             <p>
                 <label>Tiền gốc
-                    <input id="payment-principal" type="number" min="0" step="1" value="0" required>
+                    <input id="payment-principal" type="text" inputmode="decimal" autocomplete="off" value="0" required>
                 </label>
             </p>
 
             <p>
                 <label>Tiền lãi
-                    <input id="payment-interest" type="number" min="0" step="1" value="0" required>
+                    <input id="payment-interest" type="text" inputmode="decimal" autocomplete="off" value="0" required>
                 </label>
             </p>
 
             <p>
                 <label>Tiền phí
-                    <input id="payment-fee" type="number" min="0" step="1" value="0" required>
+                    <input id="payment-fee" type="text" inputmode="decimal" autocomplete="off" value="0" required>
                 </label>
             </p>
 

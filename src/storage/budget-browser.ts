@@ -1,3 +1,6 @@
+import { formatMoney, minorToDecimalString } from "../domain/finance/money.js";
+import { parseMoneyInput } from "../presentation/shared/money-input.js";
+import { isValidCurrency } from "../domain/finance/currency.js";
 import type { Account } from "../domain/finance/account";
 import { createLedgerView } from
     "../domain/finance/ledger-view.js";
@@ -178,7 +181,7 @@ async function start() {
         );
 
         const money = (value: number) =>
-            `${value.toLocaleString("vi-VN")} ${currency}`;
+            formatMoney(value, currency);
 
         let totalLimit = 0;
         let totalSpent = 0;
@@ -300,7 +303,7 @@ async function start() {
                 if (writing) return;
 
                 budgetCategory.value = budget.categoryId;
-                budgetLimit.value = String(budget.limitMinor);
+                budgetLimit.value = minorToDecimalString(budget.limitMinor, budget.currency);
 
                 budgetLimit.focus();
             };
@@ -468,11 +471,13 @@ async function start() {
         if (writing || !ready) return;
 
         try {
+            const currency = currencySelect.value;
+            if (!isValidCurrency(currency)) throw new Error("Tiền tệ không được hỗ trợ.");
             const budget = createBudget(
                 monthInput.value,
-                currencySelect.value as Account["currency"],
+                currency,
                 budgetCategory.value,
-                Number(budgetLimit.value)
+                parseMoneyInput(budgetLimit.value, currency)
             );
 
             const existing = visibleBudgets.get(budget.id);
@@ -480,8 +485,8 @@ async function start() {
             if (existing) {
                 const confirmed = window.confirm(
                     "Ngân sách này đã tồn tại.\n\n" +
-                    `Hạn mức cũ: ${existing.limitMinor.toLocaleString("vi-VN")}\n` +
-                    `Hạn mức mới: ${budget.limitMinor.toLocaleString("vi-VN")}\n\n` +
+                    `Hạn mức cũ: ${formatMoney(existing.limitMinor, existing.currency)}\n` +
+                    `Hạn mức mới: ${formatMoney(budget.limitMinor, budget.currency)}\n\n` +
                     "Xác nhận cập nhật?"
                 );
 
@@ -501,10 +506,12 @@ async function start() {
     };
 
     monthInput.onchange = () => {
+        budgetLimit.value = "";
         void refresh().catch(reportError);
     };
 
     currencySelect.onchange = () => {
+        budgetLimit.value = "";
         void refresh().catch(reportError);
     };
 

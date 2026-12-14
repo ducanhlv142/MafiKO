@@ -1,3 +1,5 @@
+import { formatMoney, minorToDecimalString } from "../domain/finance/money.js";
+import { parseMoneyInput } from "../presentation/shared/money-input.js";
 import type { Account } from "../domain/finance/account";
 import type { Transaction } from "../domain/finance/transaction";
 import { toMovement } from "../domain/finance/transaction.js";
@@ -143,7 +145,7 @@ async function start() {
             const transfer = createTransfer(
                 source,
                 target,
-                Number(data.get("amount")),
+                parseMoneyInput(data.get("amount"), source.currency),
                 date,
                 String(data.get("note") ?? "").trim(),
             );
@@ -181,7 +183,7 @@ async function start() {
 
         const summary = summarizeMonth(entries, account.id, reportMonth.value);
         const money = (amount: number) =>
-            `${amount.toLocaleString("vi-VN")} ${account.currency}`;
+            formatMoney(amount, account.currency);
 
         reportTotals.textContent =
             `Thu: ${money(summary.income)} · Chi: ${money(summary.expense)} · ` +
@@ -284,7 +286,7 @@ async function start() {
 
         editForm.querySelector<HTMLInputElement>(
             '[name="amount"]'
-        )!.value = String(entry.amountMinor);
+        )!.value = minorToDecimalString(entry.amountMinor, account.currency);
 
         editForm.querySelector<HTMLInputElement>(
             '[name="note"]'
@@ -328,12 +330,14 @@ async function start() {
         editStatus.textContent = "Đang lưu...";
 
         try {
+            const account = accounts.find(a => a.id === editingEntry!.accountId);
+            if (!account) throw new DomainError("ACCOUNT_NOT_FOUND");
             await finance.updateTransaction(
                 editingEntry,
                 {
                     kind,
                     categoryId,
-                    amountMinor: Number(data.get("amount")),
+                    amountMinor: parseMoneyInput(data.get("amount"), account.currency),
                     date: editDate.value,
                     note: String(data.get("note") ?? "").trim(),
                 },
@@ -419,7 +423,7 @@ async function start() {
 
         editTransferForm.querySelector<HTMLInputElement>(
             '[name="amount"]'
-        )!.value = String(transfer.amountMinor);
+        )!.value = minorToDecimalString(transfer.amountMinor, transfer.currency);
 
         editTransferForm.querySelector<HTMLInputElement>(
             '[name="note"]'
@@ -467,7 +471,7 @@ async function start() {
             await finance.updateTransfer(
                 editingTransfer,
                 {
-                    amountMinor: Number(data.get("amount")),
+                    amountMinor: parseMoneyInput(data.get("amount"), editingTransfer.currency),
                     date: editTransferDate.value,
                     note: String(data.get("note") ?? "").trim(),
                 },
@@ -570,7 +574,7 @@ async function start() {
                 account.id
             );
 
-        const money = (n: number) => `${n.toLocaleString("vi-VN")} ${account.currency}`;
+        const money = (n: number) => formatMoney(n, account.currency);
 
         balance.textContent = `${isCard ? "Dư nợ" : "Số dư"}: ${money(current)}`;
         historyList.replaceChildren();
@@ -921,7 +925,14 @@ async function start() {
         status.textContent = "Không đọc được sổ giao dịch. Hãy tải lại trang.";
     }
 
+    let inputCurrency = selectedAccount().currency;
     accountSelect.onchange = () => {
+        const nextCurrency = selectedAccount().currency;
+        if (nextCurrency !== inputCurrency) {
+            form.querySelector<HTMLInputElement>('[name="amount"]')!.value = "";
+            transferForm.querySelector<HTMLInputElement>('[name="amount"]')!.value = "";
+        }
+        inputCurrency = nextCurrency;
         updateDestinations();
         status.textContent = "";
         void refresh().catch(reportReadError);
@@ -931,12 +942,19 @@ async function start() {
         if (save.disabled) return;
 
         const data = new FormData(form);
-        const amount = Number(data.get("amount"));
+        const account = selectedAccount();
         const note = String(data.get("note") ?? "").trim();
         const kind = data.get("kind");
 
-        if (!Number.isSafeInteger(amount) || amount <= 0 || !note) {
-            status.textContent = "Nhập số tiền nguyên dương và nội dung giao dịch.";
+        if (!note) {
+            status.textContent = "Hãy nhập nội dung giao dịch.";
+            return;
+        }
+        let amount: number;
+        try {
+            amount = parseMoneyInput(data.get("amount"), account.currency);
+        } catch (error) {
+            status.textContent = error instanceof Error ? error.message : "Số tiền không hợp lệ.";
             return;
         }
         if (kind !== "income" && kind !== "expense") return;
@@ -961,7 +979,7 @@ async function start() {
 
         const entry: Transaction = {
             id: crypto.randomUUID(),
-            accountId: selectedAccount().id,
+            accountId: account.id,
             kind,
             categoryId,
             amountMinor: amount,
@@ -973,7 +991,7 @@ async function start() {
         try {
             await finance.createTransaction(
                 entry,
-                selectedAccount().currency,
+                account.currency,
                 today()
             );
             form.reset();

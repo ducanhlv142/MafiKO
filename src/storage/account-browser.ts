@@ -1,3 +1,5 @@
+import { formatMoney, minorToDecimalString } from "../domain/finance/money.js";
+import { parseMoneyInput } from "../presentation/shared/money-input.js";
 import type { Account } from "../domain/finance/account";
 import { openDatabase } from "./database.js";
 import { createBackup } from "./backup.js";
@@ -67,8 +69,7 @@ async function showAccounts(
         document.createElement("li");
 
       const amount =
-        account.openingBalanceMinor
-          .toLocaleString("vi-VN");
+        formatMoney(account.openingBalanceMinor, account.currency);
 
       const label =
         account.kind === "credit_card"
@@ -77,8 +78,7 @@ async function showAccounts(
 
       item.textContent =
         `${account.name} · ` +
-        `${label}: ${amount} ` +
-        account.currency;
+        `${label}: ${amount}`;
 
       list.append(item);
     }
@@ -104,10 +104,11 @@ async function start() {
       'select[name="currency"]'
     )!;
 
-  populateCurrencySelect(
-    currencySelect,
-    "VND"
-  );
+  populateCurrencySelect(currencySelect);
+
+  currencySelect.onchange = () => {
+    form.querySelector<HTMLInputElement>('[name="balance"]')!.value = "0";
+  };
   const exportButton = document.querySelector<HTMLButtonElement>("#export-backup")!;
   const backupStatus = document.querySelector<HTMLElement>("#backup-status")!;
 
@@ -312,7 +313,7 @@ async function start() {
           row.location,
           t.date,
           kind,
-          `${t.amountMinor.toLocaleString("vi-VN")} ${currency}`,
+          formatMoney(t.amountMinor, currency),
           t.note,
           statusText,
         ];
@@ -487,7 +488,7 @@ async function start() {
             "Chuyển tiền",
             accounts.get(t.fromAccountId)!.name,
             accounts.get(t.toAccountId)!.name,
-            t.amountMinor.toLocaleString("vi-VN"),
+            minorToDecimalString(t.amountMinor, t.currency),
             t.currency,
             t.note,
           ];
@@ -501,7 +502,7 @@ async function start() {
             t.kind === "income" ? "Thu" : "Chi",
             t.kind === "expense" ? account.name : "",
             t.kind === "income" ? account.name : "",
-            t.amountMinor.toLocaleString("vi-VN"),
+            minorToDecimalString(t.amountMinor, account.currency),
             account.currency,
             t.note,
           ];
@@ -685,7 +686,6 @@ async function start() {
 
     const data = new FormData(form);
     const name = String(data.get("name") ?? "").trim();
-    const balance = Number(data.get("balance"));
     const currency = data.get("currency");
 
     if (!isValidCurrency(currency)) {
@@ -695,8 +695,16 @@ async function start() {
       return;
     }
 
-    if (!name || !Number.isSafeInteger(balance)) {
-      status.textContent = "Nhập tên tài khoản và số dư nguyên hợp lệ.";
+    if (!name) {
+      status.textContent = "Hãy nhập tên tài khoản.";
+      return;
+    }
+
+    let balance: number;
+    try {
+      balance = parseMoneyInput(data.get("balance"), currency, "signed");
+    } catch (error) {
+      status.textContent = error instanceof Error ? error.message : "Số dư không hợp lệ.";
       return;
     }
 

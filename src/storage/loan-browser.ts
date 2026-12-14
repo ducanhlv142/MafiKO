@@ -1,3 +1,5 @@
+import { formatMoney, minorToDecimalString, safeAddMinor, safeSubtractMinor } from "../domain/finance/money.js";
+import { parseMoneyInput, parsePaymentMoneyInput, assertPaymentLimit } from "../presentation/shared/money-input.js";
 import type { Account } from "../domain/finance/account";
 import type {
     Loan,
@@ -200,6 +202,7 @@ async function start() {
         )!;
 
     let selectedLoan: Loan | null = null;
+    let maxPaymentPrincipalMinor = 0;
 
     let editingLoan: Loan | null = null;
 
@@ -226,13 +229,25 @@ async function start() {
         dueInput.min = startInput.value;
     }
 
-    accountSelect.onchange = updateDateLimits;
+    let principalInputCurrency: Account["currency"] | undefined;
+
+    function syncPrincipalCurrency() {
+        const nextCurrency = accounts.find(a => a.id === accountSelect.value)?.currency;
+        if (nextCurrency !== principalInputCurrency) principalInput.value = "";
+        principalInputCurrency = nextCurrency;
+    }
+
+    accountSelect.onchange = () => {
+        syncPrincipalCurrency();
+        updateDateLimits();
+    };
     startInput.onchange = updateDateLimits;
 
     function clearLoanEdit() {
         editingLoan = null;
 
         form.reset();
+        syncPrincipalCurrency();
 
         directionSelect.disabled = false;
         accountSelect.disabled = false;
@@ -262,9 +277,10 @@ async function start() {
 
         accountSelect.value =
             loan.accountId;
+        principalInputCurrency = loan.currency;
 
         principalInput.value =
-            String(loan.principalMinor);
+            minorToDecimalString(loan.principalMinor, loan.currency);
 
         rateInput.value =
             String(loan.annualRateBps / 100);
@@ -308,17 +324,33 @@ async function start() {
             "Đã hủy chỉnh sửa.";
     };
 
+    function readPaymentMoney(loan: Loan) {
+        return parsePaymentMoneyInput({
+            principal: paymentPrincipal.value,
+            interest: paymentInterest.value,
+            fee: paymentFee.value,
+        }, loan.currency);
+    }
+
     function updatePaymentTotal() {
-        if (!selectedLoan) return;
-
-        const total =
-            Number(paymentPrincipal.value) +
-            Number(paymentInterest.value) +
-            Number(paymentFee.value);
-
-        paymentTotalText.textContent =
-            `Tổng thanh toán: ${total.toLocaleString("vi-VN")} ` +
-            selectedLoan.currency;
+        if (!selectedLoan) {
+            paymentSave.disabled = true;
+            return;
+        }
+        try {
+            const payment = readPaymentMoney(selectedLoan);
+            paymentTotalText.textContent =
+                `Tổng thanh toán: ${formatMoney(payment.totalMinor, selectedLoan.currency)}`;
+            if (payment.totalMinor > 0) {
+                assertPaymentLimit(payment, maxPaymentPrincipalMinor);
+            }
+            paymentTotalText.style.color = "";
+            paymentSave.disabled = writing || !ready || payment.totalMinor <= 0;
+        } catch (error) {
+            paymentTotalText.textContent = error instanceof Error ? error.message : "Số tiền không hợp lệ.";
+            paymentTotalText.style.color = "#dc2626";
+            paymentSave.disabled = true;
+        }
     }
 
     function updatePaymentDateLimits() {
@@ -359,7 +391,7 @@ async function start() {
             loan.direction === "borrowed";
 
         const money = (value: number) =>
-            `${value.toLocaleString("vi-VN")} ${loan.currency}`;
+            formatMoney(value, loan.currency);
 
         paymentForm.reset();
 
@@ -374,8 +406,7 @@ async function start() {
             `Lãi đã thanh toán: ${money(summary.interestPaidMinor)} · ` +
             `Phí đã thanh toán: ${money(summary.feePaidMinor)}`;
 
-        paymentPrincipal.max =
-            String(summary.remainingPrincipalMinor);
+        maxPaymentPrincipalMinor = summary.remainingPrincipalMinor;
 
         paymentAccount.replaceChildren();
 
@@ -431,13 +462,13 @@ async function start() {
                     payment.accountId;
 
                 paymentPrincipal.value =
-                    String(payment.principalMinor);
+                    minorToDecimalString(payment.principalMinor, loan.currency);
 
                 paymentInterest.value =
-                    String(payment.interestMinor);
+                    minorToDecimalString(payment.interestMinor, loan.currency);
 
                 paymentFee.value =
-                    String(payment.feeMinor);
+                    minorToDecimalString(payment.feeMinor, loan.currency);
 
                 paymentDate.value =
                     payment.date;
@@ -445,8 +476,8 @@ async function start() {
                 paymentNote.value =
                     payment.note;
 
-                paymentPrincipal.max = String(
-                    summary.remainingPrincipalMinor +
+                maxPaymentPrincipalMinor = safeAddMinor(
+                    summary.remainingPrincipalMinor,
                     payment.principalMinor
                 );
 
@@ -527,8 +558,8 @@ async function start() {
                 } finally {
                     writing = false;
 
-                    paymentSave.disabled = false;
                     paymentCancel.disabled = false;
+                    updatePaymentTotal();
                     currencySelect.disabled = false;
                     saveButton.disabled = !ready;
                 }
@@ -603,13 +634,14 @@ async function start() {
             accountSelect.value = previousAccount;
         }
 
+        syncPrincipalCurrency();
         updateDateLimits();
 
         const currency =
             currencySelect.value as Account["currency"];
 
         const money = (value: number) =>
-            `${value.toLocaleString("vi-VN")} ${currency}`;
+            formatMoney(value, currency);
 
         const loans = backup.loans
             .filter(loan => loan.currency === currency)
@@ -664,9 +696,9 @@ async function start() {
                 loan.principalMinor * 100;
 
             if (loan.direction === "borrowed") {
-                payable += summary.remainingPrincipalMinor;
+                payable = safeAddMinor(payable, summary.remainingPrincipalMinor);
             } else {
-                receivable += summary.remainingPrincipalMinor;
+                receivable = safeAddMinor(receivable, summary.remainingPrincipalMinor);
             }
 
             const row = list.insertRow();
@@ -891,7 +923,7 @@ async function start() {
         totals.textContent =
             `Nợ gốc phải trả: ${money(payable)} · ` +
             `Gốc phải thu: ${money(receivable)} · ` +
-            `Giá trị ròng khoản vay: ${money(receivable - payable)}`;
+            `Giá trị ròng khoản vay: ${money(safeSubtractMinor(receivable, payable))}`;
 
         if (loanAlerts.children.length === 0) {
             const item = document.createElement("li");
@@ -936,6 +968,8 @@ async function start() {
         if (!loan || writing || !ready) return;
 
         try {
+            const parsed = readPaymentMoney(loan);
+            assertPaymentLimit(parsed, maxPaymentPrincipalMinor);
             const draft = createLoanPayment({
                 loanId: loan.id,
 
@@ -943,13 +977,13 @@ async function start() {
                     paymentAccount.value,
 
                 principalMinor:
-                    Number(paymentPrincipal.value),
+                    parsed.principalMinor,
 
                 interestMinor:
-                    Number(paymentInterest.value),
+                    parsed.interestMinor,
 
                 feeMinor:
-                    Number(paymentFee.value),
+                    parsed.feeMinor,
 
                 date:
                     paymentDate.value,
@@ -977,8 +1011,7 @@ async function start() {
 
                 `Đối tác: ${loan.counterparty}\n` +
 
-                `Tổng tiền: ${total.toLocaleString("vi-VN")} ` +
-                `${loan.currency}\n\n` +
+                `Tổng tiền: ${formatMoney(total, loan.currency)}\n\n` +
 
                 "Số dư tài khoản sẽ thay đổi."
             );
@@ -1038,8 +1071,8 @@ async function start() {
         } finally {
             writing = false;
 
-            paymentSave.disabled = false;
             paymentCancel.disabled = false;
+            updatePaymentTotal();
             currencySelect.disabled = false;
             saveButton.disabled = !ready;
         }
@@ -1081,7 +1114,7 @@ async function start() {
                 currency: account.currency,
 
                 principalMinor:
-                    Number(principalInput.value),
+                    parseMoneyInput(principalInput.value, account.currency),
 
                 annualRateBps:
                     parseRateBps(rateInput.value),
@@ -1107,8 +1140,7 @@ async function start() {
 
                 `Đối tác: ${loan.counterparty}\n` +
 
-                `Tiền gốc: ${loan.principalMinor.toLocaleString("vi-VN")
-                } ${loan.currency}\n\n` +
+                `Tiền gốc: ${formatMoney(loan.principalMinor, loan.currency)}\n\n` +
 
                 "Số dư và dư nợ có thể thay đổi."
             );
