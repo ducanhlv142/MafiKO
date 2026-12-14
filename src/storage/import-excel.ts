@@ -9,7 +9,8 @@ import { createCategoryCatalog } from
 import { resolveImportedCategory } from
     "../domain/finance/category-exchange.js";
 import { parseBackup } from "./restore.js";
-import { detectDuplicates } from "./detect-duplicates.js";
+import { analyzeCsvIdentity } from "./csv-identity.js";
+import { parseExcelAmount, readExcelAmountVersion } from "./excel-money.js";
 
 const ExcelJS = (
     globalThis as typeof globalThis & {
@@ -33,42 +34,6 @@ function text(row: Row, col: number): string {
     return value;
 }
 
-function amount(row: Row, col: number): number {
-    const value = row.getCell(col).value;
-
-    if (
-        typeof value !== "number" ||
-        !Number.isSafeInteger(value) ||
-        value <= 0
-    ) {
-        throw new Error("Số tiền phải là số nguyên dương.");
-    }
-
-    return value;
-}
-
-function transactionSignature(t: Transaction): string {
-    return JSON.stringify([
-        t.accountId,
-        t.kind,
-        t.date,
-        t.amountMinor,
-        t.categoryId ?? "",
-        t.note,
-    ]);
-}
-
-function transferSignature(t: Transfer): string {
-    return JSON.stringify([
-        t.fromAccountId,
-        t.toAccountId,
-        t.currency,
-        t.date,
-        t.amountMinor,
-        t.note,
-    ]);
-}
-
 export async function prepareExcelImport(
     buffer: ArrayBuffer,
     backup: FinanceBackup
@@ -89,15 +54,20 @@ export async function prepareExcelImport(
         );
     }
 
+    const amountHeader = transactionsSheet.getRow(1).getCell(7).value;
+    const amountVersion = readExcelAmountVersion(
+        amountHeader, transfersSheet.getRow(1).getCell(7).value
+    );
+
     const transactionHeaders = [
         "ID", "Ngày", "Loại", "ID tài khoản",
-        "Tài khoản", "Danh mục", "Số tiền",
+        "Tài khoản", "Danh mục", amountHeader,
         "Tiền tệ", "Nội dung",
     ];
 
     const transferHeaders = [
         "ID", "Ngày", "ID nguồn", "Tài khoản nguồn",
-        "ID đích", "Tài khoản đích", "Số tiền",
+        "ID đích", "Tài khoản đích", amountHeader,
         "Tiền tệ", "Nội dung",
     ];
 
@@ -109,6 +79,10 @@ export async function prepareExcelImport(
 
     const hasCategoryId =
         extraHeader === "ID danh mục";
+
+    if (amountVersion === "v2" && !hasCategoryId) {
+        throw new Error("Excel v2 yêu cầu cột ID danh mục.");
+    }
 
     if (
 
@@ -196,16 +170,21 @@ export async function prepareExcelImport(
                         : undefined
                 );
 
+            const id = text(row, 1);
+            if (amountVersion === "v2" && !id.trim()) {
+                throw new Error("Excel v2 thiếu ID giao dịch.");
+            }
             rows.push({
                 rowNumber: rows.length + 1,
+                ...(id.trim() ? { stableIdentity: true as const } : {}),
                 location: `Transactions:${number}`,
                 type: "transaction",
                 data: {
-                    id: text(row, 1) || crypto.randomUUID(),
+                    id: id.trim() ? id : crypto.randomUUID(),
                     date: text(row, 2),
                     kind,
                     accountId: account.id,
-                    amountMinor: amount(row, 7),
+                    amountMinor: parseExcelAmount(row.getCell(7).value, account.currency, amountVersion),
                     categoryId,
                     note: text(row, 9),
                 },
@@ -232,17 +211,22 @@ export async function prepareExcelImport(
                 text(row, 5), currency
             );
 
+            const id = text(row, 1);
+            if (amountVersion === "v2" && !id.trim()) {
+                throw new Error("Excel v2 thiếu ID chuyển tiền.");
+            }
             rows.push({
                 rowNumber: rows.length + 1,
+                ...(id.trim() ? { stableIdentity: true as const } : {}),
                 location: `Transfers:${number}`,
                 type: "transfer",
                 data: {
-                    id: text(row, 1) || crypto.randomUUID(),
+                    id: id.trim() ? id : crypto.randomUUID(),
                     date: text(row, 2),
                     fromAccountId: from.id,
                     toAccountId: to.id,
                     currency: from.currency,
-                    amountMinor: amount(row, 7),
+                    amountMinor: parseExcelAmount(row.getCell(7).value, from.currency, amountVersion),
                     note: text(row, 9),
                 },
             });
@@ -272,52 +256,8 @@ export async function prepareExcelImport(
         transfers,
     }));
 
-    const duplicates = detectDuplicates(rows, backup);
-
-    const existingTransactions = new Map(
-        backup.transactions.map(t => [t.id, t])
-    );
-
-    const existingTransfers = new Map(
-        backup.transfers.map(t => [t.id, t])
-    );
-
-    const conflicts = new Map<number, string>();
-
-    for (const row of rows) {
-        if (row.type === "transaction") {
-            const old = existingTransactions.get(row.data.id);
-
-            if (!old) continue;
-
-            if (
-                transactionSignature(old) ===
-                transactionSignature(row.data)
-            ) {
-                duplicates.set(row.rowNumber, "Trùng ID gốc");
-            } else {
-                conflicts.set(row.rowNumber, "Xung đột ID");
-            }
-
-        } else {
-            const old = existingTransfers.get(row.data.id);
-
-            if (!old) continue;
-
-            if (
-                transferSignature(old) ===
-                transferSignature(row.data)
-            ) {
-                duplicates.set(row.rowNumber, "Trùng ID gốc");
-            } else {
-                conflicts.set(row.rowNumber, "Xung đột ID");
-            }
-        }
-    }
-
-    for (const key of conflicts.keys()) {
-        duplicates.delete(key);
-    }
+    // Stable IDs take precedence over the legacy content heuristic.
+    const { duplicates, conflicts } = analyzeCsvIdentity(rows, backup);
 
     const newRows = rows.filter(
         row =>

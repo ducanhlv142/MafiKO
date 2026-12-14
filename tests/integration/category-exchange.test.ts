@@ -472,6 +472,16 @@ describe("Dynamic Category Exchange", () => {
 
         sheet.spliceColumns(10, 1);
 
+        // Reconstruct the original minor-unit workbook, not just a v2
+        // workbook with its category ID column removed (fixture uses JPY).
+        for (const name of ["Transactions", "Transfers"]) {
+            const legacySheet = workbook.getWorksheet(name)!;
+            legacySheet.getRow(1).getCell(7).value = "Số tiền";
+            legacySheet.eachRow((row, number) => {
+                if (number !== 1) row.getCell(7).value = Number(row.getCell(7).value);
+            });
+        }
+
         const bytes = new Uint8Array(
             await workbook.xlsx.writeBuffer()
         );

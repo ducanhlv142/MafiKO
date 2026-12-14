@@ -1,3 +1,7 @@
+import { isKnownCurrency } from "../domain/finance/currency.js";
+import type { CurrencyCode } from "../domain/finance/currency";
+import { safeAddMinor, safeSubtractMinor } from "../domain/finance/money.js";
+import { excelMoneyCell, EXCEL_V2_AMOUNT_HEADER } from "./excel-money.js";
 import type { FinanceBackup } from "./backup";
 import { calculateBalance } from "../domain/finance/balance.js";
 import { toMovement } from "../domain/finance/transaction.js";
@@ -41,7 +45,7 @@ export async function createExcelWorkbook(
         { header: "Tên tài khoản", key: "name", width: 25 },
         { header: "Loại tài khoản", key: "kind", width: 20 },
         { header: "Tiền tệ", key: "currency", width: 12 },
-        { header: "Số dư đầu kỳ", key: "balance", width: 22 },
+        { header: "Số dư đầu kỳ", key: "balance", width: 26 },
         { header: "Ngày bắt đầu", key: "date", width: 18 },
     ];
 
@@ -105,7 +109,7 @@ export async function createExcelWorkbook(
         { header: "ID tài khoản", key: "accountId", width: 40 },
         { header: "Tài khoản", key: "account", width: 25 },
         { header: "Danh mục", key: "category", width: 22 },
-        { header: "Số tiền", key: "amount", width: 20 },
+        { header: EXCEL_V2_AMOUNT_HEADER, key: "amount", width: 26 },
         { header: "Tiền tệ", key: "currency", width: 12 },
         { header: "Nội dung", key: "note", width: 40 },
         {
@@ -163,7 +167,7 @@ export async function createExcelWorkbook(
         { header: "Tài khoản nguồn", key: "from", width: 25 },
         { header: "ID đích", key: "toId", width: 40 },
         { header: "Tài khoản đích", key: "to", width: 25 },
-        { header: "Số tiền", key: "amount", width: 20 },
+        { header: EXCEL_V2_AMOUNT_HEADER, key: "amount", width: 26 },
         { header: "Tiền tệ", key: "currency", width: 12 },
         { header: "Nội dung", key: "note", width: 40 },
     ];
@@ -288,7 +292,7 @@ export async function createExcelWorkbook(
 
     interface MonthlyTotal {
         month: string;
-        currency: string;
+        currency: CurrencyCode;
         income: number;
         expense: number;
     }
@@ -314,9 +318,9 @@ export async function createExcelWorkbook(
         }
 
         if (t.kind === "income") {
-            summary.income += t.amountMinor;
+            summary.income = safeAddMinor(summary.income, t.amountMinor);
         } else {
-            summary.expense += t.amountMinor;
+            summary.expense = safeAddMinor(summary.expense, t.amountMinor);
         }
     }
 
@@ -329,7 +333,7 @@ export async function createExcelWorkbook(
     for (const summary of sortedMonths) {
         monthlySheet.addRow({
             ...summary,
-            net: summary.income - summary.expense,
+            net: safeSubtractMinor(summary.income, summary.expense),
         });
     }
 
@@ -377,7 +381,7 @@ export async function createExcelWorkbook(
         kind: string;
         category: string;
         categoryId: string;
-        currency: string;
+        currency: CurrencyCode;
         count: number;
         amount: number;
     }
@@ -420,7 +424,7 @@ export async function createExcelWorkbook(
         }
 
         summary.count++;
-        summary.amount += t.amountMinor;
+        summary.amount = safeAddMinor(summary.amount, t.amountMinor);
     }
 
     const sortedCategories = [...categoryTotals.values()].sort(
@@ -737,7 +741,13 @@ export async function createExcelWorkbook(
 
     paymentsSheet.autoFilter = "A1:M1";
 
-    const moneyFormat = "#,##0;[Red]-#,##0;0";
+    const monetaryKeys = new Set([
+        "balance", "net", "amount", "income", "expense",
+        "limit", "spent", "remaining", "principal", "principalPaid",
+        "interest", "interestPaid", "fee", "feePaid", "totalPaid",
+        "estimatedInterest", "unpaidInterest",
+    ]);
+    const exactTextSheets = new Set(["Accounts", "Transactions", "Transfers"]);
 
     for (const ws of workbook.worksheets) {
         const header = ws.getRow(1);
@@ -798,28 +808,30 @@ export async function createExcelWorkbook(
             });
         });
 
-        for (const column of ws.columns) {
-            if ([
-                "balance",
-                "net",
-                "amount",
-                "income",
-                "expense",
-                "limit",
-                "spent",
-                "remaining",
-                "principal",
-                "principalPaid",
-                "interest",
-                "interestPaid",
-                "fee",
-                "feePaid",
-                "totalPaid",
-                "estimatedInterest",
-                "unpaidInterest",
-            ].includes(column.key ?? "")) {
-                column.numFmt = moneyFormat;
-            }
+        // Monetary values above are still integer minor units. Convert once at
+        // the workbook boundary, using each row's currency rather than a
+        // column-wide number format (currencies can differ between rows).
+        const moneyColumns = ws.columns.flatMap((column, index) =>
+            monetaryKeys.has(column.key ?? "") ? [index + 1] : []
+        );
+        if (moneyColumns.length > 0) {
+            const currencyColumn = ws.columns.findIndex(column => column.key === "currency") + 1;
+            if (!currencyColumn) throw new Error("Thiếu cột tiền tệ trong " + ws.name);
+            ws.eachRow((row, rowNumber) => {
+                if (rowNumber === 1) return;
+                for (const index of moneyColumns) {
+                    const cell = row.getCell(index);
+                    const value = cell.value;
+                    if (value === null || value === undefined || value === "") continue;
+                    const currency = row.getCell(currencyColumn).value;
+                    if (typeof value !== "number" || !isKnownCurrency(currency)) {
+                        throw new Error("Dữ liệu tiền không hợp lệ trong " + ws.name);
+                    }
+                    const converted = excelMoneyCell(value, currency, exactTextSheets.has(ws.name));
+                    cell.value = converted.value;
+                    cell.numFmt = converted.numFmt;
+                }
+            });
         }
     }
 
