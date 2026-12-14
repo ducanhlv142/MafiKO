@@ -8,14 +8,18 @@ import {
     BACKUP_FORMAT_VERSION,
 } from "./backup.js";
 import { prepareCsvImport } from "./import-csv.js";
-import { analyzeCsvIdentity, csvPreviewFingerprint } from "./csv-identity.js";
+import { analyzeImportIdentity, csvPreviewFingerprint } from "./csv-identity.js";
+import { parseBackup } from "./restore.js";
+import { assertImportSnapshot } from "./import-snapshot.js";
 
 export function commitCsvImport(
     db: IDBDatabase,
     content: string,
     expectedRows: ImportRow[],
+    expected?: FinanceBackup,
 ): Promise<number> {
     const expectedFingerprint = csvPreviewFingerprint(expectedRows);
+    const snapshot = expected === undefined ? undefined : structuredClone(expected);
     return new Promise((resolve, reject) => {
         const tx = db.transaction(
             [...FINANCE_STORES],
@@ -75,6 +79,8 @@ export function commitCsvImport(
                     transfers: transferRequest.result as Transfer[],
                 };
 
+                if (snapshot) assertImportSnapshot(backup, snapshot, "CSV");
+
                 const result = prepareCsvImport(
                     content,
                     backup.accounts,
@@ -85,7 +91,7 @@ export function commitCsvImport(
                     throw new Error("CSV có dữ liệu không hợp lệ.");
                 }
 
-                const { conflicts, newRows } = analyzeCsvIdentity(result.rows, backup);
+                const { conflicts, newRows } = analyzeImportIdentity(result.rows, backup);
 
                 if (conflicts.size > 0) {
                     throw new Error("CSV có xung đột ID. Không ghi đè dữ liệu đã tồn tại.");
@@ -98,6 +104,13 @@ export function commitCsvImport(
                         "Dữ liệu sổ đã thay đổi. Hãy chọn lại file CSV."
                     );
                 }
+
+                const next: FinanceBackup = { ...backup, transactions: [...backup.transactions], transfers: [...backup.transfers] };
+                for (const row of newRows) {
+                    if (row.type === "transaction") next.transactions.push(row.data);
+                    else next.transfers.push(row.data);
+                }
+                parseBackup(JSON.stringify(next));
 
                 for (const row of newRows) {
                     if (row.type === "transaction") {

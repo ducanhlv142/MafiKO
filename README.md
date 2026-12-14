@@ -12,3 +12,8 @@
 ## JSON backup migration and restore
 
 JSON backup v5 is independent of IndexedDB schema v7. Supported legacy backups migrate sequentially v1 → v2 (budgets) → v3 (loans/payments) → v4 (savings/movements) → v5 (categories). Existing amounts and IDs are unchanged. Missing required stores, unsupported versions and nonempty newer stores under an older declared version are rejected. Restore revalidates the complete migrated payload before starting a write transaction. The web preview records the current ledger snapshot, and restore compares all stores within the same write transaction to prevent overwriting changes made since preview. Export a separate JSON backup before replacing your ledger. No schema or backup version change in this checkpoint.
+
+
+## Import identity and idempotency
+
+CSV v3 and Excel rows with original IDs use exact identity scoped by record type. Equal ID and content are duplicates; equal ID and different content is a conflict that blocks the entire import. Legacy rows without IDs use category-aware occurrence matching: each existing matching record can suppress at most one incoming row. Identical rows in a new file are preserved; repeating the same complete file is a no-op after a fresh preview. Legacy matching is heuristic and cannot distinguish independently created identical records. Formula-escaped legacy notes may also be ambiguous. Mixed Excel files reserve existing records matched by stable IDs before legacy matching. Web CSV and Excel commits check the preview snapshot inside the write transaction; stale previews require re-selection. JSON backup v5 and database v7 are unchanged.

@@ -346,7 +346,7 @@ async function start() {
         `${file.name} · ` +
         `${result.rows.length} giao dịch · ` +
         `${result.newRows.length} giao dịch mới · ` +
-        `${result.duplicates.size} nghi trùng · ` +
+        `${result.duplicates.size} trùng hoặc nghi trùng · ` +
         `${result.conflicts.size} xung đột.`;
 
     } catch (error) {
@@ -423,6 +423,7 @@ async function start() {
 
   let pendingCsv: {
     content: string;
+    backup: FinanceBackup;
     rows: ImportRow[];
   } | null = null;
 
@@ -459,6 +460,7 @@ async function start() {
       if (result.errors.length === 0 && conflicts.size === 0 && newCount > 0) {
         pendingCsv = {
           content,
+          backup,
           rows: newRows,
         };
 
@@ -564,7 +566,8 @@ async function start() {
       const imported = await commitCsvImport(
         db,
         pending.content,
-        pending.rows
+        pending.rows,
+        pending.backup
       );
 
       pendingCsv = null;

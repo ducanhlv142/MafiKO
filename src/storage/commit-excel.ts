@@ -5,12 +5,16 @@ import {
     BACKUP_FORMAT_VERSION,
 } from "./backup.js";
 import { parseBackup } from "./restore.js";
+import { analyzeImportIdentity } from "./csv-identity.js";
+import { assertImportSnapshot } from "./import-snapshot.js";
 
 export function commitExcelImport(
     db: IDBDatabase,
     expected: FinanceBackup,
     rows: ExcelImportRow[],
 ): Promise<number> {
+    const snapshot = structuredClone(expected);
+    const input = structuredClone(rows);
     return new Promise((resolve, reject) => {
         const tx = db.transaction(
             [...FINANCE_STORES],
@@ -70,15 +74,14 @@ export function commitExcelImport(
                     transfers: transferRequest.result,
                 };
 
-                for (const key of FINANCE_STORES) {
-                    if (
-                        JSON.stringify(current[key]) !==
-                        JSON.stringify(expected[key])
-                    ) {
-                        throw new Error(
-                            "Dữ liệu sổ đã thay đổi. Hãy chọn lại file Excel."
-                        );
-                    }
+                assertImportSnapshot(current, snapshot, "Excel");
+                // Rows are the approved new rows, not the complete workbook.
+                // Do not reapply occurrence matching to a legacy subset: some
+                // existing occurrences were already consumed by omitted rows.
+                // Stable identities can still be checked without that context.
+                const analysis = analyzeImportIdentity(input.filter(row => row.stableIdentity), current);
+                if (analysis.conflicts.size || analysis.duplicates.size) {
+                    throw new Error("Danh sách Excel đã thay đổi hoặc chứa giao dịch trùng. Hãy xem trước lại.");
                 }
 
                 const next: FinanceBackup = {
@@ -87,7 +90,7 @@ export function commitExcelImport(
                     transfers: [...current.transfers],
                 };
 
-                for (const row of rows) {
+                for (const row of input) {
                     if (row.type === "transaction") {
                         next.transactions.push(row.data);
                     } else {
@@ -98,7 +101,7 @@ export function commitExcelImport(
                 // Kiểm tra toàn bộ dữ liệu trước khi ghi.
                 parseBackup(JSON.stringify(next));
 
-                for (const row of rows) {
+                for (const row of input) {
                     if (row.type === "transaction") {
                         transactions.add(row.data);
                     } else {

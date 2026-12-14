@@ -16,9 +16,10 @@ function signature(row: ImportRow): string {
     return JSON.stringify([t.fromAccountId, t.toAccountId, t.currency, t.date, t.amountMinor, t.note]);
 }
 
-export function analyzeCsvIdentity(rows: ImportRow[], backup: FinanceBackup) {
+export function analyzeImportIdentity<T extends ImportRow>(rows: T[], backup: FinanceBackup) {
     // Old files have no stable record ID and retain the previous heuristic.
-    const duplicates = detectDuplicates(rows.filter(row => !row.stableIdentity), backup);
+    const duplicates = new Map<number, string>();
+    const reservedIds = new Set<string>();
     const conflicts = new Map<number, string>();
     const existing = new Map<string, string>();
     const seen = new Map<string, string>();
@@ -41,6 +42,7 @@ export function analyzeCsvIdentity(rows: ImportRow[], backup: FinanceBackup) {
         if (previous !== undefined) {
             if (previous === value) {
                 duplicates.set(row.rowNumber, "Trùng ID gốc");
+                if (existing.has(key)) reservedIds.add(key);
             } else {
                 conflicts.set(row.rowNumber, "Xung đột ID: nội dung giao dịch khác nhau.");
             }
@@ -48,11 +50,18 @@ export function analyzeCsvIdentity(rows: ImportRow[], backup: FinanceBackup) {
         if (!seen.has(key)) seen.set(key, value);
     }
 
+    for (const [rowNumber, message] of detectDuplicates(rows.filter(row => !row.stableIdentity), backup, reservedIds)) {
+        duplicates.set(rowNumber, message);
+    }
+
     const newRows = rows.filter(row =>
         !duplicates.has(row.rowNumber) && !conflicts.has(row.rowNumber)
     );
     return { duplicates, conflicts, newRows };
 }
+
+// Preserve the existing CSV-facing API for consumers.
+export const analyzeCsvIdentity = analyzeImportIdentity;
 
 // Legacy IDs are generated on each parse; v3 IDs must remain part of the lease.
 export function csvPreviewFingerprint(rows: ImportRow[]): string {

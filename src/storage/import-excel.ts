@@ -9,7 +9,7 @@ import { createCategoryCatalog } from
 import { resolveImportedCategory } from
     "../domain/finance/category-exchange.js";
 import { parseBackup } from "./restore.js";
-import { analyzeCsvIdentity } from "./csv-identity.js";
+import { analyzeImportIdentity } from "./csv-identity.js";
 import { parseExcelAmount, readExcelAmountVersion } from "./excel-money.js";
 
 const ExcelJS = (
@@ -243,27 +243,16 @@ export async function prepareExcelImport(
 
     for (const row of rows) {
         if (row.type === "transaction") {
-            transactions.push(row.data);
+            transactions.push({ ...row.data, id: `validation-${row.rowNumber}` });
         } else {
-            transfers.push(row.data);
+            transfers.push({ ...row.data, id: `validation-${row.rowNumber}` });
         }
     }
 
-    // Tận dụng bộ validation của Module 10.
-    parseBackup(JSON.stringify({
-        ...backup,
-        transactions,
-        transfers,
-    }));
-
-    // Stable IDs take precedence over the legacy content heuristic.
-    const { duplicates, conflicts } = analyzeCsvIdentity(rows, backup);
-
-    const newRows = rows.filter(
-        row =>
-            !duplicates.has(row.rowNumber) &&
-            !conflicts.has(row.rowNumber)
-    );
+    // Validate every row, including duplicates/conflicts. Temporary IDs only
+    // for validation prevent the unique-ID check from preempting classification.
+    parseBackup(JSON.stringify({ ...backup, transactions, transfers }));
+    const { duplicates, conflicts, newRows } = analyzeImportIdentity(rows, backup);
 
     return {
         rows,

@@ -17,6 +17,7 @@ function transactionKey(t: Transaction): string {
         t.date,
         t.amountMinor,
         comparableNote(t.note),
+        t.categoryId ?? null,
     ]);
 }
 
@@ -32,41 +33,31 @@ function transferKey(t: Transfer): string {
     ]);
 }
 
+// Legacy files have no record identity. Match each existing occurrence at most
+// once; do not collapse identical rows within a file.
 export function detectDuplicates(
     rows: ImportRow[],
     backup: FinanceBackup,
+    reservedIds: ReadonlySet<string> = new Set(),
 ): Map<number, string> {
-    const existing = new Set<string>();
-    const seen = new Set<string>();
+    const counts = new Map<string, number>();
     const duplicates = new Map<number, string>();
-
+    function add(key: string) {
+        counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
     for (const t of backup.transactions) {
-        existing.add(transactionKey(t));
+        if (!reservedIds.has(JSON.stringify(["transaction", t.id]))) add(transactionKey(t));
     }
-
     for (const t of backup.transfers) {
-        existing.add(transferKey(t));
+        if (!reservedIds.has(JSON.stringify(["transfer", t.id]))) add(transferKey(t));
     }
-
     for (const row of rows) {
-        const key = row.type === "transaction"
-            ? transactionKey(row.data)
-            : transferKey(row.data);
-
-        if (existing.has(key)) {
-            duplicates.set(
-                row.rowNumber,
-                "Đã có trong sổ"
-            );
-        } else if (seen.has(key)) {
-            duplicates.set(
-                row.rowNumber,
-                "Trùng trong file CSV"
-            );
+        const key = row.type === "transaction" ? transactionKey(row.data) : transferKey(row.data);
+        const count = counts.get(key) ?? 0;
+        if (count > 0) {
+            counts.set(key, count - 1);
+            duplicates.set(row.rowNumber, "Nghi trùng nội dung (file cũ không có ID)");
         }
-
-        seen.add(key);
     }
-
     return duplicates;
 }
