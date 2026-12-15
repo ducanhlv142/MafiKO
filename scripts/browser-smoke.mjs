@@ -7,7 +7,8 @@ import {mkdtemp,readFile,writeFile,mkdir,rm,readdir} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {resolve,extname,sep,join} from "node:path";
 import {once} from "node:events";
-const server=createLocalServer();
+const identityDir=await mkdtemp(join(tmpdir(),"mafiko-browser-identity-"));
+const server=createLocalServer({enableAccounts:true,accountOptions:{dir:identityDir}});
 server.listen(0,"127.0.0.1");await once(server,"listening");
 const origin="http://127.0.0.1:"+server.address().port;
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
@@ -143,6 +144,21 @@ try{
     await click("#ai-direct-check");
     await until(()=>js("document.querySelector('#ai-direct-status').textContent.includes('--ai')"),"Default AI runtime should be disabled");
     assert.equal(await js("document.querySelector('#ai-direct-send').hidden"),true);
+    await until(()=>js("!!document.querySelector('#identity-check')"),"Identity panel missing");
+    await click("#identity-check");
+    await until(()=>js("document.querySelector('#identity-status').dataset.state==='inactive'"),"Local account status missing");
+    await change("#identity-handle","smoke-user");await change("#identity-password","synthetic identity password");
+    await js("window.confirm=()=>true;document.querySelector('#identity-register').click()");
+    await until(()=>js("document.querySelector('#identity-status').dataset.state==='active'"),"Local account registration failed");
+    assert.equal(await js("document.querySelector('#identity-password').value"),"");
+    assert.equal(await js("document.querySelector('#identity-google').disabled"),true);
+    assert.equal(await js("document.querySelector('#welcome').hidden"),false);
+    await screenshot("account-identity-local");
+    await navigate("index.html");await until(()=>js("!!document.querySelector('#identity-check')"),"Identity panel missing after navigation");
+    await click("#identity-check");
+    await until(()=>js("document.querySelector('#identity-status').dataset.state==='active'"),"Local account session lost");
+    await click("#identity-logout");
+    await until(()=>js("document.querySelector('#identity-status').dataset.state==='inactive'"),"Local logout failed");
     await screenshot("dashboard-empty");
     await navigate("account-demo.html");
     await until(()=>js("!document.querySelector('#save').disabled"),"Account form not ready");
@@ -604,5 +620,5 @@ try{
     assert.deepEqual(exceptions,[],"Uncaught browser exceptions");
     console.log("Browser smoke PASS: 12 pages at desktop and mobile, real account/expense, dashboard, navigation, search, themes and reduced motion.");
 }finally{
-    ws?.close();await stopChrome(instance);mobileServer?.close();server.close();
+    ws?.close();await stopChrome(instance);mobileServer?.close();await new Promise(r=>server.close(r));await rm(identityDir,{recursive:true,force:true});
 }
