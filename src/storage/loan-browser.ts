@@ -315,7 +315,7 @@ async function start() {
         counterpartyInput.focus();
 
         status.textContent =
-            `Đang chỉnh sửa: ${loan.counterparty}`;
+            uiText(`Đang chỉnh sửa: ${loan.counterparty}`, `Editing: ${loan.counterparty}`);
     }
 
     loanEditCancel.onclick = () => {
@@ -343,7 +343,7 @@ async function start() {
         try {
             const payment = readPaymentMoney(selectedLoan);
             paymentTotalText.textContent =
-                `Tổng thanh toán: ${formatMoney(payment.totalMinor, selectedLoan.currency)}`;
+                uiText(`Tổng thanh toán: ${formatMoney(payment.totalMinor, selectedLoan.currency)}`, `Total payment: ${formatMoney(payment.totalMinor, selectedLoan.currency)}`);
             if (payment.totalMinor > 0) {
                 assertPaymentLimit(payment, maxPaymentPrincipalMinor);
             }
@@ -401,13 +401,13 @@ async function start() {
         paymentStatus.textContent = "";
 
         paymentTitle.textContent = borrowed
-            ? `Trả nợ · ${loan.counterparty}`
-            : `Thu hồi nợ · ${loan.counterparty}`;
+            ? uiText(`Trả nợ · ${loan.counterparty}`, `Repay loan · ${loan.counterparty}`)
+            : uiText(`Thu hồi nợ · ${loan.counterparty}`, `Recover loan · ${loan.counterparty}`);
 
         paymentSummary.textContent =
-            `Gốc còn lại: ${money(summary.remainingPrincipalMinor)} · ` +
-            `Lãi đã thanh toán: ${money(summary.interestPaidMinor)} · ` +
-            `Phí đã thanh toán: ${money(summary.feePaidMinor)}`;
+            uiText(`Gốc còn lại: ${money(summary.remainingPrincipalMinor)} · `, `Remaining principal: ${money(summary.remainingPrincipalMinor)} · `) +
+            uiText(`Lãi đã thanh toán: ${money(summary.interestPaidMinor)} · `, `Interest paid: ${money(summary.interestPaidMinor)} · `) +
+            uiText(`Phí đã thanh toán: ${money(summary.feePaidMinor)}`, `Fees paid: ${money(summary.feePaidMinor)}`);
 
         maxPaymentPrincipalMinor = summary.remainingPrincipalMinor;
 
@@ -442,10 +442,10 @@ async function start() {
 
             item.textContent =
                 `${payment.date} · ` +
-                `Gốc: ${money(payment.principalMinor)} · ` +
-                `Lãi: ${money(payment.interestMinor)} · ` +
-                `Phí: ${money(payment.feeMinor)} · ` +
-                `Tổng: ${money(paymentTotal(payment))}` +
+                uiText(`Gốc: ${money(payment.principalMinor)} · `, `Principal: ${money(payment.principalMinor)} · `) +
+                uiText(`Lãi: ${money(payment.interestMinor)} · `, `Interest: ${money(payment.interestMinor)} · `) +
+                uiText(`Phí: ${money(payment.feeMinor)} · `, `Fees: ${money(payment.feeMinor)} · `) +
+                uiText(`Tổng: ${money(paymentTotal(payment))}`, `Total: ${money(paymentTotal(payment))}`) +
                 (payment.note ? ` · ${payment.note}` : "");
 
             const editButton =
@@ -485,7 +485,7 @@ async function start() {
                 );
 
                 paymentTitle.textContent =
-                    `Sửa thanh toán · ${loan.counterparty}`;
+                    uiText(`Sửa thanh toán · ${loan.counterparty}`, `Edit payment · ${loan.counterparty}`);
 
                 paymentSave.textContent =
                     uiText("Cập nhật thanh toán","Update payment");
@@ -511,11 +511,11 @@ async function start() {
                 if (writing) return;
 
                 const confirmed = window.confirm(
-                    `Xóa thanh toán ngày ${payment.date}?\n\n` +
+                    uiText(`Xóa thanh toán ngày ${payment.date}?\n\n`, `Delete payment dated ${payment.date}?\n\n`) +
 
-                    `Tổng tiền: ${money(paymentTotal(payment))}\n\n` +
+                    uiText(`Tổng tiền: ${money(paymentTotal(payment))}\n\n`, `Total amount: ${money(paymentTotal(payment))}\n\n`) +
 
-                    "Số dư, dư nợ và báo cáo thu chi sẽ được tính lại.\n" +
+                    uiText("Số dư, dư nợ và báo cáo thu chi sẽ được tính lại.\n", "Balances, outstanding debt and income/expense reports will be recalculated.\n") +
 
                     uiText("Có thể khôi phục tại trang Lịch sử nếu dữ liệu liên quan vẫn hợp lệ.","Recover from History if related data remain valid.")
                 );
@@ -802,7 +802,7 @@ async function start() {
                     `${loan.counterparty} · ` +
                     `${label} · ` +
                     `${maturity.label} · ` +
-                    `Gốc còn lại: ` +
+                    uiText("Gốc còn lại: ", "Remaining principal: ") +
                     money(summary.remainingPrincipalMinor);
 
                 item.style.color =
@@ -873,11 +873,11 @@ async function start() {
                 }
 
                 const confirmed = window.confirm(
-                    `Xóa khoản vay của ${loan.counterparty}?\n\n` +
+                    uiText(`Xóa khoản vay của ${loan.counterparty}?\n\n`, `Delete loan for ${loan.counterparty}?\n\n`) +
 
-                    `Tiền gốc: ${money(loan.principalMinor)}\n\n` +
+                    uiText(`Tiền gốc: ${money(loan.principalMinor)}\n\n`, `Principal: ${money(loan.principalMinor)}\n\n`) +
 
-                    "Biến động tiền ban đầu sẽ bị loại khỏi số dư.\n" +
+                    uiText("Biến động tiền ban đầu sẽ bị loại khỏi số dư.\n", "The original cash movement will be removed from the balance.\n") +
 
                     uiText("Có thể khôi phục tại trang Lịch sử nếu dữ liệu liên quan vẫn hợp lệ.","Recover from History if related data remain valid.")
                 );
@@ -922,9 +922,9 @@ async function start() {
         }
 
         totals.textContent =
-            `Nợ gốc phải trả: ${money(payable)} · ` +
-            `Gốc phải thu: ${money(receivable)} · ` +
-            `Giá trị ròng khoản vay: ${money(safeSubtractMinor(receivable, payable))}`;
+            uiText(`Nợ gốc phải trả: ${money(payable)} · `, `Principal payable: ${money(payable)} · `) +
+            uiText(`Gốc phải thu: ${money(receivable)} · `, `Principal receivable: ${money(receivable)} · `) +
+            uiText(`Giá trị ròng khoản vay: ${money(safeSubtractMinor(receivable, payable))}`, `Net loan value: ${money(safeSubtractMinor(receivable, payable))}`);
 
         if (loanAlerts.children.length === 0) {
             const item = document.createElement("li");
@@ -946,8 +946,8 @@ async function start() {
         }
 
         status.textContent = accounts.length === 0
-            ? "Hãy tạo tài khoản trước."
-            : `Có ${loans.length} khoản vay.`;
+            ? uiText("Hãy tạo tài khoản trước.", "Create an account first.")
+            : uiText(`Có ${loans.length} khoản vay.`, `${loans.length} loan${loans.length===1?"":"s"}.`);
 
         ready = accounts.length > 0;
 
@@ -1003,14 +1003,11 @@ async function start() {
             const total = paymentTotal(payment);
 
             const confirmed = window.confirm(
-                `Xác nhận ${loan.direction === "borrowed"
-                    ? "trả nợ"
-                    : "thu hồi nợ"
-                }?\n\n` +
+                (loan.direction === "borrowed" ? uiText("Xác nhận trả nợ?\n\n", "Confirm repayment?\n\n") : uiText("Xác nhận thu hồi nợ?\n\n", "Confirm loan recovery?\n\n")) +
 
-                `Đối tác: ${loan.counterparty}\n` +
+                uiText(`Đối tác: ${loan.counterparty}\n`, `Counterparty: ${loan.counterparty}\n`) +
 
-                `Tổng tiền: ${formatMoney(total, loan.currency)}\n\n` +
+                uiText(`Tổng tiền: ${formatMoney(total, loan.currency)}\n\n`, `Total amount: ${formatMoney(total, loan.currency)}\n\n`) +
 
                 uiText("Số dư tài khoản sẽ thay đổi.","Account balance will change.")
             );
@@ -1051,7 +1048,7 @@ async function start() {
                 await refresh();
 
                 status.textContent = original
-                    ? "Đã cập nhật thanh toán."
+                    ? uiText("Đã cập nhật thanh toán.", "Payment updated.")
                     : loan.direction === "borrowed"
                         ? uiText("Đã ghi nhận trả nợ.","Repayment recorded.")
                         : uiText("Đã ghi nhận thu hồi nợ.","Recovery recorded.");
@@ -1133,11 +1130,11 @@ async function start() {
                 : draft;
 
             const confirmed = window.confirm(
-                `${original ? "Cập nhật" : "Tạo"} khoản vay?\n\n` +
+                (original ? uiText("Cập nhật khoản vay?\n\n", "Update loan?\n\n") : uiText("Tạo khoản vay?\n\n", "Create loan?\n\n")) +
 
-                `Đối tác: ${loan.counterparty}\n` +
+                uiText(`Đối tác: ${loan.counterparty}\n`, `Counterparty: ${loan.counterparty}\n`) +
 
-                `Tiền gốc: ${formatMoney(loan.principalMinor, loan.currency)}\n\n` +
+                uiText(`Tiền gốc: ${formatMoney(loan.principalMinor, loan.currency)}\n\n`, `Principal: ${formatMoney(loan.principalMinor, loan.currency)}\n\n`) +
 
                 uiText("Số dư và dư nợ có thể thay đổi.","Balances and debt may change.")
             );
