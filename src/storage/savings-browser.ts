@@ -177,7 +177,7 @@ function renderDetail() {
     renewForm.hidden = plan.kind !== "fixed" || summary.status !== "active" || successor || !plan.maturityDate || plan.maturityDate > today();
     if (!renewForm.hidden) {
         renewForm.reset();
-        put(renewForm, "name", plan.name + " (tái tục)"); put(renewForm, "start", today());
+        put(renewForm, "name", plan.name + uiText(" (tái tục)", " (renewed)")); put(renewForm, "start", today());
         put(renewForm, "rate", rateInputValue(plan.annualRateBps)); put(renewForm, "method", plan.interestMethod);
         (field(renewForm, "start") as HTMLInputElement).max = today();
         (field(renewForm, "start") as HTMLInputElement).min = plan.maturityDate!;
@@ -251,7 +251,7 @@ renewForm.onsubmit = event => {
         const amount = summarizeSavings(plan, ctx.movements).balanceMinor;
         const date = value(renewForm, "start");
         const withdrawal = createSavingsMovement({ savingsId: plan.id, accountId: plan.accountId,
-            kind: "withdrawal", amountMinor: amount, date, note: "Tất toán để tái tục" });
+            kind: "withdrawal", amountMinor: amount, date, note: uiText("Tất toán để tái tục", "Closed for renewal") });
         const next = createSavingsPlan({ name: value(renewForm, "name").trim(), kind: "fixed",
             currency: plan.currency, accountId: plan.accountId, initialMinor: amount, startDate: date,
             maturityDate: value(renewForm, "maturity"), annualRateBps: parseAnnualRate(value(renewForm, "rate")),

@@ -77,14 +77,17 @@ try{
     }
     await cdp("Page.enable");await cdp("Runtime.enable");
     const viewport=async(width,height,mobile=false)=>cdp("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile});
+    const navigationMetrics=[];
     const navigate=async(path)=>{
+        const previous=await js("performance.timeOrigin");
         await cdp("Page.navigate",{url:origin+"/"+path});
-        await until(()=>js("location.pathname.endsWith("+JSON.stringify("/"+path)+") && document.readyState==='complete' && document.body.classList.contains('shell-ready') && document.body.dataset.boot==='ready'"),"Page did not initialize: "+path);
+        await until(()=>js("location.pathname.endsWith("+JSON.stringify("/"+path)+") && document.readyState==='complete' && document.body.classList.contains('shell-ready') && document.body.dataset.boot==='ready' && performance.timeOrigin!=="+previous),"Page did not initialize: "+path);
         await delay(200);
         assert.equal(await js("document.querySelectorAll('#app-nav a[aria-current=page]').length"),1,path+" active navigation");
         assert.equal(await js("document.querySelectorAll('#app-nav .nav-link').length"),12,path+" nav entries");
         const duplicate=await js("Array.from(document.querySelectorAll('[id]')).map(e=>e.id).filter((id,i,a)=>a.indexOf(id)!==i)");
         assert.deepEqual(duplicate,[],path+" duplicate IDs");
+        navigationMetrics.push({path,...await js("(()=>{const n=performance.getEntriesByType('navigation')[0];return {width:innerWidth,language:document.documentElement.lang,loadMs:n.loadEventEnd,domInteractiveMs:n.domInteractive,resourceBytes:performance.getEntriesByType('resource').reduce((sum,r)=>sum+r.transferSize,0)}})()")});
     };
     const change=(selector,value)=>js("(()=>{const e=document.querySelector("+JSON.stringify(selector)+");e.value="+JSON.stringify(value)+";e.dispatchEvent(new Event('change',{bubbles:true}));})()");
     const click=selector=>js("document.querySelector("+JSON.stringify(selector)+").click()");
@@ -104,7 +107,11 @@ try{
     assert.equal(await js("document.querySelector('#boot-status').hidden"),false);
     assert.equal(await js("document.querySelectorAll('#app-nav a').length"),12);
     await screenshot("missing-build-recovery");
+    const bootLanguage=await js("document.documentElement.lang");
+    assert.ok(["vi","en"].includes(bootLanguage));
+    assert.equal(await js("document.querySelector('#boot-status strong').textContent"),bootLanguage==="en"?"MafiKO could not start":"Không khởi động được MafiKO");
     await cdp("Network.setBlockedURLs",{urls:[]});
+    await cdp("Network.setCacheDisabled",{cacheDisabled:false});
     await navigate("index.html");
     await until(()=>js("!document.querySelector('#welcome').hidden"),"Empty dashboard welcome not shown");
     await until(()=>js("document.querySelector('.welcome-visual img').naturalWidth>0"),"Welcome image did not load");
@@ -180,6 +187,14 @@ try{
     await click("#nav-toggle");await until(()=>js("getComputedStyle(document.querySelector('#app-nav')).visibility==='visible'"),"Mobile navigation did not open");
     assert.equal(await js("document.querySelector('#nav-toggle').getAttribute('aria-expanded')"),"true");
     await screenshot("mobile-navigation");
+    assert.equal(await js("document.querySelector('main').inert"),true);
+    assert.equal(await js("document.activeElement.id"),"nav-toggle");
+    await js("document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab',bubbles:true,cancelable:true}))");
+    assert.equal(await js("document.querySelector('#app-nav').contains(document.activeElement)"),true);
+    await js("document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}))");
+    assert.equal(await js("document.querySelector('main').inert"),false);
+    assert.equal(await js("document.activeElement.id"),"nav-toggle");
+    await click("#nav-toggle");
     await click(".nav-shade");await until(()=>js("getComputedStyle(document.querySelector('#app-nav')).visibility==='hidden'"),"Mobile navigation did not close");
     assert.equal(await js("document.querySelector('.nav-shade').hidden"),true);
     await navigate("account-demo.html");await until(()=>js("!!document.querySelector('.wallet-value')"),"Mobile wallet not ready");await screenshot("accounts-mobile");
@@ -203,11 +218,67 @@ try{
     await navigate("transactions.html");
     await until(()=>js("document.querySelector('#history').textContent.includes('Smoke lunch')"),"Transaction note changed");
     assert.equal(await js("document.querySelector('#save').textContent.trim()"),"Save transaction");
+    assert.match(await js("document.querySelector('#report-totals').textContent"),/Income:.*Expenses:.*Net:/);
+    await js("(()=>{const e=document.querySelector('#history-search');e.value='Smoke lunch';e.dispatchEvent(new Event('input'));})()");
+    assert.equal(await js("document.querySelector('#history-filter-status').textContent"),"1 matching transaction");
     await screenshot("transactions-english");
+    await navigate("budgets.html");
+    await until(()=>js("/Limit:.*Used:.*Remaining:/.test(document.querySelector('#budget-totals').textContent)"),"English budget totals not rendered");
+    await until(()=>js("!document.querySelector('#budget-save').disabled"),"Budget form not ready");
+    await change("#budget-category","food");await change("#budget-limit","200000");await click("#budget-save");
+    await until(()=>js("document.querySelector('#budget-status').textContent==='Budget created.'"),"Budget creation failed");
+    assert.match(await js("document.querySelector('#budget-totals').textContent"),/200[.,\s]000/);
+    await navigate("loans.html");
+    await until(()=>js("/Principal payable:.*Principal receivable:.*Net loan value:/.test(document.querySelector('#loan-totals').textContent)"),"English loan totals not rendered");
+    await navigate("categories.html");
+    await until(()=>js("!document.querySelector('#category-controls').disabled"),"Category form not ready");
+    await change("#category-name","Danh mục kiểm thử");await click("#category-save");
+    await until(()=>js("document.querySelector('#category-list').textContent.includes('Danh mục kiểm thử')"),"Category creation or name preservation failed");
+    await navigate("goals.html");
+    await until(()=>js("!document.querySelector('#fields').disabled"),"Goal form not ready");
+    await change('#goal-form [name=currency]',"VND");await change('#goal-form [name=name]',"Smoke Goal");
+    await change('#goal-form [name=target]',"500000");await change('#goal-form [name=saved]',"100000");
+    await click('#goal-form button[type=submit]');
+    await until(()=>js("document.querySelector('#goals').textContent.includes('Smoke Goal')"),"Goal creation failed");
+    await navigate("integrity.html");await click("#inspect");
+    await until(()=>js("document.querySelector('#integrity-status').textContent.includes('No problems found')"),"Integrity check failed after browser writes");
     await navigate("index.html");
     await change("#app-theme","system");assert.equal(await js("document.documentElement.hasAttribute('data-theme')"),false);
     await cdp("Emulation.setEmulatedMedia",{features:[{name:"prefers-color-scheme",value:"dark"},{name:"prefers-reduced-motion",value:"reduce"}]});
     assert.equal(await js("getComputedStyle(document.documentElement).colorScheme"),"dark");
+    await until(()=>js("!document.querySelector('#result').hidden"),"Final dashboard not ready");
+    assert.match(await js("document.querySelector('#worth').textContent"),/900[.,\s]000/);
+    // Conditional asset retrieval must never serve stale compiled code or cache HTML.
+    const asset=await fetch(origin+"/app-shell.css");assert.equal(asset.status,200);
+    const etag=asset.headers.get("etag");assert.ok(etag);await asset.arrayBuffer();
+    const validated=await fetch(origin+"/app-shell.css",{headers:{"If-None-Match":etag}});
+    assert.equal(validated.status,304);assert.equal((await validated.arrayBuffer()).byteLength,0);
+    const html=await fetch(origin+"/index.html");assert.equal(html.headers.get("cache-control"),"no-store");await html.arrayBuffer();
+    // Compare the old and new atomic snapshot readers on an isolated synthetic database.
+    // No benchmark writes to the application database or the user's records.
+    const benchmark=await js(`(async()=>{
+        const {createBackup,BACKUP_STORES}=await import('/dist-web/storage/backup.js');
+        const {readDashboardSnapshot}=await import('/dist-web/infrastructure/indexeddb/finance-query.js');
+        const name='mafiko-smoke-perf-'+crypto.randomUUID();
+        const db=await new Promise((ok,fail)=>{const req=indexedDB.open(name,1);req.onupgradeneeded=()=>{for(const store of BACKUP_STORES)req.result.createObjectStore(store,{keyPath:'id'});};req.onsuccess=()=>ok(req.result);req.onerror=()=>fail(req.error);});
+        try{
+            await new Promise((ok,fail)=>{const tx=db.transaction('recordHistory','readwrite');tx.oncomplete=ok;tx.onabort=()=>fail(tx.error);for(let i=0;i<2000;i++)tx.objectStore('recordHistory').put({id:String(i),payload:'x'.repeat(512)});});
+            const old=[],optimized=[];let baseline,projected;
+            for(let i=0;i<7;i++){
+                const runOld=async()=>{const t=performance.now();baseline=await createBackup(db);old.push(performance.now()-t);};
+                const runNew=async()=>{const t=performance.now();projected=await readDashboardSnapshot(db);optimized.push(performance.now()-t);};
+                if(i%2===0){await runOld();await runNew();}else{await runNew();await runOld();}
+            }
+            const median=a=>[...a].sort((x,y)=>x-y)[Math.floor(a.length/2)];
+            return {syntheticAuditRows:baseline.recordHistory.length,optimizedIncludesAudit:'recordHistory' in projected,identicalFinancialStores:Object.keys(projected).every(k=>JSON.stringify(projected[k])===JSON.stringify(baseline[k])),baselineMs:old,optimizedMs:optimized,baselineMedianMs:median(old),optimizedMedianMs:median(optimized)};
+        }finally{db.close();indexedDB.deleteDatabase(name);}
+    })()`);
+    assert.equal(benchmark.syntheticAuditRows,2000);
+    assert.equal(benchmark.optimizedIncludesAudit,false);
+    assert.equal(benchmark.identicalFinancialStores,true);
+    await mkdir("ui-smoke",{recursive:true});
+    await writeFile("ui-smoke/performance.json",JSON.stringify({navigation:navigationMetrics,dashboardSnapshot:benchmark},null,2));
+    console.log("Synthetic snapshot benchmark:",JSON.stringify(benchmark));
     assert.deepEqual(exceptions,[],"Uncaught browser exceptions");
     console.log("Browser smoke PASS: 12 pages at desktop and mobile, real account/expense, dashboard, navigation, search, themes and reduced motion.");
 }finally{

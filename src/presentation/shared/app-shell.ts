@@ -32,6 +32,7 @@ function selectControl(id:string,title:string,options:readonly (readonly [string
     select.value=value;select.onchange=()=>change(select.value);wrap.append(select);return wrap;
 }
 if(nav&&header&&page){
+    const workspace=page, navigationPane=nav;
     localizeStaticWorkspace(page,lang);
     document.title=workspaceText(document.title,lang);
     document.body.classList.add("shell-ready");
@@ -80,9 +81,12 @@ if(nav&&header&&page){
     function setNav(open:boolean,restore=false){
         shade.hidden=!open;
         document.body.classList.toggle("nav-open",open);mobile.setAttribute("aria-expanded",String(open));
-        if(!open&&restore)mobile.focus();
+        workspace.inert=open;
+        // Keep the visible disclosure control focused when opening. The first
+        // Tab moves into the drawer; focus is never attempted on a hidden link.
+        if(open||restore)mobile.focus({preventScroll:true});
     }
-    mobile.onclick=()=>setNav(!document.body.classList.contains("nav-open"));
+    mobile.onclick=()=>{const open=!document.body.classList.contains("nav-open");setNav(open,!open);};
     shade.onclick=()=>setNav(false,true);
     nav.addEventListener("click",e=>{if((e.target as Element).closest("a"))setNav(false);});
     const mobileMedia=matchMedia("(max-width: 900px)");
@@ -100,7 +104,15 @@ if(nav&&header&&page){
     input.onkeydown=e=>{if(e.key==="Enter"){const first=results.querySelector<HTMLAnchorElement>("a");if(first){e.preventDefault();first.click();}}else if(e.key==="ArrowDown"){e.preventDefault();results.querySelector<HTMLAnchorElement>("a")?.focus();}};
     palette.addEventListener("close",()=>search.focus());
     document.addEventListener("keydown",e=>{
-        if(e.key==="Escape"&&document.body.classList.contains("nav-open"))setNav(false,true);
+        if(document.body.classList.contains("nav-open")){
+            if(e.key==="Escape"){e.preventDefault();setNav(false,true);}
+            if(e.key==="Tab"){
+                const targets=[mobile,...navigationPane.querySelectorAll<HTMLAnchorElement>("a[href]")];
+                const index=targets.indexOf(document.activeElement as HTMLButtonElement|HTMLAnchorElement);
+                const next=index<0?(e.shiftKey?targets.length-1:0):(index+(e.shiftKey?-1:1)+targets.length)%targets.length;
+                e.preventDefault();targets[next].focus({preventScroll:true});
+            }
+        }
         if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"&&!document.querySelector("dialog[open]:not(#app-palette)")){e.preventDefault();openPalette();}
     });
     const headingIcon=page.querySelector("h1");if(headingIcon&&active.key!=="home"){headingIcon.classList.add("page-title");const marker=element("span","page-title-icon");marker.append(uiIcon(active.icon));const key=headingIcon.dataset.i18n as MessageKey|undefined;if(key){headingIcon.textContent=label(key);headingIcon.removeAttribute("data-i18n");}headingIcon.prepend(marker);}

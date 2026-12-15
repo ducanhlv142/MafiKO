@@ -4,6 +4,7 @@ import type { FinanceBackup } from "./backup";
 import { recoverableHistory } from "./record-history.js";
 import type { HistoryEntry } from "./record-history";
 import { recoverDeletedRecord } from "./recover-record.js";
+import { uiText } from "../presentation/shared/workspace-localization.js";
 import { translate, localizedError, formatSystemTime } from "../presentation/shared/localization.js";
 
 const refreshButton = document.querySelector<HTMLButtonElement>("#history-refresh")!;
@@ -17,7 +18,7 @@ let busy = false;
 function showEntry(entry: HistoryEntry, parent: HTMLElement, recover = false) {
     const details = document.createElement("details");
     const summary = document.createElement("summary");
-    summary.textContent = "#" + entry.sequence + " · " + entry.operation + " · " + entry.store + " · " +
+    summary.textContent = "#" + entry.sequence + " · " + ({create:uiText("Tạo","Create"),update:uiText("Cập nhật","Update"),delete:uiText("Xóa","Delete"),recover:uiText("Khôi phục","Recover")})[entry.operation] + " · " + entry.store + " · " +
         formatSystemTime(entry.at, Intl.DateTimeFormat().resolvedOptions().timeZone);
     const data = document.createElement("pre");
     data.textContent = JSON.stringify({ recordId: entry.recordId, before: entry.before, after: entry.after }, null, 2);

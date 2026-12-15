@@ -52,7 +52,7 @@ To update a clean working tree, use git pull --ff-only origin main and relaunch.
 | Data management | JSON backup/restore, CSV/Excel exchange, integrity checks, audit history and eligible record recovery |
 | Experience | Responsive navigation, dark/light/system theme, Vietnamese/English shell, flag selector, page transitions and keyboard search |
 
-The UI currently has 12 pages. All eleven business screens use the shared task-oriented workspace layout. Static business-page labels, forms and common dynamic actions support Vietnamese and English. Detailed legacy messages and some computed summaries still require translation; visual acceptance is pending.
+The UI currently has 12 pages. All eleven business screens use the shared task-oriented workspace layout. Static labels, forms, dynamic financial summaries, common actions and known import diagnostics support Vietnamese and English. User-authored text, unknown technical errors and interchange headers retain their original content. The dashboard avoids audit-history cloning, transaction search reuses normalized row text, and static assets are revalidated. See [Module 22 quality gate](docs/MODULE-22-ACCEPTANCE.md) for tests and performance evidence; visual acceptance remains pending.
 
 ## Engineering principles
 

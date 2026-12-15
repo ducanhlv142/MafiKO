@@ -1,7 +1,7 @@
 import { openDatabase } from "./database.js";
 import { createBackup } from "./backup.js";
 import { inspectFinanceIntegrity } from "./integrity.js";
-import { translate, localizedError } from "../presentation/shared/localization.js";
+import { translate, localizedError, localizedDiagnostic } from "../presentation/shared/localization.js";
 
 const button = document.querySelector<HTMLButtonElement>("#inspect")!;
 const status = document.querySelector<HTMLElement>("#integrity-status")!;
@@ -25,7 +25,7 @@ button.onclick = async () => {
         status.textContent = translate(report.ok ? "healthy" : "failed");
         for (const entry of report.counts) add(counts, entry.store + ": " + entry.count);
         add(counts, translate("missingMetadata") + ": " + report.missingMetadata);
-        for (const issue of report.issues) add(issues, issue.stage + " / " + issue.code + ": " + issue.message);
+        for (const issue of report.issues) add(issues, issue.stage + " / " + issue.code + ": " + localizedDiagnostic(issue.message));
     } catch (error) {
         status.textContent = localizedError(error);
     } finally { db?.close(); button.disabled = false; }

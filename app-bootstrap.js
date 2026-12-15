@@ -2,6 +2,23 @@
 const notice=document.getElementById("boot-status");
 const script=document.querySelector('script[data-controller]');
 const controller=script?.dataset.controller;
+// Independent of dist-web, so language preference still works on failed builds.
+function bootLanguage(){
+    let preference;
+    try{preference=localStorage.getItem("mafiko.preferences.language");}catch{}
+    if(preference==="en"||preference==="vi")return preference;
+    for(const tag of navigator.languages??[]){
+        const primary=tag.toLowerCase().split(/[-_]/)[0];
+        if(primary==="en"||primary==="vi")return primary;
+    }
+    return "vi";
+}
+const bootLang=bootLanguage(),english=bootLang==="en";
+if(english&&notice){
+    const heading=notice.querySelector("strong"),copy=notice.querySelector("p");
+    if(heading)heading.textContent="Starting MafiKO…";
+    if(copy)copy.textContent="If this message remains, run npm run build or npm start in the project folder, then reload. Do not clear browser data.";
+}
 try {
     if(!controller || !/^\.\/dist-web\/storage\/[a-z-]+-browser\.js$/.test(controller)) throw new Error("Missing page controller");
     await import("./dist-web/presentation/shared/app-shell.js");
@@ -10,10 +27,16 @@ try {
     if(notice)notice.hidden=true;
 } catch(error) {
     document.body.dataset.boot="failed";
+    document.documentElement.lang=bootLang;
+    const fallbackEnglish={"index.html":"Overview","account-demo.html":"Accounts","transactions.html":"Transactions","budgets.html":"Budgets","loans.html":"Loans","categories.html":"Categories","savings.html":"Savings","goals.html":"Goals","recurring.html":"Recurring","adjustments.html":"Adjustments","history.html":"History / Trash","integrity.html":"Data integrity"};
+    if(english)for(const link of document.querySelectorAll("#app-nav.fallback-nav a")){
+        const key=new URL(link.href).pathname.split("/").pop();
+        if(Object.hasOwn(fallbackEnglish,key))link.textContent=fallbackEnglish[key];
+    }
     if(notice) {
         notice.hidden=false;notice.setAttribute("role","alert");notice.replaceChildren();
-        const title=document.createElement("strong");title.textContent="Không khởi động được MafiKO";
-        const message=document.createElement("p");message.textContent="File JavaScript chưa được build hoặc không tải được. Dừng server, chạy npm run build (hoặc npm start), rồi tải lại. Không xóa dữ liệu trình duyệt.";
+        const title=document.createElement("strong");title.textContent=english?"MafiKO could not start":"Không khởi động được MafiKO";
+        const message=document.createElement("p");message.textContent=english?"JavaScript is missing or could not load. Stop the server, run npm run build (or npm start), then reload. Do not clear browser data.":"File JavaScript chưa được build hoặc không tải được. Dừng server, chạy npm run build (hoặc npm start), rồi tải lại. Không xóa dữ liệu trình duyệt.";
         const detail=document.createElement("code");detail.textContent=String(error instanceof Error?error.message:error);
         notice.append(title,message,detail);
     }

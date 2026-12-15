@@ -1,3 +1,4 @@
+import { uiText } from "./workspace-localization.js";
 import type {
     CategoryCatalog,
     CategoryKind,
@@ -42,7 +43,7 @@ export function populateCategorySelect(
 
         select.add(
             new Option(
-                "Chưa phân loại",
+                uiText("Chưa phân loại","Uncategorized"),
                 ""
             )
         );
@@ -51,7 +52,7 @@ export function populateCategorySelect(
 
         const placeholder =
             new Option(
-                "Chọn danh mục",
+                uiText("Chọn danh mục","Select category"),
                 ""
             );
 
@@ -64,7 +65,7 @@ export function populateCategorySelect(
 
         const label = category.archived
 
-            ? `${category.name} (Đã lưu trữ)`
+            ? uiText(`${category.name} (Đã lưu trữ)`,`${category.name} (Archived)`)
 
             : category.name;
 

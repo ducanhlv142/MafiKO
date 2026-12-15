@@ -1,3 +1,4 @@
+import type { DashboardSnapshot } from "../../application/queries/dashboard";
 import type {
     FinanceSnapshot,
     DebtSnapshot,
@@ -162,5 +163,17 @@ export function readCategories(
                 )
             );
         };
+    });
+}
+
+// Dashboard projections never consume audit history or backup metadata.
+// Read all required stores in one readonly transaction for consistency.
+export const DASHBOARD_STORES = [...FINANCE_STORES, "goals", "recurringRules"] as const;
+export function readDashboardSnapshot(db: IDBDatabase): Promise<DashboardSnapshot> {
+    return new Promise((resolve, reject) => {
+        const tx = db.transaction([...DASHBOARD_STORES], "readonly");
+        const requests = DASHBOARD_STORES.map(name => tx.objectStore(name).getAll());
+        tx.oncomplete = () => resolve(Object.fromEntries(DASHBOARD_STORES.map((name, i) => [name, requests[i].result])) as unknown as DashboardSnapshot);
+        tx.onabort = () => reject(tx.error ?? new Error("Dashboard snapshot read failed."));
     });
 }
