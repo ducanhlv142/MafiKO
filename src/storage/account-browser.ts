@@ -93,7 +93,7 @@ async function showAccounts(
       version === accountsRenderVersion
     ) {
       status.textContent =
-        "Không đọc được danh sách tài khoản.";
+        uiText("Không đọc được danh sách tài khoản.", "Could not read accounts.");
     }
   }
 }
@@ -135,15 +135,15 @@ async function start() {
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 
       backupStatus.textContent =
-        `Đã tạo bản sao gồm ` +
-        `${backup.accounts.length} tài khoản, ` +
-        `${backup.transactions.length} giao dịch, ` +
-        `${backup.transfers.length} lần chuyển, ` +
-        `${backup.budgets.length} ngân sách, ` +
-        `${backup.loans.length} khoản vay, ` +
-        `${backup.loanPayments.length} lần thanh toán, ` +
-        `${backup.savingsPlans.length} sổ tiết kiệm và ` +
-        `${backup.savingsMovements.length} biến động tiết kiệm.`;
+        uiText("Đã tạo bản sao gồm ", "Backup created: ") +
+        uiText(`${backup.accounts.length} tài khoản, `, `${backup.accounts.length} accounts, `) +
+        uiText(`${backup.transactions.length} giao dịch, `, `${backup.transactions.length} transactions, `) +
+        uiText(`${backup.transfers.length} lần chuyển, `, `${backup.transfers.length} transfers, `) +
+        uiText(`${backup.budgets.length} ngân sách, `, `${backup.budgets.length} budgets, `) +
+        uiText(`${backup.loans.length} khoản vay, `, `${backup.loans.length} loans, `) +
+        uiText(`${backup.loanPayments.length} lần thanh toán, `, `${backup.loanPayments.length} loan payments, `) +
+        uiText(`${backup.savingsPlans.length} sổ tiết kiệm và `, `${backup.savingsPlans.length} savings plans and `) +
+        uiText(`${backup.savingsMovements.length} biến động tiết kiệm.`, `${backup.savingsMovements.length} savings movements.`);
     } catch (error) {
       backupStatus.textContent =
         error instanceof Error ? localizedError(error) : uiText("Tạo bản sao lưu thất bại.","Backup failed.");
@@ -184,8 +184,8 @@ async function start() {
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 
       csvStatus.textContent =
-        `Đã tạo CSV gồm ${backup.transactions.length} giao dịch thu/chi và ` +
-        `${backup.transfers.length} lần chuyển tiền.`;
+        uiText(`Đã tạo CSV gồm ${backup.transactions.length} giao dịch thu/chi và `, `CSV created: ${backup.transactions.length} income/expense transactions and `) +
+        uiText(`${backup.transfers.length} lần chuyển tiền.`, `${backup.transfers.length} transfers.`);
 
     } catch (error) {
       csvStatus.textContent =
@@ -344,10 +344,10 @@ async function start() {
 
       excelImportStatus.textContent =
         `${file.name} · ` +
-        `${result.rows.length} giao dịch · ` +
-        `${result.newRows.length} giao dịch mới · ` +
-        `${result.duplicates.size} trùng hoặc nghi trùng · ` +
-        `${result.conflicts.size} xung đột.`;
+        uiText(`${result.rows.length} giao dịch · `, `${result.rows.length} transactions · `) +
+        uiText(`${result.newRows.length} giao dịch mới · `, `${result.newRows.length} new transactions · `) +
+        uiText(`${result.duplicates.size} trùng hoặc nghi trùng · `, `${result.duplicates.size} duplicate or possible duplicate · `) +
+        uiText(`${result.conflicts.size} xung đột.`, `${result.conflicts.size} conflicts.`);
 
     } catch (error) {
       if (version !== excelReadVersion) return;
@@ -363,7 +363,7 @@ async function start() {
     if (!pending) return;
 
     const confirmed = window.confirm(
-      `Xác nhận nhập ${pending.rows.length} giao dịch từ Excel?`
+      uiText(`Xác nhận nhập ${pending.rows.length} giao dịch từ Excel?`, `Import ${pending.rows.length} transactions from Excel?`)
     );
 
     if (!confirmed) return;
@@ -383,7 +383,7 @@ async function start() {
       );
 
       excelImportStatus.textContent =
-        `Đã nhập thành công ${imported} giao dịch từ Excel.`;
+        uiText(`Đã nhập thành công ${imported} giao dịch từ Excel.`, `Successfully imported ${imported} transactions from Excel.`);
 
     } catch (error) {
       excelImportStatus.textContent =
@@ -517,7 +517,7 @@ async function start() {
         const li = document.createElement("li");
 
         li.textContent =
-          `Dòng ${error.rowNumber}: ${error.message}`;
+          uiText(`Dòng ${error.rowNumber}: ${error.message}`, `Row ${error.rowNumber}: ${error.message}`);
 
         csvImportErrors.append(li);
       }
@@ -526,11 +526,11 @@ async function start() {
 
       csvImportStatus.textContent =
         `${file.name} · ` +
-        `${result.rows.length} giao dịch hợp lệ · ` +
-        `${newCount} giao dịch mới · ` +
-        `${duplicates.size} trùng hoặc nghi trùng · ` +
-        `${conflicts.size} xung đột · ` +
-        `${result.errors.length} lỗi.`;
+        uiText(`${result.rows.length} giao dịch hợp lệ · `, `${result.rows.length} valid transactions · `) +
+        uiText(`${newCount} giao dịch mới · `, `${newCount} new transactions · `) +
+        uiText(`${duplicates.size} trùng hoặc nghi trùng · `, `${duplicates.size} duplicate or possible duplicate · `) +
+        uiText(`${conflicts.size} xung đột · `, `${conflicts.size} conflicts · `) +
+        uiText(`${result.errors.length} lỗi.`, `${result.errors.length} errors.`);
 
     } catch (error) {
       if (version !== csvReadVersion) return;
@@ -546,7 +546,7 @@ async function start() {
     if (!pending) return;
 
     const confirmed = window.confirm(
-      `Xác nhận nhập ${pending.rows.length} giao dịch mới vào sổ?`
+      uiText(`Xác nhận nhập ${pending.rows.length} giao dịch mới vào sổ?`, `Import ${pending.rows.length} new transactions into the ledger?`)
     );
 
     if (!confirmed) return;
@@ -572,7 +572,7 @@ async function start() {
       csvImportErrors.replaceChildren();
 
       csvImportStatus.textContent =
-        `Đã nhập thành công ${imported} giao dịch mới.`;
+        uiText(`Đã nhập thành công ${imported} giao dịch mới.`, `Successfully imported ${imported} new transactions.`);
 
     } catch (error) {
       pendingCsv = null;
@@ -610,15 +610,15 @@ async function start() {
       pending = { backup, expected };
       preview.textContent =
         `${file.name} · v${sourceVersion} → v${backup.formatVersion} · ` +
-        `${backup.accounts.length} tài khoản · ` +
-        `${backup.transactions.length} giao dịch · ` +
-        `${backup.transfers.length} lần chuyển · ` +
-        `${backup.budgets.length} ngân sách · ` +
-        `${backup.loans.length} khoản vay · ` +
-        `${backup.loanPayments.length} lần thanh toán · ` +
-        `${backup.savingsPlans.length} sổ tiết kiệm · ` +
-        `${backup.savingsMovements.length} biến động tiết kiệm · ` +
-        `${backup.categories.length} danh mục · ${backup.goals.length} mục tiêu · ${backup.recurringRules.length} lịch định kỳ · ${backup.recordHistory.length} sự kiện lịch sử.`;
+        uiText(`${backup.accounts.length} tài khoản · `, `${backup.accounts.length} accounts · `) +
+        uiText(`${backup.transactions.length} giao dịch · `, `${backup.transactions.length} transactions · `) +
+        uiText(`${backup.transfers.length} lần chuyển · `, `${backup.transfers.length} transfers · `) +
+        uiText(`${backup.budgets.length} ngân sách · `, `${backup.budgets.length} budgets · `) +
+        uiText(`${backup.loans.length} khoản vay · `, `${backup.loans.length} loans · `) +
+        uiText(`${backup.loanPayments.length} lần thanh toán · `, `${backup.loanPayments.length} loan payments · `) +
+        uiText(`${backup.savingsPlans.length} sổ tiết kiệm · `, `${backup.savingsPlans.length} savings plans · `) +
+        uiText(`${backup.savingsMovements.length} biến động tiết kiệm · `, `${backup.savingsMovements.length} savings movements · `) +
+        uiText(`${backup.categories.length} danh mục · ${backup.goals.length} mục tiêu · ${backup.recurringRules.length} lịch định kỳ · ${backup.recordHistory.length} sự kiện lịch sử.`, `${backup.categories.length} categories · ${backup.goals.length} goals · ${backup.recurringRules.length} recurring rules · ${backup.recordHistory.length} history events.`);
       restoreButton.disabled = false;
     } catch (error) {
       if (backupFile.files?.[0] !== file) return;
@@ -632,18 +632,18 @@ async function start() {
     const { backup, expected } = selected;
 
     const confirmed = window.confirm(
-      `Thay thế toàn bộ sổ bằng ` +
+      uiText("Thay thế toàn bộ sổ bằng ", "Replace the entire ledger with ") +
       `${backupFile.files?.[0]?.name}?\n\n` +
 
-      `Sổ sau khôi phục sẽ có:\n` +
-      `${backup.accounts.length} tài khoản\n` +
-      `${backup.transactions.length} giao dịch\n` +
-      `${backup.transfers.length} lần chuyển\n` +
-      `${backup.budgets.length} ngân sách\n` +
-      `${backup.loans.length} khoản vay\n` +
-      `${backup.loanPayments.length} lần thanh toán\n` +
-      `${backup.savingsPlans.length} sổ tiết kiệm\n` +
-      `${backup.savingsMovements.length} biến động tiết kiệm\n\n` +
+      uiText("Sổ sau khôi phục sẽ có:\n", "The restored ledger will contain:\n") +
+      uiText(`${backup.accounts.length} tài khoản\n`, `${backup.accounts.length} accounts\n`) +
+      uiText(`${backup.transactions.length} giao dịch\n`, `${backup.transactions.length} transactions\n`) +
+      uiText(`${backup.transfers.length} lần chuyển\n`, `${backup.transfers.length} transfers\n`) +
+      uiText(`${backup.budgets.length} ngân sách\n`, `${backup.budgets.length} budgets\n`) +
+      uiText(`${backup.loans.length} khoản vay\n`, `${backup.loans.length} loans\n`) +
+      uiText(`${backup.loanPayments.length} lần thanh toán\n`, `${backup.loanPayments.length} loan payments\n`) +
+      uiText(`${backup.savingsPlans.length} sổ tiết kiệm\n`, `${backup.savingsPlans.length} savings plans\n`) +
+      uiText(`${backup.savingsMovements.length} biến động tiết kiệm\n\n`, `${backup.savingsMovements.length} savings movements\n\n`) +
 
       uiText("Toàn bộ dữ liệu hiện tại sẽ bị thay thế. Lịch sử hiện tại cũng sẽ bị thay thế. Nên xuất JSON backup của sổ hiện tại trước khi tiếp tục.","All current data and history will be replaced. Export a JSON backup before continuing.")
     );
@@ -734,7 +734,7 @@ async function start() {
       dateInput.value = today();
 
       status.textContent =
-        `Đã thêm ${account.name}.`;
+        uiText(`Đã thêm ${account.name}.`, `Added ${account.name}.`);
 
       await showAccounts(finance);
 
@@ -751,5 +751,5 @@ async function start() {
 }
 
 start().catch((error) => {
-  status.textContent = `Không mở được database: ${error.message}`;
+  status.textContent = uiText(`Không mở được database: ${error.message}`, `Could not open database: ${error.message}`);
 });
