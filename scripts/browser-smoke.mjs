@@ -67,12 +67,18 @@ try{
     await cdp("Network.setBlockedURLs",{urls:[]});
     await navigate("index.html");
     await until(()=>js("!document.querySelector('#welcome').hidden"),"Empty dashboard welcome not shown");
+    await until(()=>js("document.querySelector('.welcome-visual img').naturalWidth>0"),"Welcome image did not load");
     await screenshot("dashboard-empty");
     await navigate("account-demo.html");
     await until(()=>js("!document.querySelector('#save').disabled"),"Account form not ready");
     const beforeLanguageReload=await js("performance.timeOrigin");
-    await change("#app-language","vi");
-    await until(()=>js("performance.timeOrigin!=="+beforeLanguageReload+" && document.body?.dataset.boot==='ready' && !document.querySelector('#save').disabled && document.querySelector('#app-language').value==='vi'"),"Language did not reload");
+    await click("#app-language");
+    assert.equal(await js("document.querySelector('#language-dialog').open"),true);
+    assert.equal(await js("document.querySelectorAll('#language-dialog img.language-flag').length"),2);
+    await until(()=>js("Array.from(document.querySelectorAll('#language-dialog img')).every(i=>i.complete&&i.naturalWidth>0)"),"Flag images did not load");
+    await screenshot("language-menu");
+    await click('#language-dialog [data-language="vi"]');
+    await until(()=>js("performance.timeOrigin!=="+beforeLanguageReload+" && document.body?.dataset.boot==='ready' && !document.querySelector('#save').disabled && document.querySelector('#app-language').dataset.preference==='vi'"),"Language did not reload");
     await change("#app-theme","light");
     assert.equal(await js("document.documentElement.dataset.theme"),"light");
     await change("#account-form [name=name]","Smoke Wallet");
@@ -89,6 +95,8 @@ try{
     await until(()=>js("!document.querySelector('#result').hidden"),"Dashboard did not read ledger");
     assert.equal(await js("document.querySelector('#currency').value"),"VND");
     assert.match(await js("document.querySelector('#worth').textContent"),/900[.,\s]000/);
+    await until(()=>js("document.querySelector('.brand-logo').naturalWidth>0"),"Logo did not load");
+    assert.equal(await js("document.querySelectorAll('#worth-chart .worth-line').length"),1);
     await screenshot("dashboard-light-desktop");
     await change("#app-theme","dark");assert.equal(await js("document.documentElement.dataset.theme"),"dark");
     await screenshot("dashboard-dark-desktop");
@@ -98,6 +106,10 @@ try{
     assert.equal(await js("document.querySelector('#app-palette .palette-link').getAttribute('href')"),"./savings.html");
     await screenshot("command-palette");
     await js("document.querySelector('#app-palette').close()");
+    const originBeforeLink=await js("performance.timeOrigin");
+    await click('#app-nav a[href="./savings.html"]');
+    await until(()=>js("location.pathname.endsWith('/savings.html')&&document.body?.dataset.boot==='ready'&&performance.timeOrigin!=="+originBeforeLink),"Link navigation failed");
+    assert.equal(await js("document.querySelector('#app-nav [aria-current=page]').getAttribute('href')"),"./savings.html");
     for(const page of pages){await navigate(page);assert.equal(await js("document.documentElement.dataset.theme"),"dark",page+" theme persistence");}
     await viewport(390,844,true);
     await cdp("Emulation.setEmulatedMedia",{features:[{name:"prefers-reduced-motion",value:"reduce"}]});

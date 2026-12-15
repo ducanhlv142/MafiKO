@@ -13,7 +13,7 @@ export function createLocalServer(){
             const url=new URL(req.url,"http://127.0.0.1");
             const name=decodeURIComponent(url.pathname==="/"?"/index.html":url.pathname).slice(1);
             const path=resolve(root,name);
-            const allowed=pages.has(name)||/^dist-web\/[a-zA-Z0-9_/-]+\.(js|js\.map)$/.test(name)||name==="node_modules/exceljs/dist/exceljs.min.js";
+            const allowed=pages.has(name)||/^assets\/(?:mafiko-mark|finance-orbit|flag-vn|flag-gb)\.svg$/.test(name)||/^dist-web\/[a-zA-Z0-9_/-]+\.(js|js\.map)$/.test(name)||name==="node_modules/exceljs/dist/exceljs.min.js";
             if(!allowed||!path.startsWith(root+sep)){res.writeHead(404).end("Not found");return;}
             const content=await readFile(path);
             res.writeHead(200,{"Content-Type":types[extname(path)]??"application/octet-stream","Cache-Control":"no-store","X-Content-Type-Options":"nosniff"});

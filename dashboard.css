@@ -39,3 +39,29 @@
 .allocation-chart{display:grid;grid-template-columns:130px minmax(0,1fr);align-items:center;gap:16px;padding:8px 0 18px}.allocation-chart svg{max-width:130px}.allocation-legend{display:grid;gap:10px}.allocation-legend>div{display:grid;grid-template-columns:9px minmax(0,1fr) auto;gap:3px 8px;align-items:center}.allocation-legend i{width:9px;height:9px;border-radius:3px}.allocation-legend small{grid-column:2/-1}.allocation-legend strong{font-variant-numeric:tabular-nums}@media(max-width:420px){.allocation-chart{grid-template-columns:100px minmax(0,1fr);gap:8px}}
 
 .welcome-panel{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:24px;align-items:center;background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:clamp(20px,4vw,40px);min-height:240px}.welcome-panel h2{font-size:clamp(23px,3vw,32px)!important;letter-spacing:-.04em}.welcome-actions{display:flex;align-items:center;flex-wrap:wrap;gap:16px;margin-top:22px}.welcome-visual{border-radius:18px;background:linear-gradient(135deg,#123e43,#175c58);color:#fff;padding:22px;max-width:300px;box-shadow:var(--shadow)}.welcome-visual span{font-size:11px;letter-spacing:.16em}.welcome-visual strong{display:block;font-size:44px;margin:14px 0}.welcome-visual div{height:6px;border-radius:4px;background:#ffffff35;margin:9px 0}.welcome-visual div:nth-last-child(2){width:70%}.welcome-visual div:last-child{width:40%}@media(max-width:600px){.welcome-panel{grid-template-columns:1fr}.welcome-visual{display:none}}
+
+/* Book-value dashboard: decorative artwork is not a financial chart. */
+#dashboard{gap:22px}
+#dashboard .dash-header h1{font-size:clamp(28px,3vw,42px);letter-spacing:-.05em}
+#dashboard .dash-header{padding-top:5px}
+#dashboard .section-heading h2{font-weight:730}
+#worth{grid-template-columns:minmax(0,1.65fr) repeat(2,minmax(0,1fr))}
+#worth .metric:first-child{min-height:176px;background:linear-gradient(125deg,#123e43,#1c605d)}
+#worth .metric:first-child::after{width:52%;height:100%;top:0;right:-2%;background:url("./assets/finance-orbit.svg") center right/contain no-repeat;border:0;box-shadow:none;border-radius:0;opacity:.9}
+#worth .metric:first-child .metric-top,#worth .metric:first-child strong{max-width:67%;position:relative;z-index:1}
+#worth .metric:first-child strong{font-size:clamp(22px,2.5vw,32px);margin-top:17px}
+.metric-top{display:flex;align-items:center;gap:9px;min-height:34px}
+.metric .metric-icon{width:34px;height:34px;display:inline-grid;flex:0 0 34px;color:var(--accent)}
+.metric-icon .ui-icon{width:19px;height:19px}
+#worth .metric:first-child .metric-icon{background:#ffffff20;color:#ddfff2}
+#worth .metric:not(:first-child){display:flex;flex-direction:column;justify-content:center}
+#worth .metric:not(:first-child) strong{margin-top:16px}
+.panel h2[data-panel-icon]{display:flex;align-items:center;gap:10px;margin-bottom:18px}
+.panel-icon{width:32px;height:32px;border-radius:10px}
+.panel-icon .ui-icon{width:18px;height:18px}
+.welcome-visual{background:transparent;padding:0;max-width:unset;box-shadow:none}
+.welcome-visual img{display:block;width:100%;height:auto;max-height:310px}
+.welcome-panel{background:radial-gradient(ellipse at right,var(--accent-soft),transparent 70%),var(--surface)}
+@media(min-width:1151px){.panels{grid-template-columns:minmax(0,1.12fr) minmax(0,1fr)}}
+@media(max-width:1150px){#worth{grid-template-columns:repeat(2,minmax(0,1fr))}#worth .metric:first-child{grid-column:1/-1;min-height:155px}#worth .metric:first-child::after{width:42%}}
+@media(max-width:600px){#worth .metric:first-child{min-height:136px}#worth .metric:first-child::after{width:38%;opacity:.75}#worth .metric:first-child strong{font-size:24px}#worth .metric:first-child .metric-top,#worth .metric:first-child strong{max-width:72%}.metric-top{flex-wrap:wrap;gap:6px}.metric .metric-icon{width:30px;height:30px;flex-basis:30px}.welcome-visual{display:block;max-width:250px;margin:0 auto}}

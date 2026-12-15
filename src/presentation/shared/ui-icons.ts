@@ -16,6 +16,10 @@ const shapes:Record<string,readonly string[]>={
     close:["M6 6l12 12M18 6L6 18"],
     plus:["M12 5v14M5 12h14"],
     chevron:["M9 18l6-6-6-6"],
+    globe:["M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20","M2 12h20","M12 2c-5 5-5 15 0 20M12 2c5 5 5 15 0 20"],
+    down:["m6 9 6 6 6-6"],check:["m5 12 4 4L19 6"],
+    income:["M7 17 17 7M7 7v10h10"],expense:["M7 17 17 7M7 7h10v10"],
+    calendar:["M4 6h16v15H4z","M8 3v6M16 3v6M4 11h16"],
     lock:["M6 11h12v10H6z","M8 11V7a4 4 0 1 1 8 0v4"],
 };
 export function uiIcon(name:string):SVGSVGElement {

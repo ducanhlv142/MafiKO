@@ -91,3 +91,8 @@ The visual system uses deep teal, restrained semantic colors, responsive sidebar
 ### Local startup (Windows/macOS/Linux)
 
 Run `npm ci` when dependencies change, then `npm start`. The prestart script compiles TypeScript and only then launches the loopback server at http://127.0.0.1:8000. Stop any older Python server first. Use the same host and port as your previous session to retain access to your existing IndexedDB origin. `dist-web` is deliberately ignored by Git; a pull does not build the browser JS. If starting manually, run `npm run build` first. Never delete browser data to fix missing compiled files. A static navigation fallback and startup error notice now appear if the browser modules fail to load.
+
+
+### Module 22.2 — Visual polish
+
+Local original SVG brand mark, finance artwork and flag icons; no remote image dependencies. English uses the UK flag only as a language-selection convention. The accessible language dialog retains existing automatic/Vietnamese/English settings. Dashboard uses an illustrated net-worth card and a genuine historical line chart, with icon-supported metric and panel headings. Decorative artwork contains no fabricated financial data. Same-origin cross-document View Transitions enhance navigation on supported browsers; unsupported browsers retain regular page loads. Reduced-motion disables transitions. This is not an SPA router; controllers and browser history remain unchanged. Browser smoke tests cover flag/image loading, language switching, real link navigation and chart rendering. Manual visual approval is still required.

@@ -35,7 +35,7 @@ if(nav&&header&&page){
     nav.replaceChildren();
     nav.classList.remove("fallback-nav");
     nav.classList.add("app-nav");
-    const brand=element("a","brand");brand.href="./index.html";brand.append(element("span","brand-mark","M"),element("span","brand-name","MafiKO"));
+    const brand=element("a","brand");brand.href="./index.html";const logo=element("img","brand-logo");logo.src="./assets/mafiko-mark.svg";logo.alt="";logo.width=42;logo.height=42;brand.append(logo,element("span","brand-name","MafiKO"));
     nav.append(brand);
     const groups={overview:say("Tổng quan","Overview"),money:say("Dòng tiền","Money"),planning:say("Kế hoạch","Planning"),system:say("Hệ thống","System")};
     for(const group of Object.keys(groups) as (keyof typeof groups)[]){
@@ -49,8 +49,29 @@ if(nav&&header&&page){
     const search=button(say("Tìm chức năng","Find a page"),"search","search-trigger");search.id="app-search";
     search.append(element("span",undefined,say("Tìm chức năng","Search pages")),element("kbd",undefined,"Ctrl K"));
     const quick=element("a","quick-create");quick.href="./transactions.html#entry";quick.append(uiIcon("plus"),element("span",undefined,say("Giao dịch","Transaction")));quick.title=say("Mở form giao dịch mới","Open new transaction form");
-    header.append(mobile,crumb,search,quick,
-        selectControl("app-language",label("language"),[["auto",label("auto")],["vi","VI"],["en","EN"]],readLanguagePreference(),v=>{saveLanguagePreference(v as Language|"auto");location.reload();}),
+    function flag(code:Language|"auto"){
+        if(code==="auto")return uiIcon("globe");
+        const img=element("img","language-flag");img.src="./assets/flag-"+(code==="vi"?"vn":"gb")+".svg";img.alt="";img.width=26;img.height=18;return img;
+    }
+    const languageButton=element("button","language-trigger");languageButton.type="button";languageButton.id="app-language";
+    languageButton.setAttribute("aria-label",label("language"));languageButton.setAttribute("aria-haspopup","dialog");languageButton.setAttribute("aria-expanded","false");languageButton.setAttribute("aria-controls","language-dialog");
+    const preference=readLanguagePreference();languageButton.dataset.preference=preference;
+    languageButton.append(flag(lang),element("span","language-code",lang.toUpperCase()),uiIcon("down"));
+    const languageDialog=element("dialog","language-dialog");languageDialog.id="language-dialog";languageDialog.setAttribute("aria-labelledby","language-title");
+    const languageTitle=element("h2",undefined,label("language"));languageTitle.id="language-title";languageDialog.append(languageTitle);
+    const languageClose=button(say("Đóng","Close"),"close");languageClose.classList.add("language-close");languageClose.onclick=()=>languageDialog.close();languageDialog.append(languageClose);
+    for(const [code,name,description] of [["vi","Tiếng Việt","Vietnamese"],["en","English","English"],["auto",say("Tự động","Automatic"),say("Theo ngôn ngữ trình duyệt","Browser language")]] as const){
+        const choice=element("button","language-option");choice.type="button";choice.dataset.language=code;
+        choice.setAttribute("aria-pressed",String(preference===code));
+        const text=element("span","language-option-text");text.append(element("strong",undefined,name),element("small",undefined,description));
+        choice.append(flag(code),text);if(preference===code)choice.append(uiIcon("check"));
+        choice.onclick=()=>{if(preference===code){languageDialog.close();return;}saveLanguagePreference(code);location.reload();};
+        languageDialog.append(choice);
+    }
+    document.body.append(languageDialog);
+    languageButton.onclick=()=>{languageDialog.showModal();languageButton.setAttribute("aria-expanded","true");};
+    languageDialog.addEventListener("close",()=>{languageButton.setAttribute("aria-expanded","false");languageButton.focus();});
+    header.append(mobile,crumb,search,quick,languageButton,
         selectControl("app-theme",say("Giao diện","Appearance"),[["system",say("Tự động","System")],["light",say("Sáng","Light")],["dark",say("Tối","Dark")]],readTheme(),v=>saveTheme(normalizeTheme(v))));
     function setNav(open:boolean,restore=false){
         document.body.classList.toggle("nav-open",open);mobile.setAttribute("aria-expanded",String(open));
@@ -76,6 +97,7 @@ if(nav&&header&&page){
         if(e.key==="Escape"&&document.body.classList.contains("nav-open"))setNav(false,true);
         if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"&&!document.querySelector("dialog[open]:not(#app-palette)")){e.preventDefault();openPalette();}
     });
+    const headingIcon=page.querySelector("h1");if(headingIcon&&active.key!=="home"){headingIcon.classList.add("page-title");const marker=element("span","page-title-icon");marker.append(uiIcon(active.icon));headingIcon.prepend(marker);}
     // Native table semantics are retained; wrappers only provide local horizontal scroll.
     for(const table of page.querySelectorAll("table")){
         if(table.parentElement?.matches(".table-scroll,.scroll,.table-frame"))continue;

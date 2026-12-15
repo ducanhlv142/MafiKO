@@ -1,0 +1,1 @@
+MafiKO local artwork: mafiko-mark.svg and finance-orbit.svg are original project SVG illustrations. Flag SVGs are simplified renderings of national flag geometry (Vietnam, United Kingdom). English uses the UK flag as a language-selection convention, not a locale or currency setting. No external image downloads, trackers, fonts or hotlinks.

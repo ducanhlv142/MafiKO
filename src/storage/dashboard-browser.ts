@@ -1,3 +1,4 @@
+import { uiIcon } from "../presentation/shared/ui-icons.js";
 import { buildDashboard, dashboardCurrencies } from "../application/queries/dashboard.js";
 import type { DashboardDue } from "../application/queries/dashboard";
 import type { FinanceBackup } from "./backup";
@@ -40,12 +41,13 @@ const en:Record<Key,string>={
 const lang=currentLanguage(),words=lang==="en"?en:vi;
 const tr=(key:Key)=>words[key];
 for(const node of document.querySelectorAll<HTMLElement>("[data-dash]"))node.textContent=tr(node.dataset.dash as Key);
+for(const node of document.querySelectorAll<HTMLElement>("[data-panel-icon]")){const marker=document.createElement("span");marker.className="panel-icon";marker.append(uiIcon(node.dataset.panelIcon!));node.prepend(marker);}
 const el=<T extends HTMLElement>(id:string)=>document.getElementById(id) as T;
 const filters=el<HTMLFieldSetElement>("filters"),currency=el<HTMLSelectElement>("currency"),month=el<HTMLInputElement>("month"),trend=el<HTMLSelectElement>("trend"),result=el("result"),status=el("status"),refreshButton=el<HTMLButtonElement>("refresh");
 let db:IDBDatabase|undefined,snapshot:FinanceBackup|undefined,busy=false;
 const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");};
 function append(parent:HTMLElement,tag:string,text:string,cls?:string){const node=document.createElement(tag);node.textContent=text;if(cls)node.className=cls;parent.append(node);return node;}
-function metric(parent:HTMLElement,label:string,value:string,cls?:string){const card=document.createElement("div");card.className="metric";append(card,"span",label);append(card,"strong",value,cls);parent.append(card);}
+function metric(parent:HTMLElement,label:string,value:string,cls?:string){const card=document.createElement("div");card.className="metric";const top=document.createElement("div");top.className="metric-top";const symbol=document.createElement("span");symbol.className="metric-icon";const key=label===tr("worth")?"dashboard":label===tr("assets")?"wallet":label===tr("liabilities")?"loan":label===tr("income")?"income":label===tr("expense")?"expense":label===tr("savings")?"saving":label===tr("overdue")?"calendar":"chart";symbol.append(uiIcon(key));top.append(symbol);append(top,"span",label);card.append(top);append(card,"strong",value,cls);parent.append(card);}
 function table(id:string,headers:string[],rows:string[][]){
     const table=el<HTMLTableElement>(id);table.replaceChildren();
     const header=table.createTHead().insertRow();
@@ -73,12 +75,15 @@ function chart(parent:HTMLElement,data:Data,worth:boolean){
     const span=max-min||1,y=(v:number)=>T+(max-v)/span*plot;
     const step=(W-L-R)/data.trend.length;
     const svg=svgNode("svg",{viewBox:"0 0 "+W+" "+H,role:"img","aria-label":tr(worth?"historyWorth":"monthly")});
+    for(let j=0;j<=4;j++){const gy=T+plot*j/4;svg.append(svgNode("line",{x1:L,x2:W-R,y1:gy,y2:gy,stroke:"var(--border)","stroke-width":.8,"stroke-dasharray":"3 5"}));}
     svg.append(svgNode("line",{x1:L,x2:W-R,y1:y(0),y2:y(0),stroke:"var(--strong-border)","stroke-width":1}));
+    if(worth){const coords=data.trend.map((t,i)=>[L+step*(i+.5),y(t.netWorthMinor)]);const line=coords.map(([x,v],i)=>(i?"L":"M")+x+" "+v).join(" ");const area=line+" L"+coords.at(-1)![0]+" "+y(0)+" L"+coords[0][0]+" "+y(0)+" Z";svg.append(svgNode("path",{d:area,fill:"var(--chart-worth)",opacity:.10}));svg.append(svgNode("path",{d:line,fill:"none",stroke:"var(--chart-worth)","stroke-width":2.8,"stroke-linejoin":"round","stroke-linecap":"round",class:"worth-line"}));}
     for(const [i,t] of data.trend.entries()){
         const x=L+step*(i+.5);
         const series=worth?[[t.netWorthMinor,"var(--chart-worth)"] as const]:[[t.incomeMinor,"var(--chart-income)"] as const,[t.expenseMinor,"var(--chart-expense)"] as const];
         for(const [j,[value,color]] of series.entries()){
             const width=Math.min(18,step/(worth?2:3));
+            if(worth){const point=svgNode("circle",{cx:x,cy:y(value),r:4,fill:color,stroke:"var(--surface)","stroke-width":1.7});const tip=svgNode("title",{});tip.textContent=t.month+": "+formatDisplayMoney(value,data.currency,lang);point.append(tip);svg.append(point);continue;}
             const rect=svgNode("rect",{x:x+(worth?-width/2:(j-1)*width),y:Math.min(y(0),y(value)),width:Math.max(1,width-2),height:Math.abs(y(value)-y(0)),fill:color,rx:2});
             const tip=svgNode("title",{});tip.textContent=t.month+": "+formatDisplayMoney(value,data.currency,lang);rect.append(tip);svg.append(rect);
         }
