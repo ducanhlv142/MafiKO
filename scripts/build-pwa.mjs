@@ -1,3 +1,4 @@
+import {sourcePath} from "./frontend-layout.mjs";
 import {readFile,writeFile,readdir,mkdir,rm,copyFile} from "node:fs/promises";
 import {createHash} from "node:crypto";
 import {deflateSync} from "node:zlib";
@@ -35,7 +36,7 @@ await mkdir(resolve(dist,"vendor"),{recursive:true});
 await copyFile(resolve(root,"node_modules/exceljs/dist/exceljs.min.js"),resolve(dist,"vendor/exceljs.min.js"));
 await writeFile(resolve(pwa,"icon-192.png"),icon(192));await writeFile(resolve(pwa,"icon-512.png"),icon(512));await writeFile(resolve(pwa,"icon-maskable.png"),icon(512,true));
 const paths=[...fixed,...await files(dist,"dist-web"),"dist-web/pwa/icon-192.png","dist-web/pwa/icon-512.png","dist-web/pwa/icon-maskable.png"].sort();
-const assets=Object.fromEntries(await Promise.all(paths.map(async path=>["/"+path,sha(await readFile(resolve(root,path)))])));
+const assets=Object.fromEntries(await Promise.all(paths.map(async path=>["/"+path,sha(await readFile(resolve(root,sourcePath(path))))])));
 const template=await readFile(resolve(root,"scripts/sw-template.js"),"utf8");
 const version=sha(JSON.stringify(assets)+template).slice(0,32);
 const worker=template.replace("/*__BUILD__*/",JSON.stringify(version)).replace("/*__ASSETS__*/",JSON.stringify(assets));

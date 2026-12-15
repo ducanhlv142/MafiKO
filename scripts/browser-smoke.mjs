@@ -130,6 +130,16 @@ try{
     await until(()=>js("document.querySelector('#session-status').dataset.state==='active'"),"Session did not survive page navigation");
     await click("#session-close");
     await until(()=>js("document.querySelector('#session-status').dataset.state==='inactive'"),"Session revocation failed");
+    await until(()=>js("!!document.querySelector('#ai-prepare')"),"AI panel missing");
+    assert.equal(await js("document.querySelector('#ai-preview').hidden"),true);
+    await click("#ai-prepare");
+    await until(()=>js("!document.querySelector('#ai-preview').hidden"),"Local AI preview missing");
+    assert.equal(await js("document.querySelector('#ai-copy').disabled"),true);
+    assert.match(await js("document.querySelector('#ai-preview').value"),/currencyTotals/);
+    await js("document.querySelector('#ai-consent').click()");
+    assert.equal(await js("document.querySelector('#ai-copy').disabled"),false);
+    await click("#ai-clear");assert.equal(await js("document.querySelector('#ai-copy').disabled"),true);
+    assert.equal(await js("document.querySelector('#ai-preview').value"),"");
     await screenshot("dashboard-empty");
     await navigate("account-demo.html");
     await until(()=>js("!document.querySelector('#save').disabled"),"Account form not ready");
@@ -416,7 +426,7 @@ try{
     const build=/const BUILD = "([a-f0-9]{32})";/.exec(worker)[1];
     const nextBuild=(build[0]==="0"?"1":"0")+build.slice(1);
     const nextCache="mafiko-shell-v1-"+nextBuild;
-    const cssPath=resolve("app-shell.css"),originalCss=await readFile(cssPath,"utf8");
+    const cssPath=resolve("frontend/styles/app-shell.css"),originalCss=await readFile(cssPath,"utf8");
     const digest=value=>createHash("sha256").update(value).digest("hex");
     const currentHash=digest(originalCss),nextCss=originalCss+"\n/* synthetic PWA update */\n";
     const oldCssMapping=JSON.stringify("/app-shell.css")+":"+JSON.stringify(currentHash);

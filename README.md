@@ -156,3 +156,9 @@ The existing mafiko IndexedDB v11 and backup v9 remain unchanged. Integrity incl
 
 ### Manual device transfer (Module 29)
 Compare all 12 stores and currency totals before replacing a ledger. A nonempty, different target requires an encrypted safety copy and verification of the saved file. No automatic merge or sync. See [data portability](docs/MODULE-29-PORTABILITY.md).
+
+### Frontend source layout
+HTML lives in `frontend/pages/`, CSS in `frontend/styles/`, browser bootstrap scripts in `frontend/scripts/`, artwork in `frontend/assets/`, and the manifest in `frontend/`. Public URLs remain unchanged through `scripts/frontend-layout.mjs`; do not open source HTML directly from disk. `Start-MafiKO.bat`, desktop IndexedDB origin, PWA scope and mobile package URLs are unchanged.
+
+### MafiKO AI (experimental)
+Dashboard offers a consent-gated, aggregate-only manual ChatGPT handoff. `npm run ai:probe` is an optional local interactive proof of the official ChatGPT plan authorization contract; it sends one synthetic request only after consent. Direct in-app inference is not yet enabled. See [Module 30](docs/MODULE-30-AI.md).
