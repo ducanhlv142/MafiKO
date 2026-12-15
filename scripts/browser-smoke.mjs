@@ -215,6 +215,30 @@ try{
     await until(()=>js("document.querySelector('#accounts').textContent.includes('Smoke Wallet')"),"Account name changed");
     assert.equal(await js("document.querySelector('#save').textContent.trim()"),"Add account");
     await screenshot("accounts-english");
+    // Exercise the encrypted backup UI without downloading any synthetic secrets.
+    const synthetic=await js(`(async()=>{
+        const {openDatabase}=await import('/dist-web/storage/database.js');
+        const {createBackup}=await import('/dist-web/storage/backup.js');
+        const {protectBackup}=await import('/dist-web/storage/protected-backup.js');
+        const db=await openDatabase();
+        try{return await protectBackup(JSON.stringify(await createBackup(db)),'smoke password 12345');}
+        finally{db.close();}
+    })()`);
+    await js("(()=>{const data=new DataTransfer();data.items.add(new File(["+JSON.stringify(synthetic)+"],'protected.json',{type:'application/json'}));const input=document.querySelector('#backup-file');input.files=data.files;input.dispatchEvent(new Event('change'));})()");
+    await until(()=>js("!document.querySelector('#unlock-panel').hidden"),"Encrypted backup was not detected");
+    assert.equal(await js("document.querySelector('#restore-backup').disabled"),true);
+    await change("#unlock-password","wrong password 12345");await click("#unlock-backup");
+    await until(()=>js("document.querySelector('#restore-preview').textContent.includes('Incorrect password')"),"Wrong password not rejected");
+    assert.equal(await js("document.querySelector('#restore-backup').disabled"),true);
+    await change("#unlock-password","smoke password 12345");await click("#unlock-backup");
+    await until(()=>js("!document.querySelector('#restore-backup').disabled"),"Encrypted backup preview failed");
+    assert.equal(await js("document.querySelector('#unlock-password').value"),"");
+    await screenshot("protected-backup-preview");
+    await js("(()=>{const input=document.querySelector('#backup-file');input.value='';input.dispatchEvent(new Event('change'));})()");
+    assert.equal(await js("document.querySelector('#restore-backup').disabled"),true);
+    await change("#protect-password","smoke password 12345");await change("#protect-confirm","different password 12345");await click("#export-protected");
+    assert.equal(await js("document.querySelector('#protected-status').textContent"),"Passwords do not match.");
+    assert.equal(await js("document.querySelector('#protect-password').value"),"");
     await navigate("transactions.html");
     await until(()=>js("document.querySelector('#history').textContent.includes('Smoke lunch')"),"Transaction note changed");
     assert.equal(await js("document.querySelector('#save').textContent.trim()"),"Save transaction");

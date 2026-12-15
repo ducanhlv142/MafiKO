@@ -10,7 +10,9 @@
     "test:watch": "vitest",
     "check": "npm run typecheck && npm test && npm run build",
     "prestart": "npm run build",
-    "start": "node scripts/serve.mjs"
+    "start": "node scripts/serve.mjs",
+    "check:security": "node scripts/security-smoke.mjs",
+    "audit:deps": "node scripts/dependency-audit.mjs"
   },
   "repository": {
     "type": "git",
