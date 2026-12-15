@@ -27,7 +27,10 @@ try {
     if(notice)notice.hidden=true;
     // Optional app shell support must never prevent finance controllers from starting.
     void import("./pwa-client.js").then(m=>m.initPwa(bootLang)).catch(error=>console.warn("MafiKO offline setup:",error));
-    if(location.pathname==="/"||location.pathname==="/index.html")void import("./runtime-client.js").then(m=>m.initRuntimePanel(bootLang)).catch(error=>console.warn("MafiKO runtime panel:",error));
+    if(location.pathname==="/"||location.pathname==="/index.html"){
+        void import("./runtime-client.js").then(m=>m.initRuntimePanel(bootLang)).catch(error=>console.warn("MafiKO runtime panel:",error));
+        void import("./dist-web/presentation/shared/ai-panel.js").then(m=>m.initAiPanel(bootLang)).catch(error=>console.warn("MafiKO AI panel:",error));
+    }
 } catch(error) {
     document.body.dataset.boot="failed";
     document.documentElement.lang=bootLang;
