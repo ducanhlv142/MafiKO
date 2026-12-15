@@ -1,3 +1,4 @@
+import {sourcePath} from "./frontend-layout.mjs";
 // Build an explicit, verified static-only release for a dedicated HTTPS origin.
 // Never copy a working directory, backups, .git, node_modules or source maps.
 import {readFile,writeFile,mkdir,rm} from "node:fs/promises";
@@ -24,12 +25,12 @@ async function write(path,bytes){
 }
 for(const [path,digest] of Object.entries(assets)){
     if((!allowed.test(path)&&path!=="/dist-web/vendor/exceljs.min.js")||path.includes("..")||path.includes("//"))throw Error("Non-public asset "+path);
-    const bytes=await readFile(resolve(root,path.slice(1)));
+    const bytes=await readFile(resolve(root,sourcePath(path.slice(1))));
     if(hash(bytes)!==digest)throw Error("Asset changed after build: "+path);
     await write(path,bytes);
 }
 await write("/sw.js",worker);
-for(const path of ["/offline-repair.html","/offline-repair.js"])await write(path,await readFile(resolve(root,path.slice(1))));
+for(const path of ["/offline-repair.html","/offline-repair.js"])await write(path,await readFile(resolve(root,sourcePath(path.slice(1)))));
 await write("/_headers","/*\n"+Object.entries({...securityHeaders,"Cache-Control":"no-store"}).map(([k,v])=>"  "+k+": "+v).join("\n")+"\n");
 await write("/_redirects","/ /index.html 302\n");
 const config={name:"mafiko-mobile",compatibility_date:"2025-01-01",workers_dev:true,preview_urls:false,assets:{directory:"./public",html_handling:"none",not_found_handling:"none"}};

@@ -1,3 +1,4 @@
+import {sourcePath} from "./frontend-layout.mjs";
 import {spawn} from "node:child_process";
 import {handleLocalApi} from "../runtime/local-api.mjs";
 import {createSessionStore} from "../runtime/sessions.mjs";
@@ -38,9 +39,11 @@ export function createLocalServer({assetRoot=root,workerAtRoot=false,enableApi=!
             if(enableApi&&url.pathname.startsWith("/api/")){await handleLocalApi(req,res,url,canonical,sessions);return;}
             if(req.method!=="GET"&&req.method!=="HEAD"){res.writeHead(405,{Allow:"GET, HEAD"}).end();return;}
             const name=decodeURIComponent(url.pathname==="/"?"/index.html":url.pathname).slice(1);
-            const path=resolve(root,name==="sw.js"&&!workerAtRoot?"dist-web/pwa/sw.js":name);
+
             const allowed=name==="dist-web/vendor/exceljs.min.js"||pages.has(name)||/^assets\/(?:mafiko-mark|finance-orbit|flag-vn|flag-gb)\.svg$/.test(name)||/^dist-web\/[a-zA-Z0-9_/-]+\.(js|js\.map)$/.test(name)||/^dist-web\/pwa\/icon-(?:192|512|maskable)\.png$/.test(name) ;
-            if(!allowed||!path.startsWith(root+sep)){res.writeHead(404).end("Not found");return;}
+            if(!allowed){res.writeHead(404).end("Not found");return;}
+            const path=resolve(root,workerAtRoot?name:name==="sw.js"?"dist-web/pwa/sw.js":sourcePath(name));
+            if(!path.startsWith(root+sep)){res.writeHead(404).end("Not found");return;}
             const actual=await realpath(path);
             const actualRoot=await realpath(root);
             if(!actual.startsWith(actualRoot+sep)){res.writeHead(404).end("Not found");return;}

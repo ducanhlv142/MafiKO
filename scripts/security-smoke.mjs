@@ -23,7 +23,7 @@ try{
     assert.equal((await send("/",{Origin:"https://attacker.example"})).status,403);
     assert.equal((await send("/",{"Sec-Fetch-Site":"cross-site"})).status,403);
     assert.equal((await send("/",{},"POST")).status,405);
-    for(const path of ["/.git/config","/package-lock.json","/src/storage/backup.ts","/backup.json","/dist-web/%2e%2e/package.json","//attacker.example/index.html"]){
+    for(const path of ["/frontend/pages/index.html","/frontend/scripts/app-bootstrap.js","/frontend/styles/app-shell.css","/.git/config","/package-lock.json","/src/storage/backup.ts","/backup.json","/dist-web/%2e%2e/package.json","//attacker.example/index.html"]){
         assert.equal((await send(path)).status,404,path);
     }
     assert.equal((await send("/dist-web/vendor/exceljs.min.js")).status,200);
