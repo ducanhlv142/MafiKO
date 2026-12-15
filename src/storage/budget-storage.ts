@@ -1,3 +1,4 @@
+import { preserveRecordMetadata } from "../domain/finance/record-metadata.js";
 import type { Budget } from
     "../domain/finance/budget";
 
@@ -92,7 +93,7 @@ function writeBudget(
                     );
 
                     if (current) {
-                        store.put(next);
+                        store.put(preserveRecordMetadata(current, next));
                     } else {
                         store.add(next);
                     }

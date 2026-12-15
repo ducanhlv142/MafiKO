@@ -1,3 +1,5 @@
+import type { RecordMetadata } from "./record-metadata";
+import { isValidRecordMetadata } from "./record-metadata.js";
 import { categories } from "./category.js";
 
 import {
@@ -10,7 +12,7 @@ export type CategoryKind =
     | "income"
     | "expense";
 
-export interface CategoryRecord {
+export interface CategoryRecord extends RecordMetadata {
 
     id: string;
 
@@ -127,7 +129,7 @@ export function isValidCategoryRecord(
     value: unknown
 ): value is CategoryRecord {
 
-    if (!value || typeof value !== "object") {
+    if (!isValidRecordMetadata(value)) {
         return false;
     }
 
@@ -475,6 +477,8 @@ export function updateCategoryDefinition(
         }
 
         return {
+
+            ...current,
 
             id: current.id,
 

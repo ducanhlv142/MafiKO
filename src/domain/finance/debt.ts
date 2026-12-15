@@ -1,3 +1,5 @@
+import type { RecordMetadata } from "./record-metadata";
+import { isValidRecordMetadata } from "./record-metadata.js";
 import type { Account } from "./account";
 import { isValidCurrency } from "./currency.js";
 import {
@@ -13,7 +15,7 @@ import { DomainError } from "./errors.js";
 
 export type LoanDirection = "borrowed" | "lent";
 
-export interface Loan {
+export interface Loan extends RecordMetadata {
     id: string;
     direction: LoanDirection;
     counterparty: string;
@@ -28,7 +30,7 @@ export interface Loan {
     note: string;
 }
 
-export interface LoanPayment {
+export interface LoanPayment extends RecordMetadata {
     id: string;
     loanId: string;
     accountId: string;
@@ -54,7 +56,7 @@ export interface LoanSummary {
 }
 
 export function isValidLoan(value: unknown): value is Loan {
-    if (!value || typeof value !== "object") {
+    if (!isValidRecordMetadata(value)) {
         return false;
     }
 
@@ -101,7 +103,7 @@ export function paymentTotal(payment: LoanPayment): number {
 export function isValidLoanPayment(
     value: unknown
 ): value is LoanPayment {
-    if (!value || typeof value !== "object") {
+    if (!isValidRecordMetadata(value)) {
         return false;
     }
 

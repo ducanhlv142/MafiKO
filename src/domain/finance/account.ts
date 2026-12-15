@@ -1,3 +1,5 @@
+import type { RecordMetadata } from "./record-metadata";
+import { isValidRecordMetadata } from "./record-metadata.js";
 import type {
   SupportedCurrencyCode,
 } from "./currency";
@@ -12,7 +14,7 @@ import {
 export type AccountKind =
   typeof accountKinds[number];
 
-export interface Account {
+export interface Account extends RecordMetadata {
   id: string;
   name: string;
   kind: AccountKind;
@@ -45,7 +47,7 @@ export function isValidAccount(
   value: unknown
 ): value is Account {
 
-  if (!value || typeof value !== "object") {
+  if (!isValidRecordMetadata(value)) {
     return false;
   }
 

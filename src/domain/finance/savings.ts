@@ -1,3 +1,5 @@
+import type { RecordMetadata } from "./record-metadata";
+import { isValidRecordMetadata } from "./record-metadata.js";
 import type { Account } from "./account";
 import { isValidCurrency } from "./currency.js";
 import {
@@ -25,7 +27,7 @@ export type SavingsMovementKind =
     | "interestCash"
     | "interestCapitalized";
 
-export interface SavingsPlan {
+export interface SavingsPlan extends RecordMetadata {
     id: string;
     name: string;
 
@@ -45,7 +47,7 @@ export interface SavingsPlan {
     note: string;
 }
 
-export interface SavingsMovement {
+export interface SavingsMovement extends RecordMetadata {
     id: string;
 
     savingsId: string;
@@ -78,7 +80,7 @@ export function isValidSavingsPlan(
     value: unknown
 ): value is SavingsPlan {
 
-    if (!value || typeof value !== "object") {
+    if (!isValidRecordMetadata(value)) {
         return false;
     }
 
@@ -125,7 +127,7 @@ export function isValidSavingsMovement(
     value: unknown
 ): value is SavingsMovement {
 
-    if (!value || typeof value !== "object") {
+    if (!isValidRecordMetadata(value)) {
         return false;
     }
 

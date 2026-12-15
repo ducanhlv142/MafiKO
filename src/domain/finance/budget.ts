@@ -1,3 +1,5 @@
+import type { RecordMetadata } from "./record-metadata";
+import { isValidRecordMetadata } from "./record-metadata.js";
 import type { Account } from "./account";
 import type { Transaction } from "./transaction";
 import { isValidCurrency } from "./currency.js";
@@ -16,7 +18,7 @@ import {
     isCategoryIdForKind,
 } from "./category-catalog.js";
 
-export interface Budget {
+export interface Budget extends RecordMetadata {
     id: string;
     month: string;
     currency: Account["currency"];
@@ -47,7 +49,7 @@ export function budgetId(
 }
 
 export function isValidBudget(value: unknown): value is Budget {
-    if (!value || typeof value !== "object") {
+    if (!isValidRecordMetadata(value)) {
         return false;
     }
 

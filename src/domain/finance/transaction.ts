@@ -1,3 +1,5 @@
+import type { RecordMetadata } from "./record-metadata";
+import { isValidRecordMetadata } from "./record-metadata.js";
 import type { Account } from "./account";
 
 import {
@@ -12,7 +14,7 @@ import {
   isISODate,
 } from "./validation.js";
 
-export interface Transaction {
+export interface Transaction extends RecordMetadata {
 
   id: string;
 
@@ -33,7 +35,7 @@ export function isValidTransaction(
   value: unknown
 ): value is Transaction {
 
-  if (!value || typeof value !== "object") {
+  if (!isValidRecordMetadata(value)) {
     return false;
   }
 

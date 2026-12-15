@@ -1,3 +1,4 @@
+import { preserveRecordMetadata } from "../domain/finance/record-metadata.js";
 import type { Account } from "../domain/finance/account";
 
 import type {
@@ -117,7 +118,7 @@ export function mutateDebt(
 
                         summarizeLoan(next, history);
 
-                        loans.put(next);
+                        loans.put(preserveRecordMetadata(loan, next));
 
                         break;
                     }
@@ -202,7 +203,7 @@ export function mutateDebt(
                             [...remaining, next]
                         );
 
-                        payments.put(next);
+                        payments.put(preserveRecordMetadata(current, next));
 
                         break;
                     }

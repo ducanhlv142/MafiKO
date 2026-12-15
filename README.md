@@ -22,3 +22,8 @@ CSV v3 and Excel rows with original IDs use exact identity scoped by record type
 ## Multi-currency activation (17A.8F)
 
 The registry enables VND, JPY, USD, EUR, GBP, CNY, KRW, SGD, THB, AUD, CAD, CHF, HKD and KWD. All financial amounts remain safe integer minor units. Input uses a decimal point and rejects unsupported precision; reports and Excel convert per currency. Net worth is grouped by currency, never summed across currency codes. Transfers require matching currencies; no exchange rate or FX conversion is introduced. Existing VND/JPY records require no rescaling or database migration. JSON backup v5, IndexedDB v7, CSV v3 and Excel v2 remain unchanged; older application builds that only allow VND/JPY cannot restore backups containing newly enabled currencies. Savings UI and FX conversion are separate future work.
+
+
+## Record metadata contract (17A.9A.1)
+
+All nine persisted record types can carry optional UTC ISO timestamps `createdAt` and `updatedAt` (millisecond precision, trailing Z). They are independent of financial effective dates. When creation time is known, update time must also be known and not earlier. Legacy records may omit both, or have only a known update time. Backup validation rejects malformed or reversed timestamps; JSON round trips preserve known metadata. Existing record replacements retain stored metadata. No migration, DB version change, or backup version change is required. Automatic timestamp stamping is intentionally deferred to 17A.9A.2, when all write commands and regression fixtures will be upgraded together. Revision counters and audit history are separate work; timestamps are not concurrency tokens. CSV/Excel remain financial exchange formats, not complete metadata backups.
