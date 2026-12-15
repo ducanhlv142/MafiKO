@@ -1,3 +1,4 @@
+import {SessionError,readSessionCookie,sessionCookie} from "./sessions.mjs";
 import {API_VERSION,listProviders,probeProvider,ProviderUnavailable} from "./providers.mjs";
 const MAX_BODY=1024;
 class ApiError extends Error{
@@ -25,7 +26,7 @@ async function body(req){
     try{return JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(Buffer.concat(parts)));}
     catch{throw new ApiError(400,"INVALID_JSON");}
 }
-export async function handleLocalApi(req,res,url,canonical){
+export async function handleLocalApi(req,res,url,canonical,sessions){
     try{
         if(req.socket.remoteAddress!=="127.0.0.1"&&req.socket.remoteAddress!=="::ffff:127.0.0.1")rejectRequest(req,403,"LOOPBACK_REQUIRED");
         if(req.headers["x-mafiko-client"]!=="1"||req.headers["sec-fetch-site"]&&req.headers["sec-fetch-site"]!=="same-origin")rejectRequest(req,403,"CLIENT_REQUIRED");
@@ -35,6 +36,32 @@ export async function handleLocalApi(req,res,url,canonical){
             if(method!=="GET"&&!head){res.setHeader("Allow","GET, HEAD");rejectRequest(req,405,"METHOD_NOT_ALLOWED");}
             if(req.headers["transfer-encoding"]||Number(req.headers["content-length"]??0)!==0)rejectRequest(req,400,"BODY_NOT_ALLOWED");
             return reply(res,200,path.endsWith("/health")?{apiVersion:API_VERSION,service:"mafiko-local",state:"ready",ledgerLocation:"browser",externalAiEnabled:false}:{apiVersion:API_VERSION,providers:listProviders()},head);
+        }
+        if(path==="/api/v1/session"||path==="/api/v1/session/open"||path==="/api/v1/session/close"||path==="/api/v1/session/probe"){
+            const id=readSessionCookie(req.headers.cookie);
+            if(path==="/api/v1/session"){
+                if(method!=="GET"){res.setHeader("Allow","GET");rejectRequest(req,405,"METHOD_NOT_ALLOWED");}
+                if(req.headers["transfer-encoding"]||Number(req.headers["content-length"]??0)!==0)rejectRequest(req,400,"BODY_NOT_ALLOWED");
+                return reply(res,200,{apiVersion:API_VERSION,session:sessions.status(id)});
+            }
+            if(method!=="POST"){res.setHeader("Allow","POST");rejectRequest(req,405,"METHOD_NOT_ALLOWED");}
+            if(req.headers.origin!=="http://"+canonical)rejectRequest(req,403,"ORIGIN_REQUIRED");
+            const input=await body(req);
+            if(!input||typeof input!=="object"||Array.isArray(input)||Object.keys(input).length!==0)throw new ApiError(400,"INVALID_INPUT");
+            if(path.endsWith("/open")){
+                // Never allow arbitrary scopes, identities or provider credentials at open.
+                const opened=sessions.open(id);
+                res.setHeader("Set-Cookie",sessionCookie(opened.id));
+                return reply(res,201,{apiVersion:API_VERSION,session:opened.session});
+            }
+            const csrf=req.headers["x-mafiko-csrf"];
+            if(path.endsWith("/close")){
+                sessions.close(id,csrf);res.setHeader("Set-Cookie",sessionCookie());
+                return reply(res,200,{apiVersion:API_VERSION,session:{active:false}});
+            }
+            const session=sessions.authorize(id,csrf,"runtime:diagnostic");
+            const result=await probeProvider("local-runtime");
+            return reply(res,200,{apiVersion:API_VERSION,result,session});
         }
         if(path==="/api/v1/providers/probe"){
             if(method!=="POST"){res.setHeader("Allow","POST");rejectRequest(req,405,"METHOD_NOT_ALLOWED");}
@@ -47,6 +74,7 @@ export async function handleLocalApi(req,res,url,canonical){
         rejectRequest(req,404,"NOT_FOUND");
     }catch(error){
         if(res.destroyed||res.writableEnded)return;
+        if(error instanceof SessionError)return reply(res,error.code==="SESSION_REQUIRED"?401:error.code==="SESSION_LIMIT"?429:403,{apiVersion:API_VERSION,error:error.code},req.method==="HEAD");
         if(error instanceof ProviderUnavailable)return reply(res,error.code==="UNKNOWN_PROVIDER"?404:503,{apiVersion:API_VERSION,error:error.code},req.method==="HEAD");
         if(error instanceof ApiError)return reply(res,error.status,{apiVersion:API_VERSION,error:error.code},req.method==="HEAD");
         reply(res,500,{apiVersion:API_VERSION,error:"INTERNAL_ERROR"},req.method==="HEAD");
