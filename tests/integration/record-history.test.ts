@@ -1,3 +1,4 @@
+import {historical} from "../fixtures/legacy-database.fixture.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { IDBFactory, IDBObjectStore } from "fake-indexeddb";
 import { makeFinanceFixture, TEST_DATE } from "../fixtures/finance.fixture";
@@ -19,17 +20,7 @@ afterEach(() => { db?.close(); db = undefined; vi.restoreAllMocks(); vi.unstubAl
 
 describe("Atomic history and recoverable deletion", () => {
     it("upgrades v7 without rewriting existing business records", async () => {
-        const old = await new Promise<IDBDatabase>((resolve, reject) => {
-            const req = indexedDB.open("mafiko", 7);
-            req.onupgradeneeded = () => {
-                for (const store of FINANCE_STORES) {
-                    const s = req.result.createObjectStore(store, { keyPath: "id" });
-                    for (const value of makeFinanceFixture()[store]) s.add(value);
-                }
-            };
-            req.onsuccess = () => resolve(req.result);
-            req.onerror = () => reject(req.error);
-        });
+        const old = await historical(7);
         old.close();
         db = await openDatabase();
         expect(db.version).toBe(11);
