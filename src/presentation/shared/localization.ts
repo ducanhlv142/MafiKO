@@ -340,6 +340,21 @@ export function localizedDiagnostic(message:string, language:Language=currentLan
     return message;
 }
 
+export function localizeLoanMaturity(maturity: import("../../domain/finance/loan-interest").MaturitySummary, language:Language=currentLanguage()):string {
+    if(language==="vi")return maturity.label;
+    const days=Math.abs(maturity.daysRemaining??0);
+    const period=days+" day"+(days===1?"":"s");
+    switch(maturity.status){
+        case "notStarted":return "Not started";
+        case "settled":return "Principal fully repaid";
+        case "noDueDate":return "No due date";
+        case "overdue":return "Overdue by "+period;
+        case "dueToday":return "Due today";
+        case "dueSoon":return "Due soon ("+period+")";
+        case "active":return period+" remaining";
+    }
+}
+
 export function localizedError(error: unknown, language: Language = currentLanguage()): string {
     if (error instanceof DomainError) return language === "en" ? enErrors[error.code] : error.message;
     // Existing detailed errors remain available; do not hide failure reasons.

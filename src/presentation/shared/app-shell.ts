@@ -83,7 +83,13 @@ if(nav&&header&&page){
         document.body.classList.toggle("nav-open",open);mobile.setAttribute("aria-expanded",String(open));
         workspace.inert=open;
         if(open){
-            (navigationPane.querySelector<HTMLAnchorElement>("a[aria-current=page]")??navigationPane.querySelector<HTMLAnchorElement>("a"))?.focus();
+            // The mobile pane transitions from visibility:hidden; focus only after
+            // layout has applied the visible state, and do not steal focus if closed.
+            requestAnimationFrame(()=>requestAnimationFrame(()=>{
+                if(document.body.classList.contains("nav-open")){
+                    (navigationPane.querySelector<HTMLAnchorElement>("a[aria-current=page]")??navigationPane.querySelector<HTMLAnchorElement>("a"))?.focus({preventScroll:true});
+                }
+            }));
         }else if(restore)mobile.focus();
     }
     mobile.onclick=()=>{const open=!document.body.classList.contains("nav-open");setNav(open,!open);};

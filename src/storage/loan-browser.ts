@@ -1,4 +1,4 @@
-import { localizedError } from "../presentation/shared/localization.js";
+import { localizedError, localizeLoanMaturity } from "../presentation/shared/localization.js";
 import { uiText } from "../presentation/shared/workspace-localization.js";
 import { minorToDecimalString, safeAddMinor, safeSubtractMinor } from "../domain/finance/money.js";
 import { formatDisplayMoney as formatMoney } from "../presentation/shared/localization.js";
@@ -706,7 +706,7 @@ async function start() {
 
             const values = [
                 loan.direction === "borrowed"
-                    ? "Vay"
+                    ? uiText("Vay","Borrowed")
                     : uiText("Cho vay","Loan issued"),
 
                 loan.counterparty,
@@ -734,7 +734,7 @@ async function start() {
 
                 money(interest.estimatedUnpaidInterestMinor),
 
-                maturity.label,
+                localizeLoanMaturity(maturity),
             ];
 
             for (const value of values) {
@@ -801,7 +801,7 @@ async function start() {
                 item.textContent =
                     `${loan.counterparty} · ` +
                     `${label} · ` +
-                    `${maturity.label} · ` +
+                    `${localizeLoanMaturity(maturity)} · ` +
                     uiText("Gốc còn lại: ", "Remaining principal: ") +
                     money(summary.remainingPrincipalMinor);
 
