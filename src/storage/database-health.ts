@@ -15,7 +15,7 @@ export function readDatabaseHealth(db:IDBDatabase):Promise<DatabaseHealth>{
         tx.onabort=()=>reject(tx.error??new Error("Database diagnostics failed."));
     });
 }
-export async function readStorageHealth(storage:StorageManager|undefined):Promise<{usage?:number;quota?:number;persistent?:boolean}>{
+export async function readStorageHealth(storage:Pick<StorageManager,"estimate"|"persisted">|undefined):Promise<{usage?:number;quota?:number;persistent?:boolean}>{
     if(!storage)return {};
     // These are origin-wide browser estimates, not the exact ledger size.
     const [estimate,persistence]=await Promise.allSettled([

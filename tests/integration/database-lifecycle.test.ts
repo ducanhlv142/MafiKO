@@ -127,9 +127,9 @@ describe("Physical database lifecycle",()=>{
     });
     it("handles missing, rejected and invalid browser storage estimates",async()=>{
         expect(await readStorageHealth(undefined)).toEqual({});
-        expect(await readStorageHealth({estimate:async()=>({usage:123,quota:456}),persisted:async()=>false} as StorageManager)).toEqual({usage:123,quota:456,persistent:false});
-        expect(await readStorageHealth({estimate:async()=>{throw Error("denied");},persisted:async()=>true} as StorageManager)).toEqual({persistent:true});
-        expect(await readStorageHealth({estimate:async()=>({usage:NaN,quota:-1}),persisted:async()=>{throw Error("denied");}} as StorageManager)).toEqual({});
+        expect(await readStorageHealth({estimate:async()=>({usage:123,quota:456}),persisted:async()=>false})).toEqual({usage:123,quota:456,persistent:false});
+        expect(await readStorageHealth({estimate:async()=>{throw Error("denied");},persisted:async()=>true})).toEqual({persistent:true});
+        expect(await readStorageHealth({estimate:async()=>({usage:NaN,quota:-1}),persisted:async()=>{throw Error("denied");}})).toEqual({});
     });
     it("localizes blocked database errors with a non-destructive instruction",async()=>{
         legacy=await historical(6);
