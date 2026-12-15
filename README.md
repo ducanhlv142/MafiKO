@@ -138,3 +138,6 @@ Developed and maintained by **KolfLDA**. The repository package currently declar
 
 ### Local security and backup protection
 Use Accounts → Encrypted backup to save a password-protected copy of the ledger. Keep the password separately; it cannot be recovered. Plain JSON/CSV/Excel exports remain sensitive. Existing local database is not encrypted by the app. See [Module 25 security and threat model](docs/MODULE-25-SECURITY.md) for limits, dependency triage and the security gate.
+
+### Offline app (PWA)
+After the local server prepares the complete app shell, reopen the same origin and optionally install MafiKO from the browser menu. All financial records stay local; no cloud sync. Save work and close all app windows before switching to an update. See [Offline & PWA guide](docs/MODULE-24-OFFLINE.md) for repair and limits.

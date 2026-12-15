@@ -40,10 +40,9 @@ export function initPwa(language){
         catch{failed=true;}render();
     }
     check.onclick=()=>void connect();
-    repair.onclick=async()=>{
-        if(!registration||!window.confirm(say("Đã lưu công việc và bật server local? Thao tác này chỉ hủy đăng ký ứng dụng ngoại tuyến. Đóng tất cả cửa sổ rồi mở lại; không xóa sổ.","Saved your work and started the local server? This only unregisters offline mode. Close all app windows and reopen; ledger data is not deleted.")))return;
-        try{await registration.unregister();status.dataset.state="repair";status.textContent=say("Đóng tất cả cửa sổ MafiKO, bật server và mở lại. Không xóa dữ liệu trình duyệt.","Close all MafiKO windows, start the server and reopen. Do not clear browser data.");check.disabled=true;repair.disabled=true;}
-        catch{status.textContent=say("Không thể hủy đăng ký. Thử lại.","Unable to unregister. Try again.");}
+    repair.onclick=()=>{
+        if(!window.confirm(say("Đã lưu công việc và bật server local? Mở trang sửa bộ nhớ đệm; không xóa sổ.","Saved your work and started the local server? Open the cache repair page; ledger data is not deleted.")))return;
+        location.assign("/offline-repair.html");
     };
     window.addEventListener("online",render);window.addEventListener("offline",render);
     navigator.serviceWorker.addEventListener("controllerchange",render);

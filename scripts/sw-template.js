@@ -41,6 +41,7 @@ self.addEventListener("fetch",event=>{
         const response=await cache.match(key(path));
         if(response)return response;
         // Never mix unverified assets from a newer build with the active shell.
-        return new Response(req.mode==="navigate"?"MafiKO offline cache is incomplete. Reconnect and repair the app shell; do not delete site data.":"MafiKO shell asset unavailable.",{status:503,headers:{"Content-Type":"text/plain; charset=utf-8","Cache-Control":"no-store"}});
+        if(req.mode==="navigate")return new Response('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MafiKO recovery</title><h1>MafiKO offline cache incomplete</h1><p>Start the local server and <a href="/offline-repair.html">repair the app shell</a>. Do not clear site data.</p><p>Bật server local rồi sửa bộ nhớ đệm. Không xóa dữ liệu trình duyệt.</p></html>',{status:503,headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; base-uri 'none'; frame-ancestors 'none'","X-Frame-Options":"DENY"}});
+        return new Response("MafiKO shell asset unavailable.",{status:503,headers:{"Content-Type":"text/plain; charset=utf-8","Cache-Control":"no-store"}});
     })());
 });
