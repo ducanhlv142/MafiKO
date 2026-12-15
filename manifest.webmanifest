@@ -27,5 +27,21 @@
       "type": "image/png",
       "purpose": "maskable"
     }
+  ],
+  "categories": [
+    "finance",
+    "productivity"
+  ],
+  "shortcuts": [
+    {
+      "name": "Transactions",
+      "short_name": "Ledger",
+      "url": "/transactions.html#entry"
+    },
+    {
+      "name": "Accounts",
+      "short_name": "Wallets",
+      "url": "/account-demo.html"
+    }
   ]
 }

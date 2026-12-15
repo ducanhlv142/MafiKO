@@ -1,6 +1,8 @@
 // Offline readiness concerns the static app shell, never remote sync.
 export function initPwa(language){
     const en=language==="en",say=(vi,english)=>en?english:vi;
+    const local=["127.0.0.1","localhost","[::1]"].includes(location.hostname);
+    const standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
     const panel=document.createElement("section");panel.className="pwa-panel";panel.setAttribute("aria-label",say("Ứng dụng ngoại tuyến","Offline app"));
     const title=document.createElement("strong");title.textContent=say("MafiKO ngoại tuyến","MafiKO offline");
     const status=document.createElement("p");status.id="pwa-status";status.setAttribute("role","status");
@@ -13,7 +15,11 @@ export function initPwa(language){
     persist.hidden=!navigator.storage?.persist;
     const persistence=document.createElement("p");persistence.id="pwa-persistence";persistence.setAttribute("role","status");
     const hint=document.createElement("small");hint.textContent=say("Cài đặt qua menu trình duyệt nếu có hỗ trợ. Dữ liệu vẫn nằm trên thiết bị này; không có đồng bộ đám mây.","Install from the browser menu when supported. Data remains on this device; no cloud sync.");
-    panel.append(title,status,actions,persistence,hint);document.querySelector("main")?.append(panel);
+    const installHelp=document.createElement("details");installHelp.id="pwa-install-help";
+    const summary=document.createElement("summary");summary.textContent=say("Cài trên điện thoại / máy tính","Install on phone / computer");
+    const instructions=document.createElement("p");instructions.textContent=standalone?say("Đang chạy ở chế độ ứng dụng độc lập.","Running as a standalone app."):say("Android: Chrome → menu → Cài đặt ứng dụng. iPhone: Safari → Chia sẻ → Thêm vào màn hình chính, bật Mở dưới dạng ứng dụng web nếu có. Máy tính: dùng nút cài đặt của trình duyệt.","Android: Chrome → menu → Install app. iPhone: Safari → Share → Add to Home Screen; enable Open as Web App if available. Desktop: use the browser install option.");
+    const device=document.createElement("p");device.textContent=local?say("Địa chỉ 127.0.0.1 chỉ dành cho thiết bị hiện tại. Điện thoại cần bản PWA trên một origin HTTPS riêng.","127.0.0.1 only addresses this device. A phone needs the PWA on a separate HTTPS origin."):say("Dữ liệu ở origin này độc lập với PC. Dùng bản sao mã hóa để chuyển sổ; khôi phục sẽ thay thế sổ hiện tại.","Data on this origin is separate from the PC. Transfer an encrypted backup; restoring replaces the current ledger.");
+    installHelp.append(summary,instructions,device);panel.append(title,status,actions,persistence,hint,installHelp);document.querySelector("main")?.append(panel);
     let deferred,registration,failed=false;
     const supported=isSecureContext&&"serviceWorker" in navigator;
     function render(){
@@ -22,9 +28,9 @@ export function initPwa(language){
         else if(registration?.waiting){state="update";text=say("Có bản mới. Lưu công việc, đóng tất cả cửa sổ MafiKO rồi mở lại để cập nhật.","Update ready. Save your work, close every MafiKO window, then reopen to update.");}
         else if(navigator.serviceWorker.controller){state="ready";text=navigator.onLine?say("Bộ ứng dụng đã sẵn sàng dùng ngoại tuyến.","App shell ready for offline use."):say("Đang ngoại tuyến. Dữ liệu được lưu trên thiết bị.","Offline. Data is saved on this device.");}
         else if(registration?.active){state="reload";text=say("Đã tải bộ ứng dụng. Mở lại trang để bật chế độ ngoại tuyến.","App shell downloaded. Reopen the page to enable offline use.");}
-        else if(failed){state="error";text=say("Chưa chuẩn bị được chế độ ngoại tuyến. Kết nối server rồi thử lại.","Offline setup failed. Connect to the server and retry.");}
+        else if(failed){state="error";text=local?say("Chưa chuẩn bị được chế độ ngoại tuyến. Kết nối server rồi thử lại.","Offline setup failed. Connect to the server and retry."):say("Chưa chuẩn bị được chế độ ngoại tuyến. Kết nối Internet rồi thử lại.","Offline setup failed. Connect to the internet and retry.");}
         else{state="preparing";text=say("Đang chuẩn bị bộ ứng dụng ngoại tuyến…","Preparing offline app shell…");}
-        status.dataset.state=state;status.textContent=text+(failed&&state==="ready"&&navigator.onLine?say(" Chưa kiểm tra được bản mới; hãy bật server."," Could not check for updates; start the local server."):"");
+        status.dataset.state=state;status.textContent=text+(failed&&state==="ready"&&navigator.onLine?(local?say(" Chưa kiểm tra được bản mới; hãy bật server."," Could not check for updates; start the local server."):say(" Chưa kiểm tra được bản mới; hãy kết nối Internet."," Could not check for updates; reconnect to the internet.")):"");
         check.disabled=!supported;repair.disabled=!registration;
     }
     window.addEventListener("beforeinstallprompt",event=>{event.preventDefault();deferred=event;install.hidden=false;});
@@ -50,7 +56,7 @@ export function initPwa(language){
     }
     check.onclick=()=>void connect();
     repair.onclick=()=>{
-        if(!window.confirm(say("Đã lưu công việc và bật server local? Mở trang sửa bộ nhớ đệm; không xóa sổ.","Saved your work and started the local server? Open the cache repair page; ledger data is not deleted.")))return;
+        if(!window.confirm(local?say("Đã lưu công việc và bật server local? Mở trang sửa bộ nhớ đệm; không xóa sổ.","Saved your work and started the local server? Open the cache repair page; ledger data is not deleted."):say("Đã lưu công việc và kết nối Internet? Mở trang sửa bộ nhớ đệm; không xóa sổ.","Saved your work and reconnected to the internet? Open cache repair; ledger data is not deleted.")))return;
         location.assign("/offline-repair.html");
     };
     window.addEventListener("online",render);window.addEventListener("offline",render);
