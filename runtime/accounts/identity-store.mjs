@@ -49,7 +49,7 @@ export async function openIdentityStore(dir){
                 db.prepare("INSERT INTO local_credentials VALUES (?,?,?)").run(id,salt,hash);
                 db.exec("COMMIT;");
             }catch(error){db.exec("ROLLBACK;");throw error;}
-            return {id,handle,createdAt,provider:"local"};
+            return {id,handle,createdAt,provider:"local",credentialStamp:salt.toString("hex")};
         },
         async login(handle,password){
             try{handle=normalizeHandle(handle);validatePassword(password);}catch{throw denied();}
@@ -58,7 +58,24 @@ export async function openIdentityStore(dir){
             const actual=await kdf(password,row?Buffer.from(row.salt):Buffer.alloc(32));
             const matches=timingSafeEqual(actual,row?Buffer.from(row.password_hash):Buffer.alloc(32));
             if(!row||!matches)throw denied();
-            return profile(row);
+            if(!lookup.get(ISSUER,handle)||!Buffer.from(lookup.get(ISSUER,handle).salt).equals(Buffer.from(row.salt)))throw denied();
+            return {...profile(row),credentialStamp:Buffer.from(row.salt).toString("hex")};
+        },
+        async changePassword(userId,handle,currentPassword,newPassword){
+            validatePassword(currentPassword);validatePassword(newPassword);
+            if(currentPassword===newPassword)throw new AccountError(400,"PASSWORD_UNCHANGED");
+            const row=lookup.get(ISSUER,normalizeHandle(handle));
+            if(!row||row.id!==userId)throw denied();
+            const actual=await kdf(currentPassword,Buffer.from(row.salt));
+            if(!timingSafeEqual(actual,Buffer.from(row.password_hash)))throw denied();
+            const salt=randomBytes(32),next=await kdf(newPassword,salt);
+            // Compare-and-swap prevents overlapping changes from accepting stale credentials.
+            const result=db.prepare("UPDATE local_credentials SET salt=?,password_hash=? WHERE user_id=? AND salt=? AND password_hash=?").run(salt,next,userId,row.salt,row.password_hash);
+            if(result.changes!==1)throw new AccountError(409,"CREDENTIAL_CONFLICT");
+        },
+        credentialStamp(userId){
+            const row=db.prepare("SELECT salt FROM local_credentials WHERE user_id=?").get(userId);
+            return row?Buffer.from(row.salt).toString("hex"):undefined;
         },
         close(){db.close();}
     };

@@ -70,6 +70,18 @@ export async function handleLocalApi(req,res,url,canonical,sessions,ai,accounts,
                 }
                 rejectRequest(req,400,"INVALID_INPUT");
             }
+            const accountCsrf=req.headers["x-mafiko-account-csrf"];
+            if(path==="/api/v1/account/sessions"&&Object.keys(input).length===0)
+                return reply(res,200,{apiVersion:API_VERSION,session:accounts.status(id),sessions:accounts.listSessions(id,accountCsrf)});
+            if(path==="/api/v1/account/revoke-others"&&Object.keys(input).length===0)
+                return reply(res,200,{apiVersion:API_VERSION,session:accounts.revokeOthers(id,accountCsrf)});
+            if(path==="/api/v1/account/revoke-session"&&Object.keys(input).length===1&&typeof input.ref==="string")
+                return reply(res,200,{apiVersion:API_VERSION,session:accounts.revokeSession(id,accountCsrf,input.ref)});
+            if(path==="/api/v1/account/change-password"&&Object.keys(input).length===2&&typeof input.currentPassword==="string"&&typeof input.newPassword==="string"){
+                const session=await accounts.changePassword(id,accountCsrf,input);
+                res.setHeader("Set-Cookie",setAccountCookie());
+                return reply(res,200,{apiVersion:API_VERSION,session});
+            }
             if(path==="/api/v1/account/logout"&&Object.keys(input).length===0){
                 accounts.logout(id,req.headers["x-mafiko-account-csrf"]);
                 res.setHeader("Set-Cookie",setAccountCookie());
