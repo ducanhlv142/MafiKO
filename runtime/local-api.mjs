@@ -54,12 +54,14 @@ export async function handleLocalApi(req,res,url,canonical,sessions,ai,accounts,
                 if(!ledgers)rejectRequest(req,404,"LEDGER_DISABLED");
                 const authorize=()=>accounts.requireOwner(id,req.headers["x-mafiko-account-csrf"]);
                 authorize();
-                const input=await body(req,path==="/api/v1/account/ledger/initialize"?MAX_LEDGER_BYTES+1024:1024);
+                const input=await body(req,path==="/api/v1/account/ledger/initialize"?MAX_LEDGER_BYTES+1024:path==="/api/v1/account/ledger/command"?16384:1024);
                 if(!input||typeof input!=="object"||Array.isArray(input))throw new ApiError(400,"INVALID_INPUT");
                 if(path==="/api/v1/account/ledger/status"&&Object.keys(input).length===0)
                     return reply(res,200,{apiVersion:API_VERSION,ledger:await ledgers.read(authorize,false)});
                 if(path==="/api/v1/account/ledger/read"&&Object.keys(input).length===0)
                     return reply(res,200,{apiVersion:API_VERSION,ledger:await ledgers.read(authorize,true)});
+                if(path==="/api/v1/account/ledger/command"&&Object.keys(input).length===3&&input.confirm===true&&Number.isSafeInteger(input.expectedRevision)&&input.command&&typeof input.command==="object")
+                    return reply(res,200,{apiVersion:API_VERSION,ledger:await ledgers.command(authorize,input.expectedRevision,input.command)});
                 if(path==="/api/v1/account/ledger/initialize"&&Object.keys(input).length===2&&input.confirm===true&&input.backup&&typeof input.backup==="object")
                     return reply(res,201,{apiVersion:API_VERSION,ledger:await ledgers.initialize(authorize,input.backup)});
                 rejectRequest(req,400,"INVALID_INPUT");
