@@ -168,6 +168,18 @@ try{
     await navigate("index.html");await until(()=>js("!!document.querySelector('#identity-check')"),"Identity panel missing after navigation");
     await click("#identity-check");
     await until(()=>js("document.querySelector('#identity-status').dataset.state==='active'"),"Local account session lost");
+    await click("#identity-list-sessions");
+    await until(()=>js("document.querySelector('#identity-sessions').children.length===1"),"Session list missing");
+    await change("#identity-old-password","synthetic identity password");
+    await change("#identity-new-password","synthetic changed password");
+    await change("#identity-confirm-password","synthetic changed password");
+    await js("window.confirm=()=>true;document.querySelector('#identity-change-password').click()");
+    await until(()=>js("document.querySelector('#identity-status').textContent.includes('Password changed')"),"Local password change failed");
+    assert.equal(await js("document.querySelector('#identity-new-password').value"),"");
+    await change("#identity-handle","smoke-user");await change("#identity-password","synthetic changed password");
+    await click("#identity-login");
+    await until(()=>js("document.querySelector('#identity-status').dataset.state==='active'"),"Login after password change failed");
+    await screenshot("account-security");
     await click("#identity-logout");
     await until(()=>js("document.querySelector('#identity-status').dataset.state==='inactive'"),"Local logout failed");
     assert.equal(await js("document.querySelector('#identity-google').disabled"),false);
