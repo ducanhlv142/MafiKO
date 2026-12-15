@@ -1,3 +1,4 @@
+import {MAX_LEDGER_BYTES} from "./finance/ledger-store.mjs";
 import {flowCookie,setFlowCookie} from "./accounts/cloud-auth.mjs";
 import {AccountError,accountCookie,setAccountCookie} from "./accounts/account-service.mjs";
 import {SessionError,readSessionCookie,sessionCookie} from "./sessions.mjs";
@@ -28,7 +29,7 @@ async function body(req,max=MAX_BODY){
     try{return JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(Buffer.concat(parts)));}
     catch{throw new ApiError(400,"INVALID_JSON");}
 }
-export async function handleLocalApi(req,res,url,canonical,sessions,ai,accounts,cloud){
+export async function handleLocalApi(req,res,url,canonical,sessions,ai,accounts,cloud,ledgers){
     try{
         if(req.socket.remoteAddress!=="127.0.0.1"&&req.socket.remoteAddress!=="::ffff:127.0.0.1")rejectRequest(req,403,"LOOPBACK_REQUIRED");
         if(req.headers["x-mafiko-client"]!=="1"||req.headers["sec-fetch-site"]&&req.headers["sec-fetch-site"]!=="same-origin")rejectRequest(req,403,"CLIENT_REQUIRED");
@@ -48,6 +49,21 @@ export async function handleLocalApi(req,res,url,canonical,sessions,ai,accounts,
                 return reply(res,200,{apiVersion:API_VERSION,session:accounts.status(id),ledgerMode:"browser-independent-of-account",providers:{local:true,google:!!cloud,email:!!cloud}});
             }
             if(method!=="POST"||req.headers.origin!=="http://"+canonical)rejectRequest(req,403,"ORIGIN_REQUIRED");
+            // Finance remains under the account cookie path. Owner is always resolved on the server.
+            if(path.startsWith("/api/v1/account/ledger/")){
+                if(!ledgers)rejectRequest(req,404,"LEDGER_DISABLED");
+                const authorize=()=>accounts.requireOwner(id,req.headers["x-mafiko-account-csrf"]);
+                authorize();
+                const input=await body(req,path==="/api/v1/account/ledger/initialize"?MAX_LEDGER_BYTES+1024:1024);
+                if(!input||typeof input!=="object"||Array.isArray(input))throw new ApiError(400,"INVALID_INPUT");
+                if(path==="/api/v1/account/ledger/status"&&Object.keys(input).length===0)
+                    return reply(res,200,{apiVersion:API_VERSION,ledger:await ledgers.read(authorize,false)});
+                if(path==="/api/v1/account/ledger/read"&&Object.keys(input).length===0)
+                    return reply(res,200,{apiVersion:API_VERSION,ledger:await ledgers.read(authorize,true)});
+                if(path==="/api/v1/account/ledger/initialize"&&Object.keys(input).length===2&&input.confirm===true&&input.backup&&typeof input.backup==="object")
+                    return reply(res,201,{apiVersion:API_VERSION,ledger:await ledgers.initialize(authorize,input.backup)});
+                rejectRequest(req,400,"INVALID_INPUT");
+            }
             const input=await body(req,2048);
             if(!input||typeof input!=="object"||Array.isArray(input))throw new ApiError(400,"INVALID_INPUT");
             if(path.startsWith("/api/v1/account/cloud/")){

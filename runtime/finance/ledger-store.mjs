@@ -1,0 +1,77 @@
+import {createHash} from "node:crypto";
+import {mkdir,open} from "node:fs/promises";
+import {join} from "node:path";
+import {homedir} from "node:os";
+import {AccountError} from "../accounts/identity-store.mjs";
+export const MAX_LEDGER_BYTES=32*1024*1024;
+const digest=text=>createHash("sha256").update(text).digest("hex");
+function ownerParts(owner){
+    if(!owner||typeof owner.issuer!=="string"||typeof owner.subject!=="string"||!owner.issuer||owner.issuer.length>512||!/^[a-f0-9-]{36}$/i.test(owner.subject))throw new AccountError(401,"ACCOUNT_REQUIRED");
+    return [owner.issuer,owner.subject];
+}
+export async function openLedgerStore(dir){
+    const [{DatabaseSync},{parseBackup},{inspectFinanceIntegrity},{buildFinanceOverview},{BACKUP_STORES}]=await Promise.all([
+        import("node:sqlite"),import("../../dist-web/storage/restore.js"),import("../../dist-web/storage/integrity.js"),import("../../dist-web/domain/finance/finance-overview.js"),import("../../dist-web/storage/backup.js")
+    ]);
+    await mkdir(dir,{recursive:true,mode:0o700});
+    const file=join(dir,"finance.sqlite"),handle=await open(file,"a",0o600);await handle.close();
+    const db=new DatabaseSync(file);
+    try{
+        db.exec("PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000; PRAGMA synchronous=FULL; BEGIN IMMEDIATE;");
+        const version=db.prepare("PRAGMA user_version").get().user_version;
+        if(version===0)db.exec(`CREATE TABLE ledgers(
+            issuer TEXT NOT NULL,subject TEXT NOT NULL,
+            revision INTEGER NOT NULL CHECK(revision>=1),
+            payload TEXT NOT NULL CHECK(json_valid(payload)),
+            digest TEXT NOT NULL CHECK(length(digest)=64),
+            updated_at TEXT NOT NULL,
+            PRIMARY KEY(issuer,subject)
+        ) STRICT; PRAGMA user_version=1;`);
+        else if(version!==1)throw Error("Unsupported finance database version");
+        db.exec("COMMIT;");
+    }catch(error){try{db.exec("ROLLBACK;");}catch{}db.close();throw error;}
+    const lookup=db.prepare("SELECT revision,payload,digest,updated_at FROM ledgers WHERE issuer=? AND subject=?");
+    const insert=db.prepare("INSERT INTO ledgers(issuer,subject,revision,payload,digest,updated_at) VALUES (?,?,1,?,?,?)");
+    function validated(input){
+        try{
+            if(!input||input.formatVersion!==9)throw Error("Expected backup v9");
+            const raw=JSON.stringify(input);
+            if(Buffer.byteLength(raw)>MAX_LEDGER_BYTES)throw Error("Size limit");
+            const backup=parseBackup(raw);
+            if(!inspectFinanceIntegrity(backup).ok)throw Error("Integrity check failed");
+            return backup;
+        }catch{throw new AccountError(400,"LEDGER_INVALID");}
+    }
+    function view(row,full=false){
+        if(!row)return {initialized:false,revision:0};
+        if(digest(row.payload)!==row.digest)throw new AccountError(500,"LEDGER_CORRUPT");
+        let backup;
+        try{backup=validated(JSON.parse(row.payload));}catch{throw new AccountError(500,"LEDGER_CORRUPT");}
+        const overview=buildFinanceOverview(backup);
+        return {initialized:true,revision:row.revision,digest:row.digest,updatedAt:row.updated_at,counts:BACKUP_STORES.map(store=>({store,count:backup[store].length})),currencyTotals:overview.currencyTotals,...(full?{backup}:{})};
+    }
+    return {
+        read(owner,full=false){return view(lookup.get(...ownerParts(owner)),full);},
+        initialize(owner,input){
+            const parts=ownerParts(owner),backup=validated(input),payload=JSON.stringify(backup),sha=digest(payload),updatedAt=new Date().toISOString();
+            db.exec("BEGIN IMMEDIATE;");
+            try{
+                if(lookup.get(...parts))throw new AccountError(409,"LEDGER_EXISTS");
+                insert.run(...parts,payload,sha,updatedAt);
+                const result=view(lookup.get(...parts));
+                db.exec("COMMIT;");return result;
+            }catch(error){db.exec("ROLLBACK;");throw error;}
+        },
+        close(){db.close();}
+    };
+}
+// Lazy service: no finance DB access in guest mode or static packages.
+export function createLedgerService({dir=join(homedir(),".mafiko","finance")}={}){
+    let store,closed=false;
+    async function opened(){if(closed)throw new AccountError(503,"LEDGER_UNAVAILABLE");if(!store)store=openLedgerStore(dir).catch(error=>{store=undefined;throw error;});return store;}
+    return {
+        async read(authorize,full){authorize();const db=await opened();if(closed)throw new AccountError(503,"LEDGER_UNAVAILABLE");return db.read(authorize(),full);},
+        async initialize(authorize,backup){authorize();const db=await opened();if(closed)throw new AccountError(503,"LEDGER_UNAVAILABLE");return db.initialize(authorize(),backup);},
+        async close(){closed=true;if(store)(await store.catch(()=>undefined))?.close();}
+    };
+}
