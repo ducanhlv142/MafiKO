@@ -165,3 +165,6 @@ Dashboard offers a consent-gated, aggregate-only manual ChatGPT handoff. `npm ru
 
 ### MafiKO local account foundation
 Use the dashboard account panel to create or sign in to a local identity. Accounts persist in a separate SQLite registry outside the repository; the finance ledger is still browser-specific and is not yet protected by account login. Google/email and cloud sync are planned, not enabled. See [Module 27B](docs/MODULE-27B-ACCOUNTS.md).
+
+### Optional Google and email sign-in
+Module 27C adds a configurable Supabase Auth PC prototype. Cloud identities do not yet own the finance ledger. See [setup and limitations](docs/MODULE-27C-CLOUD-AUTH.md). No cloud project or live test is included.

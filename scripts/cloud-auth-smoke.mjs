@@ -1,0 +1,81 @@
+import assert from "node:assert/strict";
+import {createHash} from "node:crypto";
+import {mkdtemp,rm} from "node:fs/promises";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {once} from "node:events";
+import {request} from "node:http";
+import {createLocalServer} from "./serve.mjs";
+import {cloudConfig,createCloudAuth} from "../runtime/accounts/cloud-auth.mjs";
+const config={url:"https://abcdefghijklmnopqrst.supabase.co",key:"sb_publishable_synthetic_mock"};
+const id="12345678-1234-4234-8234-123456789abc";
+let challenge,provider="google",confirmed=true,calls=0;
+const mock=async(url,options)=>{
+    assert.ok(url.startsWith(config.url+"/auth/v1/"));
+    assert.equal(options.redirect,"error");assert.equal(options.headers.apikey,config.key);
+    const data=options.body?JSON.parse(options.body):undefined;
+    if(url.endsWith("/token?grant_type=pkce")){
+        assert.equal(data.auth_code,"synthetic-code");
+        assert.equal(createHash("sha256").update(data.code_verifier).digest("base64url"),challenge);
+        calls++;provider="google";
+    }else if(url.endsWith("/otp")){assert.deepEqual(data,{email:"user@example.test",create_user:true});return Response.json({});}
+    else if(url.endsWith("/verify")){assert.equal(data.type,"email");if(data.token!=="123456")return Response.json({}, {status:400});provider="email";}
+    else if(url.endsWith("/user")){assert.equal(options.headers.Authorization,"Bearer synthetic-access");return Response.json({id,email:"user@example.test",email_confirmed_at:confirmed?"2026-01-01":null,is_anonymous:false,app_metadata:{provider},created_at:"2026-01-01"});}
+    else throw Error("Unexpected URL");
+    return Response.json({access_token:"synthetic-access",refresh_token:"synthetic-refresh",token_type:"bearer",expires_in:600,user:{id:"untrusted"}});
+};
+assert.equal(cloudConfig({}),undefined);
+for(const env of [{MAFIKO_SUPABASE_URL:"https://evil.test",MAFIKO_SUPABASE_PUBLISHABLE_KEY:config.key},{MAFIKO_SUPABASE_URL:config.url,MAFIKO_SUPABASE_PUBLISHABLE_KEY:"sb_secret_notallowed"}])assert.throws(()=>cloudConfig(env));
+const dir=await mkdtemp(join(tmpdir(),"mafiko-cloud-auth-"));
+const server=createLocalServer({enableAccounts:true,accountOptions:{dir},cloudOptions:{config,fetcher:mock}});
+server.listen(0,"127.0.0.1");await once(server,"listening");
+const origin="http://127.0.0.1:"+server.address().port;
+async function api(path,{input,cookie,csrf,headers={}}={}){
+    const r=await fetch(origin+"/api/v1/account/"+path,{method:input?"POST":"GET",headers:{"X-MafiKO-Client":"1",...(input?{Origin:origin,"Content-Type":"application/json"}:{}),...(cookie?{Cookie:cookie}:{}),...(csrf?{"X-MafiKO-Account-CSRF":csrf}:{}),...headers},...(input?{body:JSON.stringify(input)}:{})});
+    const text=await r.text();return {status:r.status,data:r.headers.get("content-type")?.startsWith("application/json")?JSON.parse(text):undefined,cookies:r.headers.getSetCookie()};
+}
+const cookieOf=r=>r.cookies[0].split(";")[0];
+// Undici fetch sets Sec-Fetch-Mode=cors even when given a navigate header.
+// Use raw HTTP to exercise the exact top-level navigation contract.
+const callback=(url,cookie,extra={})=>new Promise((resolve,reject)=>{
+    const req=request(url,{headers:{"Sec-Fetch-Site":"cross-site","Sec-Fetch-Mode":"navigate","Sec-Fetch-Dest":"document",...(cookie?{Cookie:cookie}:{}),...extra}},res=>{
+        res.resume();res.on("end",()=>resolve({status:res.statusCode,headers:{get:key=>res.headers[key],getSetCookie:()=>res.headers["set-cookie"]??[]}}));
+    });req.on("error",reject);req.end();
+});
+try{
+    assert.deepEqual((await api("status")).data.providers,{local:true,google:true,email:true});
+    assert.equal((await api("cloud/google",{input:{},headers:{Origin:"https://evil.test"}})).status,403);
+    assert.equal((await api("cloud/google",{input:{redirect:"https://evil.test"}})).status,400);
+    const started=await api("cloud/google",{input:{}});
+    assert.equal(started.status,200);assert.match(started.cookies[0],/HttpOnly; SameSite=Lax/);
+    const auth=new URL(started.data.authorizationUrl);assert.equal(auth.origin,config.url);assert.equal(auth.pathname,"/auth/v1/authorize");assert.equal(auth.searchParams.get("provider"),"google");assert.equal(auth.searchParams.get("code_challenge_method"),"s256");challenge=auth.searchParams.get("code_challenge");
+    const target=new URL(auth.searchParams.get("redirect_to"));assert.equal(target.origin,origin);target.searchParams.set("code","synthetic-code");
+    const flowCookie=cookieOf(started);
+    assert.equal((await callback(target)).headers.get("location"),"/index.html?account=failed");
+    const wrong=new URL(target);wrong.searchParams.set("flow","wrong");
+    assert.equal((await callback(wrong,flowCookie)).headers.get("location"),"/index.html?account=failed");
+    assert.equal((await callback(target,flowCookie,{"Sec-Fetch-Mode":"cors","Sec-Fetch-Dest":"empty"})).status,403);
+    assert.equal(calls,0);
+    const done=await callback(target,flowCookie);assert.equal(done.status,303);assert.equal(done.headers.get("location"),"/index.html?account=connected");
+    const account=done.headers.getSetCookie()[0].split(";")[0];
+    const session=(await api("status",{cookie:account})).data.session;
+    assert.equal(session.user.id,id);assert.equal(session.user.issuer,config.url+"/auth/v1");assert.equal(session.user.provider,"google");assert.ok(session.expiresAt<=Date.now()+600000);
+    assert.ok(!JSON.stringify(session).includes("synthetic-access"));
+    assert.equal((await callback(target,flowCookie)).headers.get("location"),"/index.html?account=failed");assert.equal(calls,1);
+    assert.equal((await api("cloud/email/send",{cookie:account,input:{email:"user@example.test"}})).status,409);
+    assert.equal((await api("logout",{cookie:account,csrf:session.csrf,input:{}})).status,200);
+    assert.equal((await api("cloud/email/send",{input:{email:"invalid"}})).status,400);
+    assert.equal((await api("cloud/email/send",{input:{email:"user@example.test"}})).status,200);
+    assert.equal((await api("cloud/email/verify",{input:{email:"user@example.test",code:"wrong"}})).status,400);
+    assert.equal((await api("cloud/email/verify",{input:{email:"user@example.test",code:"000000"}})).status,401);
+    confirmed=false;assert.equal((await api("cloud/email/verify",{input:{email:"user@example.test",code:"123456"}})).status,401);confirmed=true;
+    const email=await api("cloud/email/verify",{input:{email:"user@example.test",code:"123456"}});
+    assert.equal(email.status,200);assert.equal(email.data.session.user.id,id);assert.equal(email.data.session.user.provider,"email");
+    assert.ok(!JSON.stringify(email.data).includes("synthetic-refresh"));
+    const status=await api("status",{cookie:cookieOf(email)});assert.equal(status.data.ledgerMode,"browser-independent-of-account");
+    assert.equal((await api("status")).data.session.active,false);
+    let now=0;const expired=createCloudAuth({config,fetcher:mock,now:()=>now});
+    const a=expired.startGoogle("127.0.0.1:8000"),url=new URL(new URL(a.url).searchParams.get("redirect_to"));url.searchParams.set("code","synthetic-code");now=600001;
+    await assert.rejects(expired.finishGoogle(a.id,url.searchParams,"127.0.0.1:8000"),{code:"CLOUD_AUTH_FAILED"});
+    console.log("Cloud auth smoke PASS: project allowlist, PKCE, flow binding, one-time callback, authenticated user lookup, email OTP, expiry, isolation and no tokens exposed (mock only).");
+}finally{await new Promise(r=>server.close(r));await rm(dir,{recursive:true,force:true});}

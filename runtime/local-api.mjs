@@ -1,3 +1,4 @@
+import {flowCookie,setFlowCookie} from "./accounts/cloud-auth.mjs";
 import {AccountError,accountCookie,setAccountCookie} from "./accounts/account-service.mjs";
 import {SessionError,readSessionCookie,sessionCookie} from "./sessions.mjs";
 import {API_VERSION,listProviders,probeProvider,ProviderUnavailable} from "./providers.mjs";
@@ -27,7 +28,7 @@ async function body(req,max=MAX_BODY){
     try{return JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(Buffer.concat(parts)));}
     catch{throw new ApiError(400,"INVALID_JSON");}
 }
-export async function handleLocalApi(req,res,url,canonical,sessions,ai,accounts){
+export async function handleLocalApi(req,res,url,canonical,sessions,ai,accounts,cloud){
     try{
         if(req.socket.remoteAddress!=="127.0.0.1"&&req.socket.remoteAddress!=="::ffff:127.0.0.1")rejectRequest(req,403,"LOOPBACK_REQUIRED");
         if(req.headers["x-mafiko-client"]!=="1"||req.headers["sec-fetch-site"]&&req.headers["sec-fetch-site"]!=="same-origin")rejectRequest(req,403,"CLIENT_REQUIRED");
@@ -44,11 +45,31 @@ export async function handleLocalApi(req,res,url,canonical,sessions,ai,accounts)
             if(path==="/api/v1/account/status"){
                 if(method!=="GET")rejectRequest(req,405,"METHOD_NOT_ALLOWED");
                 if(req.headers["transfer-encoding"]||Number(req.headers["content-length"]??0)!==0)rejectRequest(req,400,"BODY_NOT_ALLOWED");
-                return reply(res,200,{apiVersion:API_VERSION,session:accounts.status(id),ledgerMode:"browser-independent-of-account",providers:{local:true,google:false,email:false}});
+                return reply(res,200,{apiVersion:API_VERSION,session:accounts.status(id),ledgerMode:"browser-independent-of-account",providers:{local:true,google:!!cloud,email:!!cloud}});
             }
             if(method!=="POST"||req.headers.origin!=="http://"+canonical)rejectRequest(req,403,"ORIGIN_REQUIRED");
             const input=await body(req,2048);
             if(!input||typeof input!=="object"||Array.isArray(input))throw new ApiError(400,"INVALID_INPUT");
+            if(path.startsWith("/api/v1/account/cloud/")){
+                if(!cloud)rejectRequest(req,404,"CLOUD_DISABLED");
+                if(accounts.status(id).active)rejectRequest(req,409,"SIGN_OUT_FIRST");
+                if(path==="/api/v1/account/cloud/google"&&Object.keys(input).length===0){
+                    const attempt=cloud.startGoogle(canonical,flowCookie(req.headers.cookie));
+                    res.setHeader("Set-Cookie",setFlowCookie(attempt.id));
+                    return reply(res,200,{apiVersion:API_VERSION,session:{active:false},authorizationUrl:attempt.url});
+                }
+                if(path==="/api/v1/account/cloud/email/send"&&Object.keys(input).length===1&&typeof input.email==="string"){
+                    await cloud.sendEmail(input.email);
+                    return reply(res,200,{apiVersion:API_VERSION,session:{active:false}});
+                }
+                if(path==="/api/v1/account/cloud/email/verify"&&Object.keys(input).length===2&&typeof input.email==="string"&&typeof input.code==="string"){
+                    const created=accounts.acceptVerified(await cloud.verifyEmail(input.email,input.code),id);
+                    cloud.cancel(flowCookie(req.headers.cookie));
+                    res.setHeader("Set-Cookie",[setAccountCookie(created.id),setFlowCookie()]);
+                    return reply(res,200,{apiVersion:API_VERSION,session:created.session});
+                }
+                rejectRequest(req,400,"INVALID_INPUT");
+            }
             if(path==="/api/v1/account/logout"&&Object.keys(input).length===0){
                 accounts.logout(id,req.headers["x-mafiko-account-csrf"]);
                 res.setHeader("Set-Cookie",setAccountCookie());
@@ -56,7 +77,8 @@ export async function handleLocalApi(req,res,url,canonical,sessions,ai,accounts)
             }
             if((path==="/api/v1/account/register"||path==="/api/v1/account/login")&&Object.keys(input).length===2&&typeof input.handle==="string"&&typeof input.password==="string"){
                 const created=path.endsWith("/register")?await accounts.register(input,id):await accounts.login(input,id);
-                res.setHeader("Set-Cookie",setAccountCookie(created.id));
+                cloud?.cancel(flowCookie(req.headers.cookie));
+                res.setHeader("Set-Cookie",cloud?[setAccountCookie(created.id),setFlowCookie()]:setAccountCookie(created.id));
                 return reply(res,path.endsWith("/register")?201:200,{apiVersion:API_VERSION,session:created.session});
             }
             rejectRequest(req,400,"INVALID_INPUT");

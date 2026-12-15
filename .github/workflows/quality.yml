@@ -34,6 +34,8 @@ jobs:
         run: npm run check:ai-interactive
       - name: Local account identity smoke
         run: npm run check:accounts
+      - name: Cloud identity contract (mock only)
+        run: npm run check:cloud-auth
       - name: Real browser smoke test
         run: node scripts/browser-smoke.mjs
       - name: Upload UI previews (synthetic test data)

@@ -8,7 +8,18 @@ import {tmpdir} from "node:os";
 import {resolve,extname,sep,join} from "node:path";
 import {once} from "node:events";
 const identityDir=await mkdtemp(join(tmpdir(),"mafiko-browser-identity-"));
-const server=createLocalServer({enableAccounts:true,accountOptions:{dir:identityDir}});
+const mockCloudConfig={url:"https://abcdefghijklmnopqrst.supabase.co",key:"sb_publishable_synthetic_mock"};
+const mockCloud=async(url,options)=>{
+    assert.ok(url.startsWith(mockCloudConfig.url+"/auth/v1/"));
+    if(url.endsWith("/otp"))return Response.json({});
+    if(url.endsWith("/verify")){
+        assert.deepEqual(JSON.parse(options.body),{email:"smoke@example.test",token:"123456",type:"email"});
+        return Response.json({access_token:"synthetic-browser-token",token_type:"bearer",expires_in:600});
+    }
+    if(url.endsWith("/user"))return Response.json({id:"12345678-1234-4234-8234-123456789abc",email:"smoke@example.test",email_confirmed_at:"2026-01-01",is_anonymous:false,app_metadata:{provider:"email"}});
+    throw Error("Unexpected mock cloud request");
+};
+const server=createLocalServer({enableAccounts:true,accountOptions:{dir:identityDir},cloudOptions:{config:mockCloudConfig,fetcher:mockCloud}});
 server.listen(0,"127.0.0.1");await once(server,"listening");
 const origin="http://127.0.0.1:"+server.address().port;
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
@@ -159,6 +170,19 @@ try{
     await until(()=>js("document.querySelector('#identity-status').dataset.state==='active'"),"Local account session lost");
     await click("#identity-logout");
     await until(()=>js("document.querySelector('#identity-status').dataset.state==='inactive'"),"Local logout failed");
+    assert.equal(await js("document.querySelector('#identity-google').disabled"),false);
+    await click("#identity-email");
+    await change("#identity-cloud-email","smoke@example.test");
+    await click("#identity-send-code");
+    await until(()=>js("document.querySelector('#identity-status').textContent.includes('Code requested')"),"Mock email OTP request failed");
+    await change("#identity-cloud-code","123456");await click("#identity-verify-code");
+    await until(()=>js("document.querySelector('#identity-status').dataset.state==='active'"),"Mock email OTP login failed");
+    assert.match(await js("document.querySelector('#identity-status').textContent"),/smoke@example\.test/);
+    assert.equal(await js("document.querySelector('#identity-cloud-code').value"),"");
+    assert.equal(await js("document.querySelector('#welcome').hidden"),false);
+    await screenshot("account-identity-email");
+    await click("#identity-logout");
+    await until(()=>js("document.querySelector('#identity-status').dataset.state==='inactive'"),"Mock cloud logout failed");
     await screenshot("dashboard-empty");
     await navigate("account-demo.html");
     await until(()=>js("!document.querySelector('#save').disabled"),"Account form not ready");
