@@ -1,3 +1,4 @@
+import {spawn} from "node:child_process";
 import {createServer} from "node:http";
 import {readFile,access} from "node:fs/promises";
 import {resolve,extname,sep,dirname} from "node:path";
@@ -29,6 +30,14 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).hr
         if(!Number.isInteger(port)||port<1||port>65535)throw new Error("Invalid PORT");
         const server=createLocalServer();
         server.on("error",error=>{console.error("MafiKO: "+error.message+" (stop the old server first)");process.exitCode=1;});
-        server.listen(port,"127.0.0.1",()=>console.log("MafiKO is ready: http://127.0.0.1:"+port));
+        server.listen(port,"127.0.0.1",()=>{
+            const url="http://127.0.0.1:"+port;
+            console.log("MafiKO is ready: "+url);
+            if(process.argv.includes("--open")&&process.platform==="win32"){
+                const browser=spawn("rundll32.exe",["url.dll,FileProtocolHandler",url],{stdio:"ignore",windowsHide:true});
+                browser.on("error",()=>console.warn("Could not open browser automatically. Open "+url));
+                browser.on("exit",code=>{if(code!==0)console.warn("Open "+url+" in your browser.");});
+            }
+        });
     }catch(error){console.error("MafiKO startup failed. Run npm run build first.",error.message);process.exitCode=1;}
 }

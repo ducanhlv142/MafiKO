@@ -1,0 +1,52 @@
+# MafiKO — Cost-aware release roadmap
+
+Decision baseline: 15 December 2026. Personal, non-commercial, local-first project. Preserve the existing financial engine and module identifiers. V1 must work without mandatory new service purchases or a payment method. Existing hardware, connectivity and ChatGPT subscription are outside the incremental software-service budget. Free tiers may have quotas and may change; do not design core availability around them.
+
+## V1 scope
+
+| Module | Decision | Mandatory additional service fee |
+| --- | --- | --- |
+| 22 | Finish UI acceptance, motion, localization, usability | None |
+| 23 | Mobile-compatible app, PWA-first; optional local Android test build | None for web/local development; defer paid distribution |
+| 24 | Offline app shell, versioned cache and safe updates | None |
+| 25 | Local security/privacy, dependency audit, backup protection, consent and threat model | None |
+| 26 | Local Node runtime and provider interfaces; no hosted server required | None |
+| 27 | Local session/security boundaries when needed; optional ChatGPT OAuth for AI, no mandatory app account | None for local implementation |
+| 28 | Keep IndexedDB; remote database deferred | None |
+| 29 | Manual JSON backup/restore between devices; no automatic sync promised | None |
+| 30 | Optional ChatGPT plan integration using official Sign in with ChatGPT if eligible; otherwise local rules/manual ChatGPT handoff | No mandatory API purchase; existing plan limits apply |
+| 31 | Deterministic local rules, reminders while app is running, AI suggestions with user confirmation | None for local rules; AI conditional on plan |
+
+Reorder implementation by dependencies: finish 22, harden local security (25), complete PWA/offline (24) and mobile delivery (23), then build the local provider/session boundaries (26/27) before the optional AI proof of concept (30) and local automation (31). Remote portions of 26–29 are deferred. A new local backend must retain the existing browser origin or provide an explicit, tested migration path. Mobile PWA requires a secure context and a reachable distribution origin; 127.0.0.1 on a phone is the phone itself, not the PC. Decide the mobile installation method without exposing the financial server publicly. Manual cross-device backup copies contain sensitive information.
+
+## V2 — opt-in features with possible costs
+
+- Managed backend, always-on remote hosting, hosted database, cloud storage, multi-device automatic sync, remote authentication and email/SMS delivery. Free/self-hosted options exist; paid hosting and operation are not mandatory for V1.
+- App Store/Google Play distribution, signing/verification arrangements and any required developer membership. Native development itself is not necessarily paid.
+- Metered AI APIs, third-party OCR/document extraction, bank integrations, paid market/FX feeds and cloud agents.
+- Domain names, commercial assets or hosted monitoring where genuinely needed.
+
+Do not create a paid account, turn on metered billing, add payment details or silently switch to paid APIs. If an external service cannot be implemented within the no-extra-fee constraint, document the blocker and postpone that capability. Existing GitHub Actions usage is subject to the repository's allowance; do not assume unlimited free CI.
+
+## AI architecture decision: account-based, optional, fail closed
+
+OpenAI's official Sign in with ChatGPT documentation describes eligible plan-based requests for open-source and locally hosted clients. This is distinct from ordinary API-key billing. An eligible Plus/Pro account may authorize plan usage for supported requests; eligibility, allowed models, quotas and credits must be checked at runtime. Account sign-in by itself is not proof of inference permission.
+
+The V1 design is a local AI adapter behind the Node/desktop runtime, not browser cookie scraping or automated operation of the ChatGPT web UI. Validate the actual integration before calling it supported.
+
+1. Use the documented OAuth flow, system browser, PKCE, state/nonce, stable host ID and separate account registrations. Check ID-token validity and actually granted plan-usage scopes.
+2. Keep credentials in protected local runtime storage, preferably OS credential storage. Never include them in financial backups, IndexedDB, browser localStorage, Git, logs or URLs (except protocol-defined authorization fields). Allow disconnect and revoke.
+3. Discover permitted models; use eligible Responses API requests according to the official contract. No API key fallback, automatic purchase of credits or bypass of usage limits. Stop on missing permission, exhausted allowance or unsupported model; show status and leave the core working.
+4. Separate financial data access from inference. Show a preview of minimized/redacted information and obtain explicit consent before sending. Do not transmit the whole ledger by default. Disable AI by default and keep it optional.
+5. Validate model output and present changes as proposals. Require confirmation and route writes through existing finance services; never let the model alter balances or bypass validation directly.
+6. No implicit access to existing ChatGPT conversations, memories, custom instructions or the identity of a particular chat assistant. MafiKO needs its own assistant instructions and explicitly provided context. A local rules engine and manual export/prompt handoff remain alternatives.
+7. Acceptance gate: real eligible-account authorization, one supported request, quota/denial handling, sign-out, no paid fallback, redaction, and tests that offline finance still works. Until tested, mark integration planned.
+
+### Official references (reviewed 2026-12-15)
+
+- [Sign in with ChatGPT quickstart](https://developers.openai.com/siwc/quickstart)
+- [ChatGPT plan usage for local/open-source clients](https://developers.openai.com/siwc/token-sharing-open-source)
+- [Accounts and credential security](https://developers.openai.com/siwc/token-sharing-open-source/profiles-and-sessions)
+- [ChatGPT and API billing](https://help.openai.com/en/articles/9039756-managing-billing-for-chatgpt-and-the-api-platform)
+- [Apple developer membership](https://developer.apple.com/help/account/membership/programs-overview/)
+- [Google Play developer registration](https://support.google.com/googleplay/android-developer/answer/6112435)
