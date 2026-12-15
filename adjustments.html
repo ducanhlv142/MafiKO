@@ -1,6 +1,11 @@
-<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MafiKO · Điều chỉnh</title><link rel="stylesheet" href="./app-shell.css">
-<style>body{font-family:system-ui,sans-serif;max-width:1000px;margin:20px auto;padding:0 16px;color:#1f2937}fieldset{border:1px solid #cbd5e1;border-radius:8px;padding:16px;margin:16px 0}label{display:block;margin:8px 0}input,select,button{font:inherit;padding:7px;max-width:100%;box-sizing:border-box}label input,label select{display:block;width:100%}.part{display:grid;grid-template-columns:2fr 1fr auto;gap:8px;margin:8px 0}.actions{display:flex;gap:8px;flex-wrap:wrap}small{color:#64748b}@media(max-width:550px){.part{grid-template-columns:1fr}}</style></head><body>
-<nav id="app-nav" aria-label="MafiKO"></nav><main><h1>Hoàn tiền &amp; chia danh mục</h1><p>Phân bổ không thay đổi số dư. Hoàn tiền giảm chi phí tại ngày thực nhận, không phải thu nhập.</p><p id="status" role="status"></p><button id="refresh" type="button">Tải lại</button>
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MafiKO · Điều chỉnh</title><script src="./theme-init.js"></script>
+<link rel="stylesheet" href="./app-shell.css">
+</head><body class="mafiko" data-page="adjustments">
+<a class="skip-link" href="#page-content">Skip to content</a>
+<header id="app-header"></header>
+<nav id="app-nav" aria-label="MafiKO"></nav>
+
+<main id="page-content"><h1>Hoàn tiền &amp; chia danh mục</h1><p>Phân bổ không thay đổi số dư. Hoàn tiền giảm chi phí tại ngày thực nhận, không phải thu nhập.</p><p id="status" role="status"></p><button id="refresh" type="button">Tải lại</button>
 <label>Giao dịch gốc<select id="original"></select></label><p id="summary"></p>
 <form id="split-form"><fieldset id="split-fields" disabled><legend>Phân bổ theo danh mục</legend><p><small>Tổng các dòng phải bằng số tiền gốc. Một dòng sẽ đưa về danh mục đơn.</small></p><div id="parts"></div><div class="actions"><button id="add-part" type="button">Thêm dòng</button><button type="submit">Lưu phân bổ</button></div></fieldset></form>
 <form id="refund-form"><fieldset id="refund-fields" disabled><legend>Ghi nhận hoàn tiền</legend><label>Danh mục được hoàn<select name="category"></select></label><label>Số tiền hoàn<input name="amount" inputmode="decimal" required autocomplete="off"></label><label>Ngày nhận<input name="date" type="date" required></label><label>Ghi chú<input name="note" maxlength="300"></label><button type="submit">Xác nhận hoàn tiền</button></fieldset></form>

@@ -1,56 +1,25 @@
 <!doctype html>
 <html lang="vi">
 
-<style>
-    .budget-progress {
-        width: 140px;
-        height: 10px;
-        background: #e5e7eb;
-        border-radius: 6px;
-        overflow: hidden;
-        margin-top: 6px;
-    }
 
-    .budget-progress-fill {
-        height: 100%;
-        border-radius: 6px;
-        transition: width 0.25s ease;
-    }
-
-    .budget-normal {
-        color: #15803d;
-    }
-
-    .budget-warning {
-        color: #b45309;
-    }
-
-    .budget-reached,
-    .budget-exceeded {
-        color: #dc2626;
-        font-weight: bold;
-    }
-
-    .budget-negative {
-        color: #dc2626;
-        font-weight: bold;
-    }
-
-    #budget-alerts li {
-        margin: 6px 0;
-    }
-</style>
 
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
 
     <title>MafiKO · Ngân sách</title>
-    <link rel="stylesheet" href="./app-shell.css">
+    <script src="./theme-init.js"></script>
+<link rel="stylesheet" href="./app-shell.css">
 </head>
 
-<body>
-    <nav id="app-nav" aria-label="MafiKO"></nav>
+<body class="mafiko" data-page="budgets">
+<a class="skip-link" href="#page-content">Skip to content</a>
+<header id="app-header"></header>
+<nav id="app-nav" aria-label="MafiKO"></nav>
+
+<main id="page-content">
+
+    
 
     <h1>Quản lý ngân sách</h1>
 
@@ -65,7 +34,7 @@
     </p>
     <h2>Thiết lập ngân sách</h2>
 
-    <form id="budget-form">
+    <form id="budget-form" class="legacy-form">
         <p>
             <label>Danh mục
                 <select id="budget-category" required></select>
@@ -96,7 +65,7 @@
 
     <h2>Ngân sách theo danh mục</h2>
 
-    <table border="1" cellpadding="8">
+    <table>
         <thead>
             <tr>
                 <th>Danh mục</th>
@@ -114,7 +83,9 @@
 
     <p id="budget-status" role="status"></p>
 
-    <script type="module" src="./dist-web/storage/budget-browser.js">
+    
+</main>
+<script type="module" src="./dist-web/storage/budget-browser.js">
     </script>
     <script type="module" src="./dist-web/presentation/shared/app-shell.js"></script>
 </body>

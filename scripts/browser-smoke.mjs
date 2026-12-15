@@ -1,0 +1,117 @@
+// Real browser smoke tests. Uses the Chromium installation on CI, no npm dependency.
+import assert from "node:assert/strict";
+import {spawn} from "node:child_process";
+import {createServer} from "node:http";
+import {mkdtemp,readFile,writeFile,mkdir,rm} from "node:fs/promises";
+import {tmpdir} from "node:os";
+import {resolve,extname,sep,join} from "node:path";
+import {once} from "node:events";
+const root=process.cwd(),profile=await mkdtemp(join(tmpdir(),"mafiko-ui-"));
+const types={".html":"text/html; charset=utf-8",".css":"text/css; charset=utf-8",".js":"text/javascript; charset=utf-8",".svg":"image/svg+xml"};
+const server=createServer(async(req,res)=>{
+    try{
+        const url=new URL(req.url,"http://localhost"),path=resolve(root,"."+decodeURIComponent(url.pathname==="/"?"/index.html":url.pathname));
+        if(!path.startsWith(root+sep)){res.writeHead(403).end();return;}
+        const body=await readFile(path);res.writeHead(200,{"Content-Type":types[extname(path)]??"application/octet-stream"}).end(body);
+    }catch{res.writeHead(404).end();}
+});
+server.listen(0,"127.0.0.1");await once(server,"listening");
+const origin="http://127.0.0.1:"+server.address().port;
+const chrome=spawn(process.env.CHROME_BIN||"google-chrome",["--headless=new","--no-sandbox","--disable-dev-shm-usage","--disable-background-networking","--no-first-run","--user-data-dir="+profile,"--remote-debugging-port=0","about:blank"],{stdio:"ignore"});
+const delay=ms=>new Promise(r=>setTimeout(r,ms));
+async function until(fn,message,ms=12000){
+    const start=Date.now();let error;
+    while(Date.now()-start<ms){try{const result=await fn();if(result)return result;}catch(e){error=e;}await delay(80);}
+    throw new Error(message+(error?": "+error.message:""));
+}
+let ws,seq=0;const pending=new Map(),exceptions=[];
+try{
+    const port=await until(async()=>Number((await readFile(join(profile,"DevToolsActivePort"),"utf8")).split("\n")[0]),"Chrome did not start");
+    const target=await until(async()=>(await (await fetch("http://127.0.0.1:"+port+"/json/list")).json()).find(t=>t.type==="page"),"No Chrome page");
+    ws=new WebSocket(target.webSocketDebuggerUrl);
+    await new Promise((ok,fail)=>{ws.addEventListener("open",ok,{once:true});ws.addEventListener("error",fail,{once:true});});
+    ws.addEventListener("message",e=>{
+        const m=JSON.parse(e.data);
+        if(m.id){const cb=pending.get(m.id);if(cb){pending.delete(m.id);m.error?cb.reject(new Error(m.error.message)):cb.resolve(m.result);}}
+        if(m.method==="Runtime.exceptionThrown")exceptions.push(m.params.exceptionDetails.exception?.description??m.params.exceptionDetails.text);
+    });
+    const cdp=(method,params={})=>new Promise((resolve,reject)=>{
+        const id=++seq;pending.set(id,{resolve,reject});ws.send(JSON.stringify({id,method,params}));
+    });
+    async function js(expression){
+        const r=await cdp("Runtime.evaluate",{expression,returnByValue:true,awaitPromise:true});
+        if(r.exceptionDetails)throw new Error(r.exceptionDetails.exception?.description??r.exceptionDetails.text);
+        return r.result.value;
+    }
+    await cdp("Page.enable");await cdp("Runtime.enable");
+    const viewport=async(width,height,mobile=false)=>cdp("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile});
+    const navigate=async(path)=>{
+        await cdp("Page.navigate",{url:origin+"/"+path});
+        await until(()=>js("location.pathname.endsWith("+JSON.stringify("/"+path)+") && document.readyState==='complete' && document.body.classList.contains('shell-ready')"),"Page did not initialize: "+path);
+        await delay(200);
+        assert.equal(await js("document.querySelectorAll('#app-nav a[aria-current=page]').length"),1,path+" active navigation");
+        assert.equal(await js("document.querySelectorAll('#app-nav .nav-link').length"),12,path+" nav entries");
+        const duplicate=await js("Array.from(document.querySelectorAll('[id]')).map(e=>e.id).filter((id,i,a)=>a.indexOf(id)!==i)");
+        assert.deepEqual(duplicate,[],path+" duplicate IDs");
+    };
+    const change=(selector,value)=>js("(()=>{const e=document.querySelector("+JSON.stringify(selector)+");e.value="+JSON.stringify(value)+";e.dispatchEvent(new Event('change',{bubbles:true}));})()");
+    const click=selector=>js("document.querySelector("+JSON.stringify(selector)+").click()");
+    async function screenshot(name){
+        const r=await cdp("Page.captureScreenshot",{format:"png",captureBeyondViewport:false});
+        await mkdir("ui-smoke",{recursive:true});await writeFile("ui-smoke/"+name+".png",Buffer.from(r.data,"base64"));
+    }
+    const pages=["index.html","account-demo.html","transactions.html","budgets.html","loans.html","savings.html","goals.html","recurring.html","adjustments.html","categories.html","integrity.html","history.html"];
+    await viewport(1440,900);
+    await navigate("account-demo.html");
+    await until(()=>js("!document.querySelector('#save').disabled"),"Account form not ready");
+    await change("#app-language","vi");
+    await until(()=>js("document.body.classList.contains('shell-ready') && !document.querySelector('#save').disabled && document.querySelector('#app-language').value==='vi'"),"Language did not reload");
+    await change("#app-theme","light");
+    assert.equal(await js("document.documentElement.dataset.theme"),"light");
+    await change("#account-form [name=name]","Smoke Wallet");
+    await change("#account-form [name=currency]","VND");
+    await change("#account-form [name=balance]","1000000");
+    await click("#save");
+    await until(()=>js("document.querySelector('#accounts').textContent.includes('Smoke Wallet')"),"Account save failed");
+    await navigate("transactions.html");
+    await until(()=>js("!document.querySelector('#save').disabled"),"Transaction form not ready");
+    await change("#entry-category","food");await change("#entry [name=amount]","100000");await change("#entry [name=note]","Smoke lunch");
+    await click("#save");
+    await until(()=>js("document.querySelector('#history').textContent.includes('Smoke lunch')"),"Transaction save failed");
+    await navigate("index.html");
+    await until(()=>js("!document.querySelector('#result').hidden"),"Dashboard did not read ledger");
+    assert.equal(await js("document.querySelector('#currency').value"),"VND");
+    assert.match(await js("document.querySelector('#worth').textContent"),/900[.,\s]000/);
+    await screenshot("dashboard-light-desktop");
+    await change("#app-theme","dark");assert.equal(await js("document.documentElement.dataset.theme"),"dark");
+    await screenshot("dashboard-dark-desktop");
+    await click("#app-search");
+    assert.equal(await js("document.querySelector('#app-palette').open"),true);
+    await js("(()=>{const e=document.querySelector('#app-palette input');e.value='tiet kiem';e.dispatchEvent(new Event('input'));})()");
+    assert.equal(await js("document.querySelector('#app-palette .palette-link').getAttribute('href')"),"./savings.html");
+    await screenshot("command-palette");
+    await js("document.querySelector('#app-palette').close()");
+    for(const page of pages){await navigate(page);assert.equal(await js("document.documentElement.dataset.theme"),"dark",page+" theme persistence");}
+    await viewport(390,844,true);
+    await cdp("Emulation.setEmulatedMedia",{features:[{name:"prefers-reduced-motion",value:"reduce"}]});
+    for(const page of pages){
+        await navigate(page);
+        const widths=await js("({viewport:document.documentElement.clientWidth,body:document.documentElement.scrollWidth})");
+        assert.ok(widths.body<=widths.viewport+2,page+" horizontal page overflow "+JSON.stringify(widths));
+        assert.equal(await js("getComputedStyle(document.querySelector('#app-nav')).visibility"),"hidden",page+" mobile nav closed");
+    }
+    await navigate("index.html");await until(()=>js("!document.querySelector('#result').hidden"),"Mobile dashboard unavailable");
+    await screenshot("dashboard-dark-mobile");
+    await click("#nav-toggle");await until(()=>js("getComputedStyle(document.querySelector('#app-nav')).visibility==='visible'"),"Mobile navigation did not open");
+    assert.equal(await js("document.querySelector('#nav-toggle').getAttribute('aria-expanded')"),"true");
+    await screenshot("mobile-navigation");
+    await click("#nav-toggle");await until(()=>js("getComputedStyle(document.querySelector('#app-nav')).visibility==='hidden'"),"Mobile navigation did not close");
+    await change("#app-theme","system");assert.equal(await js("document.documentElement.hasAttribute('data-theme')"),false);
+    await cdp("Emulation.setEmulatedMedia",{features:[{name:"prefers-color-scheme",value:"dark"},{name:"prefers-reduced-motion",value:"reduce"}]});
+    assert.equal(await js("getComputedStyle(document.documentElement).colorScheme"),"dark");
+    assert.deepEqual(exceptions,[],"Uncaught browser exceptions");
+    console.log("Browser smoke PASS: 12 pages at desktop and mobile, real account/expense, dashboard, navigation, search, themes and reduced motion.");
+}finally{
+    ws?.close();chrome.kill();server.close();await Promise.race([once(chrome,"exit").catch(()=>{}),delay(2000)]);
+    await rm(profile,{recursive:true,force:true,maxRetries:3,retryDelay:100}).catch(()=>{});
+}

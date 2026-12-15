@@ -806,7 +806,7 @@ async function start() {
 
                 editButton.type = "button";
                 editButton.textContent = "Sửa";
-                editButton.style.color = "#2563eb";
+                editButton.style.color = "var(--accent)";
                 editButton.style.marginLeft = "8px";
 
                 editButton.onclick = () => {
@@ -828,7 +828,7 @@ async function start() {
 
                 deleteButton.type = "button";
                 deleteButton.textContent = "Xóa";
-                deleteButton.style.color = "#dc2626";
+                deleteButton.style.color = "var(--negative)";
                 deleteButton.style.marginLeft = "8px";
 
                 deleteButton.onclick = async () => {
@@ -870,7 +870,7 @@ async function start() {
 
                 editButton.type = "button";
                 editButton.textContent = "Sửa";
-                editButton.style.color = "#2563eb";
+                editButton.style.color = "var(--accent)";
                 editButton.style.marginLeft = "8px";
 
                 editButton.onclick = () => {
@@ -891,7 +891,7 @@ async function start() {
 
                 deleteButton.type = "button";
                 deleteButton.textContent = "Xóa";
-                deleteButton.style.color = "#dc2626";
+                deleteButton.style.color = "var(--negative)";
                 deleteButton.style.marginLeft = "8px";
 
                 deleteButton.onclick = async () => {

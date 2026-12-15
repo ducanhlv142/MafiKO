@@ -11,7 +11,7 @@ const vi={
     worth:"Tài sản ròng",assets:"Tổng tài sản",liabilities:"Nợ phải trả",period:"Thu chi ròng",income:"Thu nhập",expense:"Chi phí ròng",net:"Chênh lệch",
     reportNote:"Gồm lãi đã nhập gốc, giảm trừ hoàn tiền; không bao gồm chuyển nội bộ và gốc vay/tiết kiệm.",
     monthly:"Xu hướng thu chi",historyWorth:"Xu hướng tài sản ròng",historical:"Tái dựng theo ngày hiệu lực của dữ liệu hiện còn, không phải ảnh chụp lịch sử bất biến.",
-    spending:"Chi tiêu theo danh mục",positions:"Phân bổ tài sản / nợ",budgets:"Ngân sách",goals:"Mục tiêu tài chính",openBudgets:"Quản lý ngân sách",openGoals:"Quản lý mục tiêu",
+    spending:"Chi tiêu theo danh mục",positions:"Phân bổ tài sản / nợ",allocation:"Cơ cấu tài sản dương",budgets:"Ngân sách",goals:"Mục tiêu tài chính",openBudgets:"Quản lý ngân sách",openGoals:"Quản lý mục tiêu",
     due:"Đến hạn trong 30 ngày và quá hạn",dueNote:"Kỳ định kỳ chưa xử lý sớm nhất; khoản vay hiển thị gốc còn lại, không phải số tiền trả góp dự kiến.",
     health:"Chỉ số tài chính",healthNote:"Chỉ số mô tả dữ liệu đã ghi, không phải điểm tín dụng hay khuyến nghị đầu tư. Không quy đổi ngoại tệ.",
     liquid:"Số dư ròng tài khoản không gồm thẻ",savings:"Số dư tiết kiệm",ratio:"Nợ / tài sản",margin:"Chênh lệch / thu nhập",exceeded:"Ngân sách vượt hạn mức",overdue:"Mục quá hạn",
@@ -27,7 +27,7 @@ const en:Record<Key,string>={
     worth:"Net worth",assets:"Total assets",liabilities:"Liabilities",period:"Net income and expenses",income:"Income",expense:"Net expenses",net:"Net result",
     reportNote:"Includes capitalized interest and refunds; excludes internal transfers and loan/savings principal.",
     monthly:"Income and expense trend",historyWorth:"Net worth trend",historical:"Reconstructed from currently retained effective-date records, not immutable historical statements.",
-    spending:"Spending by category",positions:"Asset / liability positions",budgets:"Budgets",goals:"Financial goals",openBudgets:"Manage budgets",openGoals:"Manage goals",
+    spending:"Spending by category",positions:"Asset / liability positions",allocation:"Positive asset composition",budgets:"Budgets",goals:"Financial goals",openBudgets:"Manage budgets",openGoals:"Manage goals",
     due:"Due within 30 days and overdue",dueNote:"Earliest unresolved recurring occurrence; loans show outstanding principal, not predicted installments.",
     health:"Financial indicators",healthNote:"Descriptive book-data indicators, not a credit score or investment recommendation. No currency conversion.",
     liquid:"Net non-card account balances",savings:"Savings balance",ratio:"Liabilities / assets",margin:"Net result / income",exceeded:"Budgets exceeded",overdue:"Overdue items",
@@ -73,20 +73,45 @@ function chart(parent:HTMLElement,data:Data,worth:boolean){
     const span=max-min||1,y=(v:number)=>T+(max-v)/span*plot;
     const step=(W-L-R)/data.trend.length;
     const svg=svgNode("svg",{viewBox:"0 0 "+W+" "+H,role:"img","aria-label":tr(worth?"historyWorth":"monthly")});
-    svg.append(svgNode("line",{x1:L,x2:W-R,y1:y(0),y2:y(0),stroke:"#9aa8ba","stroke-width":1}));
+    svg.append(svgNode("line",{x1:L,x2:W-R,y1:y(0),y2:y(0),stroke:"var(--strong-border)","stroke-width":1}));
     for(const [i,t] of data.trend.entries()){
         const x=L+step*(i+.5);
-        const series=worth?[[t.netWorthMinor,"#3659a5"] as const]:[[t.incomeMinor,"#0b8260"] as const,[t.expenseMinor,"#c27635"] as const];
+        const series=worth?[[t.netWorthMinor,"var(--chart-worth)"] as const]:[[t.incomeMinor,"var(--chart-income)"] as const,[t.expenseMinor,"var(--chart-expense)"] as const];
         for(const [j,[value,color]] of series.entries()){
             const width=Math.min(18,step/(worth?2:3));
             const rect=svgNode("rect",{x:x+(worth?-width/2:(j-1)*width),y:Math.min(y(0),y(value)),width:Math.max(1,width-2),height:Math.abs(y(value)-y(0)),fill:color,rx:2});
             const tip=svgNode("title",{});tip.textContent=t.month+": "+formatDisplayMoney(value,data.currency,lang);rect.append(tip);svg.append(rect);
         }
-        const label=svgNode("text",{x,y:H-10,"font-size":10,fill:"#536176","text-anchor":"middle"});
+        const label=svgNode("text",{x,y:H-10,"font-size":10,fill:"var(--muted)","text-anchor":"middle"});
         label.textContent=t.month.slice(5)+"/"+t.month.slice(2,4);svg.append(label);
     }
     parent.append(svg);
-    if(!worth){const legend=document.createElement("div");legend.className="legend";for(const [key,color] of [["income","#0b8260"],["expense","#c27635"]] as const){const s=append(legend,"span",tr(key));s.style.setProperty("--swatch",color);}parent.append(legend);}
+    if(!worth){const legend=document.createElement("div");legend.className="legend";for(const [key,color] of [["income","var(--chart-income)"],["expense","var(--chart-expense)"]] as const){const s=append(legend,"span",tr(key));s.style.setProperty("--swatch",color);}parent.append(legend);}
+}
+function allocationChart(parent:HTMLElement,data:Data){
+    parent.replaceChildren();
+    const positive=data.positions.filter(p=>p.netMinor>0);
+    const categories=[
+        {label:tr("account"),value:positive.filter(p=>p.kind==="account").reduce((a,p)=>a+p.netMinor,0),color:"var(--chart-worth)"},
+        {label:tr("saving"),value:positive.filter(p=>p.kind==="savings").reduce((a,p)=>a+p.netMinor,0),color:"var(--chart-income)"},
+        {label:tr("loan"),value:positive.filter(p=>p.kind==="loan").reduce((a,p)=>a+p.netMinor,0),color:"var(--chart-expense)"},
+    ].filter(p=>p.value>0);
+    const total=data.total.assetsMinor;
+    if(total===0){append(parent,"p",tr("empty"),"muted");return;}
+    const svg=svgNode("svg",{viewBox:"0 0 120 120",role:"img","aria-label":tr("allocation")});
+    svg.append(svgNode("circle",{cx:60,cy:60,r:43,fill:"none",stroke:"var(--border)","stroke-width":14}));
+    let offset=0;
+    const legend=document.createElement("div");legend.className="allocation-legend";
+    for(const part of categories){
+        const percent=part.value/total*100;
+        const arc=svgNode("circle",{cx:60,cy:60,r:43,fill:"none",stroke:part.color,"stroke-width":14,pathLength:100,"stroke-dasharray":percent+" "+(100-percent),"stroke-dashoffset":-offset,transform:"rotate(-90 60 60)"});
+        const tip=svgNode("title",{});tip.textContent=part.label+": "+formatDisplayMoney(part.value,data.currency,lang);arc.append(tip);svg.append(arc);offset+=percent;
+        const line=document.createElement("div"),marker=document.createElement("i");marker.style.background=part.color;line.append(marker);
+        append(line,"span",part.label);append(line,"strong",percent.toFixed(1)+"%");append(line,"small",formatDisplayMoney(part.value,data.currency,lang));legend.append(line);
+    }
+    const label=svgNode("text",{x:60,y:56,"text-anchor":"middle","font-size":11,fill:"var(--muted)"});label.textContent=data.currency;svg.append(label);
+    const value=svgNode("text",{x:60,y:72,"text-anchor":"middle","font-size":14,"font-weight":750,fill:"var(--ink)"});value.textContent="100%";svg.append(value);
+    parent.append(svg,legend);
 }
 function render(){
     if(!snapshot||!isValidCurrency(currency.value)){result.hidden=true;return;}
@@ -106,6 +131,7 @@ function render(){
     const largest=Math.max(1,...data.categories.map(c=>Math.abs(c.amountMinor)));
     for(const c of data.categories)entry(el("categories"),c.label??tr("uncategorized"),money(c.amountMinor),undefined,Math.abs(c.amountMinor)/largest*100,c.amountMinor<0?"positive":undefined);
     if(!data.categories.length)append(el("categories"),"p",tr("empty"),"muted");
+    allocationChart(el("allocation-chart"),data);
     table("positions",[tr("name"),tr("type"),tr("amount")],data.positions.map(p=>[
         p.kind==="loan"?p.record.counterparty:p.record.name,tr(p.kind==="savings"?"saving":p.kind),money(p.netMinor),
     ]));

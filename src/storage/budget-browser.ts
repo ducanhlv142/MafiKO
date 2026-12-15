@@ -58,10 +58,10 @@ const alerts =
     )!;
 
 const statusColors = {
-    normal: "#16a34a",
+    normal: "var(--positive)",
     warning: "#d97706",
-    reached: "#dc2626",
-    exceeded: "#dc2626",
+    reached: "var(--negative)",
+    exceeded: "var(--negative)",
 };
 
 function currentMonth(): string {
@@ -298,7 +298,7 @@ async function start() {
 
             editButton.type = "button";
             editButton.textContent = "Sửa";
-            editButton.style.color = "#2563eb";
+            editButton.style.color = "var(--accent)";
 
             editButton.onclick = () => {
                 if (writing) return;
@@ -313,7 +313,7 @@ async function start() {
 
             deleteButton.type = "button";
             deleteButton.textContent = "Xóa";
-            deleteButton.style.color = "#dc2626";
+            deleteButton.style.color = "var(--negative)";
             deleteButton.style.marginLeft = "8px";
 
             deleteButton.onclick = async () => {

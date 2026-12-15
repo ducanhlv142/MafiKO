@@ -1,18 +1,13 @@
 <!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MafiKO · Tiết kiệm</title><link rel="stylesheet" href="./app-shell.css">
-<style>
-body{font-family:system-ui,sans-serif;max-width:1120px;margin:20px auto;padding:0 16px;color:#1f2937}
-fieldset{border:1px solid #cbd5e1;border-radius:8px;padding:16px;margin:12px 0;min-width:0}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(205px,1fr));gap:12px}
-label{display:block}input,select,button{font:inherit;padding:7px;max-width:100%;box-sizing:border-box}
-.grid input,.grid select{display:block;width:100%;margin-top:4px}
-button{cursor:pointer} button:disabled{cursor:default}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
-table{border-collapse:collapse;width:100%;font-size:14px}th,td{border-bottom:1px solid #dbe2ea;padding:8px;text-align:left;vertical-align:top}
-.scroll{overflow:auto} #saving-summary{white-space:pre-line} [hidden]{display:none!important}
-small{color:#64748b}#status{white-space:pre-wrap}
-</style></head><body>
-<nav id="app-nav" aria-label="MafiKO"></nav><main>
+<title>MafiKO · Tiết kiệm</title><script src="./theme-init.js"></script>
+<link rel="stylesheet" href="./app-shell.css">
+</head><body class="mafiko" data-page="savings">
+<a class="skip-link" href="#page-content">Skip to content</a>
+<header id="app-header"></header>
+<nav id="app-nav" aria-label="MafiKO"></nav>
+
+<main id="page-content">
 <h1>Quản lý tiết kiệm</h1><p>Ghi nhận số tiền thực tế. Lãi dự báo chỉ để tham khảo, không tự hạch toán.</p>
 <p id="status" role="status"></p><button id="refresh" type="button">Tải lại</button>
 <form id="plan-form"><fieldset id="plan-fields" disabled><legend id="plan-title">Mở sổ tiết kiệm</legend>

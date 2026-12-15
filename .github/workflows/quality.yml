@@ -18,3 +18,12 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
+      - name: Real browser smoke test
+        run: node scripts/browser-smoke.mjs
+      - name: Upload UI previews (synthetic test data)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mafiko-ui-smoke
+          path: ui-smoke/
+          if-no-files-found: ignore

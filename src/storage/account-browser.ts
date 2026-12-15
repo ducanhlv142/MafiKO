@@ -324,10 +324,10 @@ async function start() {
         }
 
         tr.cells[5].style.color = conflict
-          ? "#dc2626"
+          ? "var(--negative)"
           : duplicate
-            ? "#b45309"
-            : "#15803d";
+            ? "var(--warning)"
+            : "var(--positive)";
       }
 
       excelPreview.hidden = result.rows.length === 0;
@@ -514,7 +514,7 @@ async function start() {
         const conflict = conflicts.get(row.rowNumber);
         const statusCell = tr.insertCell();
         statusCell.textContent = conflict ?? duplicate ?? "Giao dịch mới";
-        statusCell.style.color = conflict ? "#dc2626" : duplicate ? "#b45309" : "#15803d";
+        statusCell.style.color = conflict ? "var(--negative)" : duplicate ? "var(--warning)" : "var(--positive)";
 
       }
 

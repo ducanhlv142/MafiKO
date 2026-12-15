@@ -1,40 +1,90 @@
 import { currentLanguage, readLanguagePreference, saveLanguagePreference, translate } from "./localization.js";
 import type { Language, MessageKey } from "./localization";
+import { navigation, currentPage, searchNavigation } from "./navigation.js";
+import type { NavEntry } from "./navigation";
+import { readTheme, applyTheme, saveTheme, normalizeTheme, THEME_KEY } from "./theme.js";
+import { uiIcon } from "./ui-icons.js";
 
-const links: readonly [MessageKey, string][] = [
-    ["home", "index.html"], ["accounts", "account-demo.html"], ["transactions", "transactions.html"],
-    ["budgets", "budgets.html"], ["loans", "loans.html"], ["savings", "savings.html"], ["goals", "goals.html"], ["recurring", "recurring.html"], ["adjustments", "adjustments.html"], ["categories", "categories.html"],
-    ["integrity", "integrity.html"], ["history", "history.html"],
-];
-const language = currentLanguage();
-const nav = document.querySelector<HTMLElement>("#app-nav");
-if (nav) {
-    nav.lang = language;
-    nav.classList.add("app-nav");
-    const current = location.pathname.split("/").pop() || "index.html";
-    for (const [key, href] of links) {
-        const link = document.createElement("a");
-        link.href = "./" + href;
-        link.textContent = translate(key, language);
-        if (current === href) link.setAttribute("aria-current", "page");
-        nav.append(link);
-    }
-    const label = document.createElement("label");
-    label.textContent = translate("language", language) + " ";
-    const select = document.createElement("select");
-    for (const [value, text] of [["auto", translate("auto", language)], ["vi", "Tiếng Việt"], ["en", "English"]]) {
-        select.add(new Option(text, value));
-    }
-    select.value = readLanguagePreference();
-    select.onchange = () => {
-        saveLanguagePreference(select.value as Language | "auto");
-        location.reload();
-    };
-    label.append(select);
-    nav.append(label);
+const lang=currentLanguage(),english=lang==="en";
+const label=(key:MessageKey)=>translate(key,lang);
+const say=(vi:string,en:string)=>english?en:vi;
+const active=currentPage(location.pathname);
+const header=document.querySelector<HTMLElement>("#app-header");
+const nav=document.querySelector<HTMLElement>("#app-nav");
+const page=document.querySelector<HTMLElement>("main");
+applyTheme(readTheme());
+window.addEventListener("storage",e=>{if(e.key===THEME_KEY||e.key===null){const next=readTheme();applyTheme(next);const control=document.querySelector<HTMLSelectElement>("#app-theme");if(control)control.value=next;}});
+function element<K extends keyof HTMLElementTagNameMap>(tag:K,cls?:string,text?:string){
+    const node=document.createElement(tag);if(cls)node.className=cls;if(text!==undefined)node.textContent=text;return node;
 }
-if (document.body.hasAttribute("data-localized-page")) document.documentElement.lang = language;
-for (const node of document.querySelectorAll<HTMLElement>("[data-i18n]")) {
-    const key = node.dataset.i18n as MessageKey | undefined;
-    if (key) node.textContent = translate(key, language);
+function navLink(item:NavEntry,cls="nav-link"){
+    const a=element("a",cls);a.href="./"+item.href;a.append(uiIcon(item.icon),element("span",undefined,label(item.key)));
+    if(active.href===item.href)a.setAttribute("aria-current","page");return a;
+}
+function button(text:string,icon:string,cls="icon-button"){
+    const b=element("button",cls);b.type="button";b.setAttribute("aria-label",text);b.title=text;b.append(uiIcon(icon));return b;
+}
+function selectControl(id:string,title:string,options:readonly (readonly [string,string])[],value:string,change:(v:string)=>void){
+    const wrap=element("label","shell-control");wrap.append(element("span","sr-only",title));
+    const select=element("select");select.id=id;select.setAttribute("aria-label",title);
+    for(const [key,text] of options)select.add(new Option(text,key));
+    select.value=value;select.onchange=()=>change(select.value);wrap.append(select);return wrap;
+}
+if(nav&&header&&page){
+    document.body.classList.add("shell-ready");
+    nav.classList.add("app-nav");
+    const brand=element("a","brand");brand.href="./index.html";brand.append(element("span","brand-mark","M"),element("span","brand-name","MafiKO"));
+    nav.append(brand);
+    const groups={overview:say("Tổng quan","Overview"),money:say("Dòng tiền","Money"),planning:say("Kế hoạch","Planning"),system:say("Hệ thống","System")};
+    for(const group of Object.keys(groups) as (keyof typeof groups)[]){
+        const section=element("div","nav-group");section.append(element("p","nav-caption",groups[group]));
+        for(const item of navigation.filter(n=>n.group===group))section.append(navLink(item));nav.append(section);
+    }
+    const privacy=element("div","local-note");privacy.append(uiIcon("lock"),element("span",undefined,say("Dữ liệu trên thiết bị","Local data")));nav.append(privacy);
+    header.className="app-header";
+    const mobile=button(say("Mở điều hướng","Open navigation"),"menu");mobile.id="nav-toggle";mobile.setAttribute("aria-controls","app-nav");mobile.setAttribute("aria-expanded","false");
+    const crumb=element("div","breadcrumb");crumb.append(element("span","crumb-brand","MafiKO"),uiIcon("chevron"),element("strong",undefined,label(active.key)));
+    const search=button(say("Tìm chức năng","Find a page"),"search","search-trigger");search.id="app-search";
+    search.append(element("span",undefined,say("Tìm chức năng","Search pages")),element("kbd",undefined,"Ctrl K"));
+    const quick=element("a","quick-create");quick.href="./transactions.html#entry";quick.append(uiIcon("plus"),element("span",undefined,say("Giao dịch","Transaction")));quick.title=say("Mở form giao dịch mới","Open new transaction form");
+    header.append(mobile,crumb,search,quick,
+        selectControl("app-language",label("language"),[["auto",label("auto")],["vi","VI"],["en","EN"]],readLanguagePreference(),v=>{saveLanguagePreference(v as Language|"auto");location.reload();}),
+        selectControl("app-theme",say("Giao diện","Appearance"),[["system",say("Tự động","System")],["light",say("Sáng","Light")],["dark",say("Tối","Dark")]],readTheme(),v=>saveTheme(normalizeTheme(v))));
+    function setNav(open:boolean,restore=false){
+        document.body.classList.toggle("nav-open",open);mobile.setAttribute("aria-expanded",String(open));
+        if(!open&&restore)mobile.focus();
+    }
+    mobile.onclick=()=>setNav(!document.body.classList.contains("nav-open"));
+    nav.addEventListener("click",e=>{if((e.target as Element).closest("a"))setNav(false);});
+    const mobileMedia=matchMedia("(max-width: 900px)");
+    mobileMedia.addEventListener("change",()=>setNav(false));
+    // Native modal provides focus containment and Escape; only navigation is searched.
+    const palette=element("dialog","command-palette");palette.id="app-palette";palette.setAttribute("aria-labelledby","palette-title");
+    const heading=element("div","palette-heading"),title=element("h2",undefined,say("Đi đến chức năng","Go to a page"));title.id="palette-title";
+    const close=button(say("Đóng","Close"),"close");heading.append(title,close);
+    const input=element("input");input.type="search";input.placeholder=say("Nhập tên trang…","Search pages…");input.setAttribute("aria-label",title.textContent!);
+    const results=element("div","palette-results");const hint=element("p","muted",say("Enter để mở • Esc để đóng","Enter to open • Esc to close"));
+    palette.append(heading,input,results,hint);document.body.append(palette);
+    function renderMatches(){results.replaceChildren();for(const item of searchNavigation(input.value,label))results.append(navLink(item,"palette-link"));if(!results.children.length)results.append(element("p","muted",label("empty")));}
+    function openPalette(){if(palette.open)return;setNav(false);input.value="";renderMatches();palette.showModal();input.focus();}
+    search.onclick=openPalette;close.onclick=()=>palette.close();input.oninput=renderMatches;
+    input.onkeydown=e=>{if(e.key==="Enter"){const first=results.querySelector<HTMLAnchorElement>("a");if(first){e.preventDefault();first.click();}}else if(e.key==="ArrowDown"){e.preventDefault();results.querySelector<HTMLAnchorElement>("a")?.focus();}};
+    palette.addEventListener("close",()=>search.focus());
+    document.addEventListener("keydown",e=>{
+        if(e.key==="Escape"&&document.body.classList.contains("nav-open"))setNav(false,true);
+        if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"&&!document.querySelector("dialog[open]:not(#app-palette)")){e.preventDefault();openPalette();}
+    });
+    // Native table semantics are retained; wrappers only provide local horizontal scroll.
+    for(const table of page.querySelectorAll("table")){
+        if(table.parentElement?.matches(".table-scroll,.scroll,.table-frame"))continue;
+        const wrap=element("div","table-frame");table.before(wrap);wrap.append(table);
+    }
+    // Give existing static forms a stable layout without replacing controllers or values.
+    page.querySelectorAll<HTMLFormElement>(".legacy-form").forEach(form=>form.classList.add("form-surface"));
+    const skip=document.querySelector<HTMLElement>(".skip-link");if(skip)skip.textContent=say("Đến nội dung chính","Skip to content");
+    page.tabIndex=-1;
+}
+if(document.body.hasAttribute("data-localized-page"))document.documentElement.lang=lang;
+for(const node of document.querySelectorAll<HTMLElement>("[data-i18n]")){
+    const key=node.dataset.i18n as MessageKey|undefined;if(key)node.textContent=label(key);
 }

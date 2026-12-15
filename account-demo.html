@@ -5,14 +5,21 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>MafiKO · Tài khoản</title>
-    <link rel="stylesheet" href="./app-shell.css">
+    <script src="./theme-init.js"></script>
+<link rel="stylesheet" href="./app-shell.css">
 </head>
 
-<body>
-  <h1>Tài khoản của tôi</h1>
+<body class="mafiko" data-page="account-demo">
+<a class="skip-link" href="#page-content">Skip to content</a>
+<header id="app-header"></header>
 <nav id="app-nav" aria-label="MafiKO"></nav>
 
-  <form id="account-form">
+<main id="page-content">
+
+  <h1>Tài khoản của tôi</h1>
+
+
+  <form id="account-form" class="legacy-form">
     <p>
       <label>Tên tài khoản
         <input name="name" placeholder="Ví dụ: Ví đi làm" required maxlength="60">
@@ -62,7 +69,7 @@
 
   <p id="excel-import-status" role="status"></p>
 
-  <table id="excel-preview" border="1" cellpadding="6" hidden>
+  <table id="excel-preview" hidden>
     <thead>
       <tr>
         <th>Vị trí</th>
@@ -91,7 +98,7 @@
 
   <p id="csv-import-status" role="status"></p>
 
-  <table id="csv-preview" border="1" cellpadding="6" hidden>
+  <table id="csv-preview" hidden>
     <thead>
       <tr>
         <th>Dòng</th>
@@ -123,7 +130,9 @@
   </p>
   <p id="restore-preview" role="status"></p>
   <button id="restore-backup" type="button" disabled>Khôi phục và thay thế sổ</button>
-  <script src="./node_modules/exceljs/dist/exceljs.min.js"></script>
+  
+</main>
+<script src="./node_modules/exceljs/dist/exceljs.min.js"></script>
   <script type="module" src="./dist-web/storage/account-browser.js"></script>
     <script type="module" src="./dist-web/presentation/shared/app-shell.js"></script>
 </body>

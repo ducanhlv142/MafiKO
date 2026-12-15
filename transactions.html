@@ -5,17 +5,24 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>MafiKO · Thu chi</title>
-    <link rel="stylesheet" href="./app-shell.css">
+    <script src="./theme-init.js"></script>
+<link rel="stylesheet" href="./app-shell.css">
 </head>
 
-<body>
+<body class="mafiko" data-page="transactions">
+<a class="skip-link" href="#page-content">Skip to content</a>
+<header id="app-header"></header>
 <nav id="app-nav" aria-label="MafiKO"></nav>
+
+<main id="page-content">
+
+
     <h1>Sổ thu chi</h1>
 
     <label>Tài khoản <select id="account"></select></label>
     <p><strong id="balance"></strong></p>
 
-    <form id="entry">
+    <form id="entry" class="legacy-form">
         <p><label>Loại
                 <select name="kind">
                     <option value="expense">Chi</option>
@@ -35,7 +42,7 @@
     </form>
     <h2>Chuyển từ tài khoản đang chọn</h2>
 
-    <form id="transfer-form">
+    <form id="transfer-form" class="legacy-form">
         <p><label>Đến tài khoản
                 <select id="transfer-to" required></select>
             </label></p>
@@ -155,7 +162,9 @@
 
         </form>
     </dialog>
-    <script type="module" src="./dist-web/storage/transaction-browser.js"></script>
+    
+</main>
+<script type="module" src="./dist-web/storage/transaction-browser.js"></script>
     <script type="module" src="./dist-web/presentation/shared/app-shell.js"></script>
 </body>
 

@@ -1,6 +1,11 @@
-<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MafiKO · Mục tiêu</title><link rel="stylesheet" href="./app-shell.css">
-<style>body{font-family:system-ui,sans-serif;max-width:1050px;margin:20px auto;padding:0 16px;color:#1f2937}fieldset{border:1px solid #cbd5e1;border-radius:8px;padding:16px}.fields,.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}label{display:block}input,select,button{font:inherit;padding:7px;box-sizing:border-box;max-width:100%}label input,label select{width:100%;display:block;margin-top:4px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.goal{border:1px solid #cbd5e1;border-radius:8px;padding:16px;overflow-wrap:anywhere}progress{width:100%}small{color:#64748b}[hidden]{display:none!important}</style></head><body>
-<nav id="app-nav" aria-label="MafiKO"></nav><main><h1>Mục tiêu tài chính</h1><p>Quỹ khẩn cấp, mua nhà, xe, du lịch hoặc bất kỳ mục tiêu nào. Theo dõi riêng, không làm tăng tổng tài sản.</p><p id="status" role="status"></p><button type="button" id="refresh">Tải lại</button>
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MafiKO · Mục tiêu</title><script src="./theme-init.js"></script>
+<link rel="stylesheet" href="./app-shell.css">
+</head><body class="mafiko" data-page="goals">
+<a class="skip-link" href="#page-content">Skip to content</a>
+<header id="app-header"></header>
+<nav id="app-nav" aria-label="MafiKO"></nav>
+
+<main id="page-content"><h1>Mục tiêu tài chính</h1><p>Quỹ khẩn cấp, mua nhà, xe, du lịch hoặc bất kỳ mục tiêu nào. Theo dõi riêng, không làm tăng tổng tài sản.</p><p id="status" role="status"></p><button type="button" id="refresh">Tải lại</button>
 <form id="goal-form"><fieldset id="fields" disabled><legend id="form-title">Tạo mục tiêu</legend><div class="fields">
 <label>Tên mục tiêu<input name="name" required maxlength="100" placeholder="Quỹ khẩn cấp"></label>
 <label>Nguồn tích lũy<select name="sourceKind"><option value="manual">Theo dõi thủ công</option><option value="account">Số dư tài khoản</option><option value="savings">Số dư sổ tiết kiệm</option></select></label>

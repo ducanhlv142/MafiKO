@@ -349,7 +349,7 @@ async function start() {
             paymentSave.disabled = writing || !ready || payment.totalMinor <= 0;
         } catch (error) {
             paymentTotalText.textContent = error instanceof Error ? error.message : "Số tiền không hợp lệ.";
-            paymentTotalText.style.color = "#dc2626";
+            paymentTotalText.style.color = "var(--negative)";
             paymentSave.disabled = true;
         }
     }
@@ -451,7 +451,7 @@ async function start() {
 
             editButton.type = "button";
             editButton.textContent = "Sửa";
-            editButton.style.color = "#2563eb";
+            editButton.style.color = "var(--accent)";
             editButton.style.marginLeft = "8px";
 
             editButton.onclick = () => {
@@ -502,7 +502,7 @@ async function start() {
 
             deleteButton.type = "button";
             deleteButton.textContent = "Xóa";
-            deleteButton.style.color = "#dc2626";
+            deleteButton.style.color = "var(--negative)";
             deleteButton.style.marginLeft = "8px";
 
             deleteButton.onclick = async () => {
@@ -754,7 +754,7 @@ async function start() {
 
             progress.style.marginTop = "6px";
 
-            progress.style.accentColor = "#16a34a";
+            progress.style.accentColor = "var(--positive)";
 
             progress.setAttribute(
                 "aria-label",
@@ -768,22 +768,22 @@ async function start() {
             switch (maturity.status) {
                 case "overdue":
                 case "dueToday":
-                    maturityCell.style.color = "#dc2626";
+                    maturityCell.style.color = "var(--negative)";
                     maturityCell.style.fontWeight = "bold";
                     break;
 
                 case "dueSoon":
-                    maturityCell.style.color = "#b45309";
+                    maturityCell.style.color = "var(--warning)";
                     maturityCell.style.fontWeight = "bold";
                     break;
 
                 case "active":
                 case "settled":
-                    maturityCell.style.color = "#15803d";
+                    maturityCell.style.color = "var(--positive)";
                     break;
 
                 default:
-                    maturityCell.style.color = "#64748b";
+                    maturityCell.style.color = "var(--muted)";
             }
 
             if (
@@ -807,8 +807,8 @@ async function start() {
 
                 item.style.color =
                     maturity.status === "dueSoon"
-                        ? "#b45309"
-                        : "#dc2626";
+                        ? "var(--warning)"
+                        : "var(--negative)";
 
                 item.style.fontWeight = "bold";
 
@@ -827,7 +827,7 @@ async function start() {
                     ? "Trả nợ"
                     : "Thu hồi nợ";
 
-            paymentButton.style.color = "#2563eb";
+            paymentButton.style.color = "var(--accent)";
 
             paymentButton.onclick = () => {
                 openPayment(
@@ -843,7 +843,7 @@ async function start() {
 
             editButton.type = "button";
             editButton.textContent = "Sửa";
-            editButton.style.color = "#2563eb";
+            editButton.style.color = "var(--accent)";
             editButton.style.marginLeft = "8px";
 
             editButton.onclick = () => {
@@ -855,7 +855,7 @@ async function start() {
 
             deleteButton.type = "button";
             deleteButton.textContent = "Xóa";
-            deleteButton.style.color = "#dc2626";
+            deleteButton.style.color = "var(--negative)";
             deleteButton.style.marginLeft = "8px";
 
             deleteButton.onclick = async () => {
@@ -932,7 +932,7 @@ async function start() {
             item.textContent =
                 "Không có khoản vay gốc sắp đến hạn hoặc quá hạn.";
 
-            item.style.color = "#15803d";
+            item.style.color = "var(--positive)";
 
             loanAlerts.append(item);
         }
