@@ -1,0 +1,7 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MafiKO — Offline recovery</title><link rel="stylesheet" href="/app-shell.css"></head><body><main>
+<h1>Khôi phục bộ ứng dụng / Repair app shell</h1>
+<p>Chỉ dùng khi server MafiKO đã chạy. Thao tác hủy đăng ký service worker và xóa bộ nhớ đệm tài nguyên MafiKO; không xóa IndexedDB, sổ tài chính hay thiết lập.</p>
+<p>Use only while the local server is running. This unregisters the service worker and removes MafiKO static shell caches, not IndexedDB, your ledger or preferences. Save any open work and close all other MafiKO windows first.</p>
+<button id="repair-shell" type="button">Sửa bộ ứng dụng / Repair app shell</button><p id="repair-result" role="status"></p>
+<p><a href="/index.html">Mở MafiKO / Open MafiKO</a></p>
+</main><script type="module" src="/offline-repair.js"></script></body></html>

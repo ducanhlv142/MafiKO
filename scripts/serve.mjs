@@ -6,8 +6,8 @@ import {resolve,extname,sep,dirname} from "node:path";
 import {fileURLToPath,pathToFileURL} from "node:url";
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)),"..");
-const pages=new Set(["index.html","account-demo.html","transactions.html","budgets.html","loans.html","categories.html","savings.html","goals.html","recurring.html","adjustments.html","history.html","integrity.html","app-shell.css","dashboard.css","theme-init.js","app-bootstrap.js"]);
-const types={".html":"text/html; charset=utf-8",".css":"text/css; charset=utf-8",".js":"text/javascript; charset=utf-8",".map":"application/json",".svg":"image/svg+xml"};
+const pages=new Set(["index.html","account-demo.html","transactions.html","budgets.html","loans.html","categories.html","savings.html","goals.html","recurring.html","adjustments.html","history.html","integrity.html","app-shell.css","dashboard.css","theme-init.js","app-bootstrap.js","pwa-client.js","manifest.webmanifest","sw.js","offline-repair.html","offline-repair.js"]);
+const types={".html":"text/html; charset=utf-8",".css":"text/css; charset=utf-8",".js":"text/javascript; charset=utf-8",".map":"application/json",".svg":"image/svg+xml",".png":"image/png",".webmanifest":"application/manifest+json"};
 const securityHeaders={
     "Content-Security-Policy":"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-src 'none'; frame-ancestors 'none'; form-action 'self'; worker-src 'self' blob:",
     "X-Frame-Options":"DENY",
@@ -33,8 +33,8 @@ export function createLocalServer(){
             }
             const url=new URL(req.url,"http://127.0.0.1");
             const name=decodeURIComponent(url.pathname==="/"?"/index.html":url.pathname).slice(1);
-            const path=resolve(root,name);
-            const allowed=pages.has(name)||/^assets\/(?:mafiko-mark|finance-orbit|flag-vn|flag-gb)\.svg$/.test(name)||/^dist-web\/[a-zA-Z0-9_/-]+\.(js|js\.map)$/.test(name)||name==="node_modules/exceljs/dist/exceljs.min.js";
+            const path=resolve(root,name==="sw.js"?"dist-web/pwa/sw.js":name);
+            const allowed=pages.has(name)||/^assets\/(?:mafiko-mark|finance-orbit|flag-vn|flag-gb)\.svg$/.test(name)||/^dist-web\/[a-zA-Z0-9_/-]+\.(js|js\.map)$/.test(name)||/^dist-web\/pwa\/icon-(?:192|512|maskable)\.png$/.test(name)||name==="node_modules/exceljs/dist/exceljs.min.js";
             if(!allowed||!path.startsWith(root+sep)){res.writeHead(404).end("Not found");return;}
             const actual=await realpath(path);
             const actualRoot=await realpath(root);
@@ -42,8 +42,9 @@ export function createLocalServer(){
             const content=await readFile(actual);
             // All served files are allowlisted static app assets, never financial records.
             // Revalidate bytes on every request so a rebuild cannot leave stale JS in cache.
-            const cacheable=extname(path)!==".html";
+            const cacheable=extname(path)!==".html"&&name!=="sw.js"&&name!=="manifest.webmanifest";
             const headers={"Content-Type":types[extname(path)]??"application/octet-stream","Cache-Control":cacheable?"private, no-cache":"no-store","X-Content-Type-Options":"nosniff"};
+            if(name==="sw.js")headers["Service-Worker-Allowed"]="/";
             if(cacheable){
                 const etag='"'+createHash("sha256").update(content).digest("hex")+'"';
                 headers.ETag=etag;
@@ -60,6 +61,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).hr
     try{
         await access(resolve(root,"dist-web/presentation/shared/app-shell.js"));
         await access(resolve(root,"dist-web/storage/dashboard-browser.js"));
+        await access(resolve(root,"dist-web/pwa/sw.js"));
         const port=Number(process.env.PORT??8000);
         if(!Number.isInteger(port)||port<1||port>65535)throw new Error("Invalid PORT");
         const server=createLocalServer();

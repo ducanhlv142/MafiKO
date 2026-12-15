@@ -1,6 +1,7 @@
 // Real browser smoke tests. Uses the Chromium installation on CI, no npm dependency.
 import assert from "node:assert/strict";
 import {spawn} from "node:child_process";
+import {createHash} from "node:crypto";
 import {createLocalServer} from "./serve.mjs";
 import {mkdtemp,readFile,writeFile,mkdir,rm} from "node:fs/promises";
 import {tmpdir} from "node:os";
@@ -322,6 +323,126 @@ try{
     await mkdir("ui-smoke",{recursive:true});
     await writeFile("ui-smoke/performance.json",JSON.stringify({navigation:navigationMetrics,dashboardSnapshot:benchmark},null,2));
     console.log("Synthetic snapshot benchmark:",JSON.stringify(benchmark));
+    // The complete app shell, not user data, is pre-cached. Test a cold navigation
+    // with the network disabled and verify new finance writes stay local.
+    await until(()=>js("(async()=>!!(await navigator.serviceWorker.getRegistration('/'))?.active)()"),"PWA did not install",30000);
+    await navigate("index.html");
+    await until(()=>js("!!navigator.serviceWorker.controller && document.querySelector('#pwa-status')?.dataset.state==='ready'"),"PWA is not controlling the page",30000);
+    const precache=await js(`(async()=>{
+        const names=(await caches.keys()).filter(n=>n.startsWith('mafiko-shell-v1-'));
+        const cache=await caches.open(names[0]);
+        const keys=(await cache.keys()).map(r=>new URL(r.url).pathname);
+        const html=await (await cache.match(location.origin+'/index.html')).text();
+        const manifest=await (await cache.match(location.origin+'/manifest.webmanifest')).json();
+        return {names,keys,containsUserData:html.includes('Smoke Wallet')||html.includes('Smoke lunch'),manifest};
+    })()`);
+    assert.equal(precache.names.length,1);
+    for(const path of pages)assert.ok(precache.keys.includes("/"+path),path+" not precached");
+    assert.ok(precache.keys.includes("/node_modules/exceljs/dist/exceljs.min.js"));
+    assert.ok(precache.keys.includes("/dist-web/storage/protected-backup.js"));
+    assert.equal(precache.containsUserData,false);
+    assert.equal(precache.manifest.display,"standalone");
+    assert.equal(precache.manifest.start_url,"/index.html");
+    for(const icon of precache.manifest.icons){
+        const response=await fetch(origin+icon.src);assert.equal(response.status,200);
+        const png=Buffer.from(await response.arrayBuffer());const size=Number(icon.sizes.split("x")[0]);
+        assert.equal(png.readUInt32BE(16),size);assert.equal(png.readUInt32BE(20),size);
+    }
+    await cdp("Network.emulateNetworkConditions",{offline:true,latency:0,downloadThroughput:0,uploadThroughput:0});
+    await navigate("index.html");
+    await until(()=>js("!document.querySelector('#result').hidden"),"Offline dashboard not ready");
+    assert.match(await js("document.querySelector('#worth').textContent"),/900[.,\s]000/);
+    await navigate("transactions.html");
+    await until(()=>js("!document.querySelector('#save').disabled"),"Offline transaction form not ready");
+    await change("#entry-category","food");await change("#entry [name=amount]","10000");await change("#entry [name=note]","Offline smoke expense");
+    await click("#save");
+    await until(()=>js("document.querySelector('#history').textContent.includes('Offline smoke expense')"),"Offline transaction not persisted");
+    await navigate("account-demo.html");
+    await until(()=>js("document.querySelector('.wallet-value')?.textContent.includes('890')"),"Offline balance not updated");
+    assert.match(await js("document.querySelector('.wallet-value').textContent"),/890[.,\s]000/);
+    const offlineExcel=await js(`(async()=>{
+        const {openDatabase}=await import('/dist-web/storage/database.js');
+        const {createBackup}=await import('/dist-web/storage/backup.js');
+        const {createExcelWorkbook}=await import('/dist-web/storage/export-excel.js');
+        const db=await openDatabase();try{return (await createExcelWorkbook(await createBackup(db))).size;}finally{db.close();}
+    })()`);
+    assert.ok(offlineExcel>0);
+    await screenshot("pwa-offline-account");
+    for(const path of pages)await navigate(path);
+    await cdp("Network.emulateNetworkConditions",{offline:false,latency:0,downloadThroughput:-1,uploadThroughput:-1});
+    await navigate("index.html");
+    await until(()=>js("!document.querySelector('#result').hidden"),"Reconnected dashboard not ready");
+    assert.match(await js("document.querySelector('#worth').textContent"),/890[.,\s]000/);
+    // Simulate a second valid worker version on this isolated CI origin.
+    // It must wait; existing controlled pages cannot be forced into a new shell.
+    const workerPath=resolve("dist-web/pwa/sw.js");
+    const worker=await readFile(workerPath,"utf8");
+    const build=/const BUILD = "([a-f0-9]{32})";/.exec(worker)[1];
+    const nextBuild=(build[0]==="0"?"1":"0")+build.slice(1);
+    const nextCache="mafiko-shell-v1-"+nextBuild;
+    const cssPath=resolve("app-shell.css"),originalCss=await readFile(cssPath,"utf8");
+    const digest=value=>createHash("sha256").update(value).digest("hex");
+    const currentHash=digest(originalCss),nextCss=originalCss+"\n/* synthetic PWA update */\n";
+    const oldCssMapping=JSON.stringify("/app-shell.css")+":"+JSON.stringify(currentHash);
+    assert.ok(worker.includes(oldCssMapping));
+    const versioned=(id,hash)=>worker.replace('const BUILD = "'+build+'";','const BUILD = "'+id+'";').replace(oldCssMapping,JSON.stringify("/app-shell.css")+":"+JSON.stringify(hash));
+    const badBuild=(build[0]==="2"?"3":"2")+build.slice(1),badCache="mafiko-shell-v1-"+badBuild;
+    try{
+        // An incorrect asset digest must fail install and preserve the old cache.
+        await writeFile(workerPath,versioned(badBuild,"0".repeat(64)));
+        const rejected=await js(`(async()=>{
+            const r=await navigator.serviceWorker.getRegistration('/');
+            const outcome=new Promise(resolve=>{
+                r.addEventListener('updatefound',()=>{
+                    const w=r.installing;if(!w){resolve('missing');return;}
+                    const observe=()=>{if(w.state==='redundant'||w.state==='installed')resolve(w.state);};w.addEventListener('statechange',observe);observe();
+                },{once:true});
+            });
+            await r.update();
+            return Promise.race([outcome,new Promise(resolve=>setTimeout(()=>resolve('timeout'),20000))]);
+        })()`);
+        assert.equal(rejected,"redundant","Corrupted shell update should be rejected");
+        assert.equal(await js("(async()=>!!(await navigator.serviceWorker.getRegistration('/'))?.waiting)()"),false);
+        const afterFailure=await js("caches.keys()");
+        assert.ok(afterFailure.includes(precache.names[0]));assert.ok(!afterFailure.includes(badCache));
+        await writeFile(cssPath,nextCss);
+        await writeFile(workerPath,versioned(nextBuild,digest(nextCss)));
+        await js("(async()=>{const r=await navigator.serviceWorker.getRegistration('/');await r.update();})()");
+        await until(()=>js("(async()=>!!(await navigator.serviceWorker.getRegistration('/'))?.waiting)()"),"PWA update did not enter waiting state",30000);
+        await until(()=>js("document.querySelector('#pwa-status')?.dataset.state==='update'"),"PWA update status not shown");
+        const waitingCaches=await js("caches.keys()");
+        assert.ok(waitingCaches.includes(precache.names[0]));assert.ok(waitingCaches.includes(nextCache));
+        assert.equal(await js("fetch('/app-shell.css').then(r=>r.text()).then(t=>t.includes('synthetic PWA update'))"),false,"Old window must retain its own CSS");
+        await screenshot("pwa-update-waiting");
+        // Leave the old controlled document and wait for activation before reopening.
+        await cdp("Page.navigate",{url:"about:blank"});
+        await until(()=>js("location.href==='about:blank'"),"Could not leave old PWA window");
+        await delay(1000);
+        await navigate("index.html");
+        await until(()=>js("(async()=>{const names=await caches.keys();return !!navigator.serviceWorker.controller&&names.includes("+JSON.stringify(nextCache)+")&&!names.includes("+JSON.stringify(precache.names[0])+")})()"),"PWA update did not activate/clean old cache",30000);
+        await until(()=>js("!document.querySelector('#result').hidden"),"Updated dashboard not ready");
+        assert.match(await js("document.querySelector('#worth').textContent"),/890[.,\s]000/);
+        assert.equal(await js("fetch('/app-shell.css').then(r=>r.text()).then(t=>t.includes('synthetic PWA update'))"),true,"New shell must use new CSS");
+    }finally{await writeFile(workerPath,worker);await writeFile(cssPath,originalCss);}
+    // Deliberately remove only one synthetic shell entry and exercise recovery.
+    await js("(async()=>{await caches.open('unrelated-test-cache');const cache=await caches.open("+JSON.stringify(nextCache)+");await cache.delete(location.origin+'/index.html');})()");
+    await cdp("Page.navigate",{url:origin+"/index.html"});
+    await until(()=>js("document.title==='MafiKO recovery'"),"Missing cache did not show recovery page");
+    await cdp("Page.navigate",{url:origin+"/offline-repair.html"});
+    await until(()=>js("typeof document.querySelector('#repair-shell')?.onclick==='function'"),"Recovery page not ready");
+    await js("window.confirm=()=>true;document.querySelector('#repair-shell').click()");
+    await until(()=>js("document.querySelector('#repair-result').textContent.includes('Shell cache repaired')"),"Repair action failed");
+    const repaired=await js("caches.keys()");
+    assert.ok(repaired.includes("unrelated-test-cache"));
+    assert.ok(!repaired.some(name=>name.startsWith("mafiko-shell-v1-")));
+    await cdp("Page.navigate",{url:"about:blank"});
+    await until(()=>js("location.href==='about:blank'"),"Recovery window not closed");
+    await navigate("index.html");
+    await until(()=>js("!document.querySelector('#result').hidden"),"Recovered dashboard not ready");
+    assert.match(await js("document.querySelector('#worth').textContent"),/890[.,\s]000/);
+    await until(()=>js("(async()=>!!(await navigator.serviceWorker.getRegistration('/'))?.active)()"),"Shell not reinstalled",30000);
+    await writeFile("ui-smoke/pwa-evidence.json",JSON.stringify({cachedAssets:precache.keys.length,pages:pages.length,offlineWrite:true,offlineExcelBytes:offlineExcel,updatedBalance:890000,badUpdateRejected:true,waitingUpdate:true,oldCacheRemoved:true,versionIsolation:true,repairPreservedData:true,financialDataInShell:false},null,2));
+    console.log("PWA smoke PASS: all 12 pages offline, persisted expense, install manifest and icons, safe waiting update and old cache cleanup.");
     assert.deepEqual(exceptions,[],"Uncaught browser exceptions");
     console.log("Browser smoke PASS: 12 pages at desktop and mobile, real account/expense, dashboard, navigation, search, themes and reduced motion.");
 }finally{

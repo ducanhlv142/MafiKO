@@ -25,6 +25,8 @@ try {
     await import(controller);
     document.body.dataset.boot="ready";
     if(notice)notice.hidden=true;
+    // Optional app shell support must never prevent finance controllers from starting.
+    void import("./pwa-client.js").then(m=>m.initPwa(bootLang)).catch(error=>console.warn("MafiKO offline setup:",error));
 } catch(error) {
     document.body.dataset.boot="failed";
     document.documentElement.lang=bootLang;
@@ -38,7 +40,8 @@ try {
         const title=document.createElement("strong");title.textContent=english?"MafiKO could not start":"Không khởi động được MafiKO";
         const message=document.createElement("p");message.textContent=english?"JavaScript is missing or could not load. Stop the server, run npm run build (or npm start), then reload. Do not clear browser data.":"File JavaScript chưa được build hoặc không tải được. Dừng server, chạy npm run build (hoặc npm start), rồi tải lại. Không xóa dữ liệu trình duyệt.";
         const detail=document.createElement("code");detail.textContent=String(error instanceof Error?error.message:error);
-        notice.append(title,message,detail);
+        const repair=document.createElement("a");repair.href="/offline-repair.html";repair.textContent=english?"Repair offline app shell (local server required)":"Sửa bộ ứng dụng ngoại tuyến (cần bật server local)";
+        notice.append(title,message,detail,repair);
     }
     console.error("MafiKO startup:",error);
 }

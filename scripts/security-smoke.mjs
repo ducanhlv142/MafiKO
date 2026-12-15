@@ -26,6 +26,11 @@ try{
     for(const path of ["/.git/config","/package-lock.json","/src/storage/backup.ts","/backup.json","/dist-web/%2e%2e/package.json","//attacker.example/index.html"]){
         assert.equal((await send(path)).status,404,path);
     }
+    const worker=await send("/sw.js");assert.equal(worker.status,200);
+    assert.equal(worker.headers["service-worker-allowed"],"/");assert.equal(worker.headers["cache-control"],"no-store");
+    const manifest=await send("/manifest.webmanifest");assert.equal(manifest.status,200);assert.equal(manifest.headers["content-type"],"application/manifest+json");
+    assert.equal((await send("/scripts/sw-template.js")).status,404);
+    assert.equal((await send("/offline-repair.html")).status,200);
     const asset=await send("/app-shell.css");
     assert.equal(asset.status,200);assert.ok(asset.headers.etag);
     const cached=await send("/app-shell.css",{"If-None-Match":asset.headers.etag});
