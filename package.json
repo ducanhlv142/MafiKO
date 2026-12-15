@@ -14,7 +14,8 @@
     "check:security": "node scripts/security-smoke.mjs",
     "audit:deps": "node scripts/dependency-audit.mjs",
     "package:mobile": "npm run build && node scripts/package-mobile.mjs",
-    "preview:mobile": "node scripts/mobile-preview.mjs"
+    "preview:mobile": "node scripts/mobile-preview.mjs",
+    "check:runtime": "node scripts/runtime-smoke.mjs"
   },
   "repository": {
     "type": "git",
