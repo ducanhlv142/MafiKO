@@ -140,6 +140,9 @@ try{
     assert.equal(await js("document.querySelector('#ai-copy').disabled"),false);
     await click("#ai-clear");assert.equal(await js("document.querySelector('#ai-copy').disabled"),true);
     assert.equal(await js("document.querySelector('#ai-preview').value"),"");
+    await click("#ai-direct-check");
+    await until(()=>js("document.querySelector('#ai-direct-status').textContent.includes('--ai')"),"Default AI runtime should be disabled");
+    assert.equal(await js("document.querySelector('#ai-direct-send').hidden"),true);
     await screenshot("dashboard-empty");
     await navigate("account-demo.html");
     await until(()=>js("!document.querySelector('#save').disabled"),"Account form not ready");

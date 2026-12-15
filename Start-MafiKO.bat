@@ -32,7 +32,9 @@ if /i "%~1"=="--check" exit /b 0
 echo [3/3] Starting MafiKO at http://127.0.0.1:8000
 echo Keep this window open. Press Ctrl+C to stop.
 set "PORT=8000"
-node scripts\serve.mjs --open
+set "AI_FLAG="
+if /i "%~1"=="--ai" set "AI_FLAG=--experimental-ai"
+node scripts\serve.mjs --open %AI_FLAG%
 if errorlevel 1 goto :failed
 exit /b 0
 

@@ -73,13 +73,14 @@ export async function readCompletedResponse(body){
         return result;
     }finally{await reader.cancel().catch(()=>{});reader.releaseLock();}
 }
-export async function runSyntheticProbe(fetcher,tokens,model,models){
+export async function runPlanRequest(fetcher,tokens,model,models,prompt){
     requirePlan(tokens);
     if(!models.some(m=>m.slug===model))throw Error("Model not in account catalog");
-    const response=await fetcher(resource+"/responses",{method:"POST",headers:{Authorization:"Bearer "+tokens.access_token,"Content-Type":"application/json"},body:JSON.stringify({model,input:[{role:"user",content:"Say exactly: MafiKO connection test."}],store:false,stream:true}),redirect:"error",signal:AbortSignal.timeout(120000)});
+    const response=await fetcher(resource+"/responses",{method:"POST",headers:{Authorization:"Bearer "+tokens.access_token,"Content-Type":"application/json"},body:JSON.stringify({model,input:[{role:"user",content:prompt}],store:false,stream:true}),redirect:"error",signal:AbortSignal.timeout(120000)});
     if(!response.ok||!response.body||!response.headers.get("content-type")?.includes("text/event-stream")){await response.body?.cancel();throw Error("Plan inference refused (HTTP "+response.status+")");}
     return readCompletedResponse(response.body);
 }
+export function runSyntheticProbe(fetcher,tokens,model,models){return runPlanRequest(fetcher,tokens,model,models,"Say exactly: MafiKO connection test.");}
 export async function revoke(fetcher,tokens,clientId){
     if(typeof tokens.refresh_token!=="string"||!tokens.refresh_token)return false;
     try{const r=await fetcher(issuer+"/api/accounts/oauth/revoke",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({token:tokens.refresh_token,token_type_hint:"refresh_token",client_id:clientId}),redirect:"error",signal:AbortSignal.timeout(10000)});await r.body?.cancel();return r.status===200;}catch{return false;}

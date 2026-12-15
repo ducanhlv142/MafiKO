@@ -10,23 +10,23 @@ function reply(res,status,body,head=false){
     res.end(head?undefined:bytes);
 }
 function rejectRequest(req,status,code){req.resume();throw new ApiError(status,code);}
-async function body(req){
+async function body(req,max=MAX_BODY){
     if(req.headers["content-type"]?.toLowerCase().trim()!=="application/json")rejectRequest(req,415,"UNSUPPORTED_MEDIA_TYPE");
     if(req.headers["content-encoding"]!==undefined)rejectRequest(req,415,"UNSUPPORTED_ENCODING");
     const length=req.headers["content-length"];
-    if(length!==undefined&&(!/^\d+$/.test(length)||Number(length)>MAX_BODY))rejectRequest(req,413,"BODY_TOO_LARGE");
+    if(length!==undefined&&(!/^\d+$/.test(length)||Number(length)>max))rejectRequest(req,413,"BODY_TOO_LARGE");
     // Require a known bounded length. No chunked uploads or unbounded stream buffering.
     if(length===undefined||req.headers["transfer-encoding"]!==undefined)rejectRequest(req,411,"LENGTH_REQUIRED");
     let size=0;const parts=[];
     for await(const chunk of req){
-        size+=chunk.length;if(size>MAX_BODY)throw new ApiError(413,"BODY_TOO_LARGE");
+        size+=chunk.length;if(size>max)throw new ApiError(413,"BODY_TOO_LARGE");
         parts.push(chunk);
     }
     if(size!==Number(length))throw new ApiError(400,"INVALID_BODY");
     try{return JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(Buffer.concat(parts)));}
     catch{throw new ApiError(400,"INVALID_JSON");}
 }
-export async function handleLocalApi(req,res,url,canonical,sessions){
+export async function handleLocalApi(req,res,url,canonical,sessions,ai){
     try{
         if(req.socket.remoteAddress!=="127.0.0.1"&&req.socket.remoteAddress!=="::ffff:127.0.0.1")rejectRequest(req,403,"LOOPBACK_REQUIRED");
         if(req.headers["x-mafiko-client"]!=="1"||req.headers["sec-fetch-site"]&&req.headers["sec-fetch-site"]!=="same-origin")rejectRequest(req,403,"CLIENT_REQUIRED");
@@ -36,6 +36,23 @@ export async function handleLocalApi(req,res,url,canonical,sessions){
             if(method!=="GET"&&!head){res.setHeader("Allow","GET, HEAD");rejectRequest(req,405,"METHOD_NOT_ALLOWED");}
             if(req.headers["transfer-encoding"]||Number(req.headers["content-length"]??0)!==0)rejectRequest(req,400,"BODY_NOT_ALLOWED");
             return reply(res,200,path.endsWith("/health")?{apiVersion:API_VERSION,service:"mafiko-local",state:"ready",ledgerLocation:"browser",externalAiEnabled:false}:{apiVersion:API_VERSION,providers:listProviders()},head);
+        }
+        if(path.startsWith("/api/v1/ai/")){
+            if(!ai)rejectRequest(req,404,"AI_DISABLED");
+            const id=readSessionCookie(req.headers.cookie);
+            if(path==="/api/v1/ai/status"&&method==="GET")return reply(res,200,{apiVersion:API_VERSION,...await ai.status(id)});
+            if(method!=="POST"||req.headers.origin!=="http://"+canonical)rejectRequest(req,403,"ORIGIN_REQUIRED");
+            sessions.authorize(id,req.headers["x-mafiko-csrf"],"runtime:diagnostic");
+            const input=await body(req,path.endsWith("/ask")?49152:1024);
+            if(!input||typeof input!=="object"||Array.isArray(input))throw new ApiError(400,"INVALID_INPUT");
+            let result;
+            try{
+                if(path==="/api/v1/ai/start"&&Object.keys(input).length===1&&typeof input.registration==="string")result=await ai.start(id,input.registration);
+                else if(path==="/api/v1/ai/ask"&&Object.keys(input).length===3&&input.confirm===true)result=await ai.ask(id,input.model,input.prompt);
+                else if(path==="/api/v1/ai/disconnect"&&Object.keys(input).length===0)result=await ai.disconnect(id);
+                else throw Error("INVALID_INPUT");
+            }catch{throw new ApiError(400,"AI_REQUEST_FAILED");}
+            return reply(res,200,{apiVersion:API_VERSION,...result});
         }
         if(path==="/api/v1/session"||path==="/api/v1/session/open"||path==="/api/v1/session/close"||path==="/api/v1/session/probe"){
             const id=readSessionCookie(req.headers.cookie);
@@ -50,13 +67,14 @@ export async function handleLocalApi(req,res,url,canonical,sessions){
             if(!input||typeof input!=="object"||Array.isArray(input)||Object.keys(input).length!==0)throw new ApiError(400,"INVALID_INPUT");
             if(path.endsWith("/open")){
                 // Never allow arbitrary scopes, identities or provider credentials at open.
+                await ai?.disconnect(id);
                 const opened=sessions.open(id);
                 res.setHeader("Set-Cookie",sessionCookie(opened.id));
                 return reply(res,201,{apiVersion:API_VERSION,session:opened.session});
             }
             const csrf=req.headers["x-mafiko-csrf"];
             if(path.endsWith("/close")){
-                sessions.close(id,csrf);res.setHeader("Set-Cookie",sessionCookie());
+                sessions.close(id,csrf);await ai?.disconnect(id);res.setHeader("Set-Cookie",sessionCookie());
                 return reply(res,200,{apiVersion:API_VERSION,session:{active:false}});
             }
             const session=sessions.authorize(id,csrf,"runtime:diagnostic");
