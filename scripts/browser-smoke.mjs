@@ -207,6 +207,10 @@ try{
     await js("(()=>{const e=document.querySelector('#history-search');e.value='Smoke lunch';e.dispatchEvent(new Event('input'));})()");
     assert.equal(await js("document.querySelector('#history-filter-status').textContent"),"1 matching transaction");
     await screenshot("transactions-english");
+    await navigate("budgets.html");
+    await until(()=>js("/Limit:.*Used:.*Remaining:/.test(document.querySelector('#budget-totals').textContent)"),"English budget totals not rendered");
+    await navigate("loans.html");
+    await until(()=>js("/Principal payable:.*Principal receivable:.*Net loan value:/.test(document.querySelector('#loan-totals').textContent)"),"English loan totals not rendered");
     await navigate("index.html");
     await change("#app-theme","system");assert.equal(await js("document.documentElement.hasAttribute('data-theme')"),false);
     await cdp("Emulation.setEmulatedMedia",{features:[{name:"prefers-color-scheme",value:"dark"},{name:"prefers-reduced-motion",value:"reduce"}]});
