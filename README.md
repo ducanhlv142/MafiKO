@@ -153,3 +153,6 @@ Overview can start, verify and end a short-lived diagnostics-only backend sessio
 
 ### Local database lifecycle (Module 28)
 The existing mafiko IndexedDB v11 and backup v9 remain unchanged. Integrity includes physical schema checks and storage estimates. Blocked/newer/mismatched databases fail safely without deleting data. See [database lifecycle](docs/MODULE-28-DATABASE.md).
+
+### Manual device transfer (Module 29)
+Compare all 12 stores and currency totals before replacing a ledger. A nonempty, different target requires an encrypted safety copy and verification of the saved file. No automatic merge or sync. See [data portability](docs/MODULE-29-PORTABILITY.md).

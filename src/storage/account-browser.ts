@@ -1,3 +1,5 @@
+import {compareLedgers,createRestoreCheckpoint,verifyCheckpointFile} from "./data-portability.js";
+import type {PortabilityPreview} from "./data-portability";
 import { protectBackup, unlockBackup, isProtectedBackup, assertFileSize, BackupProtectionError, MAX_BACKUP_BYTES, MAX_PROTECTED_BYTES, MAX_CSV_BYTES, MAX_EXCEL_BYTES } from "./protected-backup.js";
 import { localizedError, localizedDiagnostic } from "../presentation/shared/localization.js";
 import { uiText } from "../presentation/shared/workspace-localization.js";
@@ -637,7 +639,78 @@ async function start() {
   const preview = document.querySelector<HTMLElement>("#restore-preview")!;
 
   const restoreButton = document.querySelector<HTMLButtonElement>("#restore-backup")!;
-  let pending: { backup: FinanceBackup; expected: FinanceBackup } | null = null;
+  type RestoreSelection={backup:FinanceBackup;expected:FinanceBackup;report:PortabilityPreview;checkpointVerified:boolean};
+  let pending:RestoreSelection|null=null;
+  const comparison=document.querySelector<HTMLElement>("#restore-comparison")!;
+  const integrity=document.querySelector<HTMLElement>("#restore-integrity")!;
+  const totals=document.querySelector<HTMLElement>("#restore-totals")!;
+  const differences=document.querySelector<HTMLTableSectionElement>("#restore-differences")!;
+  const checkpoint=document.querySelector<HTMLFieldSetElement>("#restore-checkpoint")!;
+  const checkpointPassword=document.querySelector<HTMLInputElement>("#checkpoint-password")!;
+  const checkpointConfirm=document.querySelector<HTMLInputElement>("#checkpoint-confirm")!;
+  const checkpointExport=document.querySelector<HTMLButtonElement>("#checkpoint-export")!;
+  const checkpointFile=document.querySelector<HTMLInputElement>("#checkpoint-file")!;
+  const checkpointStatus=document.querySelector<HTMLElement>("#checkpoint-status")!;
+  let checkpointDigest:string|undefined,checkpointVersion=0;
+  function resetComparison(){
+    checkpointVersion++;checkpointDigest=undefined;comparison.hidden=true;checkpoint.hidden=true;
+    differences.replaceChildren();integrity.textContent="";totals.textContent="";
+    checkpointPassword.value="";checkpointConfirm.value="";checkpointFile.value="";
+    checkpointExport.disabled=true;checkpointFile.disabled=true;checkpointStatus.textContent="";
+  }
+  function allowRestore(){
+    restoreButton.disabled=!pending||pending.report.requiresCheckpoint&&!pending.checkpointVerified;
+  }
+  function renderComparison(report:PortabilityPreview){
+    comparison.hidden=false;checkpoint.hidden=!report.requiresCheckpoint;checkpointExport.disabled=!report.requiresCheckpoint;
+    integrity.textContent=uiText("Bản nhập đã vượt qua kiểm tra toàn vẹn. ","Incoming backup passed integrity checks. ")+
+      (report.identical?uiText("Hai sổ giống nhau.","The ledgers are identical."):uiText("Khôi phục là thay thế toàn bộ, không phải gộp dữ liệu.","Restore replaces the ledger; it does not merge data."))+
+      (!report.currentHealthy?uiText(" Sổ hiện tại có lỗi; bản sao an toàn giữ nguyên dữ liệu nhưng có thể không khôi phục được bằng luồng thông thường."," Current ledger has integrity problems; the safety copy preserves its data but may not be restorable through the normal workflow."):"");
+    const summary=(items:PortabilityPreview["currentTotals"])=>items===null?uiText("Không xác định","Unavailable"):items.length?items.map(item=>formatMoney(item.netWorthMinor,item.currency)).join(" · "):uiText("Không có vị thế","No positions");
+    totals.textContent=uiText("Tài sản ròng hiện tại: ","Current net worth: ")+summary(report.currentTotals)+uiText(" | Sau khôi phục: "," | After restore: ")+summary(report.incomingTotals);
+    const names:Record<PortabilityPreview["stores"][number]["store"],string>={accounts:uiText("Tài khoản","Accounts"),transactions:uiText("Giao dịch","Transactions"),transfers:uiText("Chuyển tiền","Transfers"),budgets:uiText("Ngân sách","Budgets"),loans:uiText("Khoản vay","Loans"),loanPayments:uiText("Thanh toán khoản vay","Loan payments"),savingsPlans:uiText("Tiết kiệm","Savings"),savingsMovements:uiText("Biến động tiết kiệm","Savings movements"),categories:uiText("Danh mục","Categories"),goals:uiText("Mục tiêu","Goals"),recurringRules:uiText("Định kỳ","Recurring rules"),recordHistory:uiText("Lịch sử","History")};
+    for(const row of report.stores){
+      const tr=document.createElement("tr");tr.dataset.store=row.store;
+      for(const value of [names[row.store],row.added,row.changed,row.removed,row.unchanged]){
+        const cell=document.createElement("td");cell.textContent=String(value);tr.append(cell);
+      }
+      differences.append(tr);
+    }
+    allowRestore();
+  }
+  checkpointExport.onclick=async()=>{
+    const selected=pending;if(!selected||!selected.report.requiresCheckpoint||checkpointExport.disabled)return;
+    const password=checkpointPassword.value,confirmation=checkpointConfirm.value;
+    checkpointPassword.value="";checkpointConfirm.value="";
+    const version=++checkpointVersion;checkpointDigest=undefined;selected.checkpointVerified=false;
+    checkpointFile.value="";checkpointFile.disabled=true;allowRestore();
+    if(password!==confirmation){checkpointStatus.textContent=uiText("Hai mật khẩu không khớp.","Passwords do not match.");return;}
+    checkpointExport.disabled=true;
+    try{
+      checkpointStatus.textContent=uiText("Đang tạo bản sao an toàn...","Creating safety copy...");
+      const result=await createRestoreCheckpoint(selected.expected,password);
+      if(pending!==selected||version!==checkpointVersion)return;
+      const url=URL.createObjectURL(result.file),link=document.createElement("a");
+      link.href=url;link.download="mafiko-before-restore-"+selected.expected.exportedAt.replace(/[:.]/g,"-")+".json";
+      link.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+      checkpointDigest=result.digest;checkpointFile.disabled=false;
+      checkpointStatus.textContent=uiText("Đã tạo file mã hóa. Chọn lại file đã lưu để xác minh.","Encrypted file created. Select the saved file to verify it.");
+    }catch(error){if(pending===selected&&version===checkpointVersion)checkpointStatus.textContent=protectionError(error);}
+    finally{if(pending===selected&&version===checkpointVersion)checkpointExport.disabled=false;}
+  };
+  checkpointFile.onchange=async()=>{
+    const selected=pending,digest=checkpointDigest,file=checkpointFile.files?.[0],version=++checkpointVersion;
+    if(!selected||!digest)return;
+    selected.checkpointVerified=false;allowRestore();
+    if(!file)return;
+    try{
+      const valid=await verifyCheckpointFile(file,digest);
+      if(pending!==selected||version!==checkpointVersion||checkpointFile.files?.[0]!==file)return;
+      selected.checkpointVerified=valid;
+      checkpointStatus.textContent=valid?uiText("Bản sao an toàn đã xác minh. Giữ file và mật khẩu để phục hồi nếu cần.","Safety copy verified. Keep the file and password for recovery."):uiText("File không khớp bản sao vừa tạo. Chọn đúng file.","File does not match the generated safety copy. Select the correct file.");
+      allowRestore();
+    }catch(error){if(pending===selected&&version===checkpointVersion)checkpointStatus.textContent=protectionError(error);}
+  };
 
   const unlockPanel=document.querySelector<HTMLElement>("#unlock-panel")!;
   const unlockPassword=document.querySelector<HTMLInputElement>("#unlock-password")!;
@@ -647,7 +720,8 @@ async function start() {
       const {backup,sourceVersion}=parseBackupWithMetadata(text);
       const expected=await createBackup(db);
       if(version!==readVersion||backupFile.files?.[0]!==file)return;
-      pending = { backup, expected };
+      const report=compareLedgers(expected,backup);
+      pending = { backup, expected,report,checkpointVerified:false };
       preview.textContent =
         `${file.name} · v${sourceVersion} → v${backup.formatVersion} · ` +
         uiText(`${backup.accounts.length} tài khoản · `, `${backup.accounts.length} accounts · `) +
@@ -659,12 +733,12 @@ async function start() {
         uiText(`${backup.savingsPlans.length} sổ tiết kiệm · `, `${backup.savingsPlans.length} savings plans · `) +
         uiText(`${backup.savingsMovements.length} biến động tiết kiệm · `, `${backup.savingsMovements.length} savings movements · `) +
         uiText(`${backup.categories.length} danh mục · ${backup.goals.length} mục tiêu · ${backup.recurringRules.length} lịch định kỳ · ${backup.recordHistory.length} sự kiện lịch sử.`, `${backup.categories.length} categories · ${backup.goals.length} goals · ${backup.recurringRules.length} recurring rules · ${backup.recordHistory.length} history events.`);
-      restoreButton.disabled = false;
+      renderComparison(report);
       unlockPanel.hidden=true;unlockButton.disabled=true;locked=null;
   }
   backupFile.onchange=async()=>{
     const version=++readVersion,file=backupFile.files?.[0];
-    pending=null;locked=null;restoreButton.disabled=true;preview.textContent="";
+    pending=null;locked=null;restoreButton.disabled=true;preview.textContent="";resetComparison();
     unlockPanel.hidden=true;unlockButton.disabled=true;unlockPassword.value="";
     if(!file)return;
     try{
@@ -694,7 +768,7 @@ async function start() {
 
   restoreButton.onclick = async () => {
     const selected = pending;
-    if (!selected) return;
+    if (!selected||restoreButton.disabled||selected.report.requiresCheckpoint&&!selected.checkpointVerified) return;
     const { backup, expected } = selected;
 
     const confirmed = window.confirm(
@@ -711,17 +785,17 @@ async function start() {
       uiText(`${backup.savingsPlans.length} sổ tiết kiệm\n`, `${backup.savingsPlans.length} savings plans\n`) +
       uiText(`${backup.savingsMovements.length} biến động tiết kiệm\n\n`, `${backup.savingsMovements.length} savings movements\n\n`) +
 
-      uiText("Toàn bộ dữ liệu hiện tại sẽ bị thay thế. Lịch sử hiện tại cũng sẽ bị thay thế. Nên xuất JSON backup của sổ hiện tại trước khi tiếp tục.","All current data and history will be replaced. Export a JSON backup before continuing.")
+      uiText("Toàn bộ dữ liệu và lịch sử hiện tại sẽ bị thay thế, không gộp dữ liệu.","All current data and history will be replaced, not merged.")
     );
     if (!confirmed) return;
 
     restoreButton.disabled = true;
-    backupFile.disabled = true;
+    backupFile.disabled = true;checkpointExport.disabled=true;checkpointFile.disabled=true;
 
     try {
       await restoreBackup(db, backup, expected);
       pending = null;
-      backupFile.value = "";
+      backupFile.value = "";resetComparison();
       try {
         await showAccounts(finance);
         preview.textContent = uiText("Đã khôi phục sổ.","Ledger restored.");
@@ -730,7 +804,7 @@ async function start() {
       }
     } catch (error) {
       pending = null;
-      backupFile.value = "";
+      backupFile.value = "";resetComparison();
       preview.textContent = (error instanceof Error ? localizedError(error) : uiText("Khôi phục thất bại.","Restore failed.")) +
         uiText(" Hãy chọn lại file để xem trước."," Select the file again to preview.");
     } finally {
