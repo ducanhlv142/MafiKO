@@ -16,3 +16,5 @@ Status: implementation submitted for CI review; do not mark complete without the
 
 ## Boundaries
 No database migration, new dependency, external service, or altered financial formula. Technical identifiers and user-entered or previously persisted strings remain intact. Manual visual review and real-device responsiveness on the owner's hardware are separate from CI. Dependency security work belongs to Module 25.
+
+The startup fallback independently respects Vietnamese/English preferences even when compiled modules fail. The browser cache is enabled for navigation metrics after the deliberate missing-build regression check.

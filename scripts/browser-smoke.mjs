@@ -107,7 +107,11 @@ try{
     assert.equal(await js("document.querySelector('#boot-status').hidden"),false);
     assert.equal(await js("document.querySelectorAll('#app-nav a').length"),12);
     await screenshot("missing-build-recovery");
+    const bootLanguage=await js("document.documentElement.lang");
+    assert.ok(["vi","en"].includes(bootLanguage));
+    assert.equal(await js("document.querySelector('#boot-status strong').textContent"),bootLanguage==="en"?"MafiKO could not start":"Không khởi động được MafiKO");
     await cdp("Network.setBlockedURLs",{urls:[]});
+    await cdp("Network.setCacheDisabled",{cacheDisabled:false});
     await navigate("index.html");
     await until(()=>js("!document.querySelector('#welcome').hidden"),"Empty dashboard welcome not shown");
     await until(()=>js("document.querySelector('.welcome-visual img').naturalWidth>0"),"Welcome image did not load");
