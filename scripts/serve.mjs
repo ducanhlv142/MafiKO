@@ -1,5 +1,6 @@
 import {spawn} from "node:child_process";
 import {handleLocalApi} from "../runtime/local-api.mjs";
+import {createSessionStore} from "../runtime/sessions.mjs";
 import {createHash} from "node:crypto";
 import {createServer} from "node:http";
 import {readFile,access,realpath} from "node:fs/promises";
@@ -19,6 +20,7 @@ export const securityHeaders={
 };
 export function createLocalServer({assetRoot=root,workerAtRoot=false,enableApi=!workerAtRoot}={}){
     const root=resolve(assetRoot);
+    const sessions=createSessionStore();
     return createServer({requestTimeout:15000,headersTimeout:10000,maxHeaderSize:8192},async(req,res)=>{
         for(const [key,value] of Object.entries(securityHeaders))res.setHeader(key,value);
         res.setHeader("Cache-Control","no-store");
@@ -33,7 +35,7 @@ export function createLocalServer({assetRoot=root,workerAtRoot=false,enableApi=!
                 res.writeHead(404).end("Not found");return;
             }
             const url=new URL(req.url,"http://127.0.0.1");
-            if(enableApi&&url.pathname.startsWith("/api/")){await handleLocalApi(req,res,url,canonical);return;}
+            if(enableApi&&url.pathname.startsWith("/api/")){await handleLocalApi(req,res,url,canonical,sessions);return;}
             if(req.method!=="GET"&&req.method!=="HEAD"){res.writeHead(405,{Allow:"GET, HEAD"}).end();return;}
             const name=decodeURIComponent(url.pathname==="/"?"/index.html":url.pathname).slice(1);
             const path=resolve(root,name==="sw.js"&&!workerAtRoot?"dist-web/pwa/sw.js":name);

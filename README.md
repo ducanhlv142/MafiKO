@@ -147,3 +147,6 @@ Run `npm run package:mobile` to generate a verified static-only mobile app packa
 
 ### Local backend (Module 26)
 The Overview panel can check the versioned loopback API and provider readiness. The ledger stays in IndexedDB, and ChatGPT/local rules are disabled until their own modules. The mobile package has no API. See [local backend contract](docs/MODULE-26-LOCAL-BACKEND.md).
+
+### Local sessions (Module 27)
+Overview can start, verify and end a short-lived diagnostics-only backend session. Finance remains account-free; this is not identity sign-in or a database lock. See [local session security](docs/MODULE-27-SESSION.md).
