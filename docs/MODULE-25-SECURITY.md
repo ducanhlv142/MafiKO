@@ -16,3 +16,12 @@ Optional authenticated encrypted JSON wrapper v1, AES-256-GCM with 128-bit tag, 
 
 ## Verification
 Unit tests cover authenticated round-trip, randomness, wrong password, corruption and envelope limits. Local runtime tests exercise host/origin rejection, path allowlist and response headers. Browser smoke checks encrypted preview and wrong-password rejection with the real browser and preserves existing financial tests. Dependency audit evidence is uploaded with synthetic UI artifacts.
+
+## Dependency triage — 15 December 2026
+Initial CI #41: eight npm audit findings (six moderate, two high). npm's automatic breaking remediation suggested downgrading ExcelJS; rejected to preserve exact money values and workbook compatibility. Candidate CI #42 generated the npm lock using overrides for unzipper 0.12.5 and uuid 11.1.1, and passed 423 tests with five moderate, zero high/critical findings. The committed candidate lock must pass its own clean-install CI.
+
+- [GHSA-2756-j7rr-9464](https://github.com/advisories/GHSA-2756-j7rr-9464): patched unzipper filesystem extraction traversal advisory at 0.12.5.
+- [GHSA-w5hq-g745-h8pq](https://github.com/advisories/GHSA-w5hq-g745-h8pq): patched uuid buffer bounds issue at 11.1.1. MafiKO's own IDs use Web Crypto randomUUID.
+- [GHSA-c6wh-w8c3-cv3g](https://github.com/advisories/GHSA-c6wh-w8c3-cv3g): remaining glob advisory, triggered by absolute ignore patterns with braces in the root/cwd. Its four transitive/meta findings are archiver, archiver-utils, zip-stream, and ExcelJS. MafiKO does not offer filesystem glob searches or archive-directory extraction. ExcelJS production use is the local browser bundle, with in-memory workbook I/O; Node package paths are used in synthetic tests. Replacing glob 7 with glob 14 across legacy transitive dependencies may break API compatibility; do not force the upgrade. Reassess on dependency updates and before native/server-side Excel processing.
+- Audit gate permits only those five reviewed moderate findings; new advisories, high or critical findings, and failed audit requests fail CI. Remaining advisory is not fixed; this is a documented bounded exception, not zero risk.
+- npm overrides repair installed dependency versions but cannot rewrite dependencies already embedded in ExcelJS's distributed browser bundle. Browser bundle supply-chain risk remains; a real Chrome XLSX round-trip tests compatibility, not absence of every vulnerability. Track upstream bundle releases.

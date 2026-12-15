@@ -12,5 +12,21 @@ console.log("Dependency audit:",JSON.stringify(report.metadata.vulnerabilities))
 for(const [name,v] of Object.entries(report.vulnerabilities)){
     console.log(JSON.stringify({name,severity:v.severity,range:v.range,via:v.via,effects:v.effects,nodes:v.nodes,fixAvailable:v.fixAvailable}));
 }
-if(report.metadata.vulnerabilities.critical>0)throw new Error("Critical dependency advisory requires remediation");
-// Existing findings are triaged separately; report is not a claim of zero vulnerabilities.
+const accepted={
+    archiver:["archiver-utils","zip-stream"],
+    "archiver-utils":["glob"],
+    exceljs:["archiver"],
+    glob:["https://github.com/advisories/GHSA-c6wh-w8c3-cv3g"],
+    "zip-stream":["archiver-utils"],
+};
+// Only the reviewed moderate advisory and its known meta-vulnerabilities may remain.
+const unexpected=[];
+for(const [name,v] of Object.entries(report.vulnerabilities)){
+    const allowed=accepted[name];
+    if(!Object.hasOwn(accepted,name)||v.severity!=="moderate"||!Array.isArray(v.via)||
+        v.via.some(entry=>!allowed.includes(typeof entry==="string"?entry:entry?.url)))unexpected.push(name);
+}
+if(report.metadata.vulnerabilities.high>0||report.metadata.vulnerabilities.critical>0||unexpected.length||report.metadata.vulnerabilities.total>5)
+    throw new Error("Dependency security regression: "+unexpected.join(", "));
+console.log("Dependency policy PASS: no high/critical or unreviewed advisories. Reviewed moderate findings remain tracked.");
+

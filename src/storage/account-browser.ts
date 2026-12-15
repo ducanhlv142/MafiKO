@@ -138,8 +138,9 @@ async function start() {
 
     try {
       const backup = await createBackup(db);
-      const json = JSON.stringify(backup, null, 2);
+      const json = JSON.stringify(backup);
       const blob = new Blob([json], { type: "application/json" });
+      assertFileSize(blob.size,MAX_BACKUP_BYTES);
       const url = URL.createObjectURL(blob);
 
       const link = document.createElement("a");
@@ -161,7 +162,7 @@ async function start() {
         uiText(`${backup.savingsMovements.length} biến động tiết kiệm.`, `${backup.savingsMovements.length} savings movements.`);
     } catch (error) {
       backupStatus.textContent =
-        error instanceof Error ? localizedError(error) : uiText("Tạo bản sao lưu thất bại.","Backup failed.");
+        error instanceof Error ? protectionError(error) : uiText("Tạo bản sao lưu thất bại.","Backup failed.");
     } finally {
       exportButton.disabled = false;
     }

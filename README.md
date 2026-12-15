@@ -135,3 +135,6 @@ MafiKO is a personal development project, not a bank, payment service or profess
 
 Developed and maintained by **KolfLDA**. The repository package currently declares ISC; distribution/licensing terms should be confirmed by the owner before publishing or relicensing. Third-party components retain their respective licenses.
 
+
+### Local security and backup protection
+Use Accounts → Encrypted backup to save a password-protected copy of the ledger. Keep the password separately; it cannot be recovered. Plain JSON/CSV/Excel exports remain sensitive. Existing local database is not encrypted by the app. See [Module 25 security and threat model](docs/MODULE-25-SECURITY.md) for limits, dependency triage and the security gate.

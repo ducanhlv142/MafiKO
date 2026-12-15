@@ -215,6 +215,25 @@ try{
     await until(()=>js("document.querySelector('#accounts').textContent.includes('Smoke Wallet')"),"Account name changed");
     assert.equal(await js("document.querySelector('#save').textContent.trim()"),"Add account");
     await screenshot("accounts-english");
+    // Exercise the actual local ExcelJS browser bundle under the new CSP.
+    const exchange=await js(`(async()=>{
+        const {openDatabase}=await import('/dist-web/storage/database.js');
+        const {createBackup}=await import('/dist-web/storage/backup.js');
+        const {createExcelWorkbook}=await import('/dist-web/storage/export-excel.js');
+        const {prepareExcelImport}=await import('/dist-web/storage/import-excel.js');
+        const db=await openDatabase();
+        try{
+            const backup=await createBackup(db);
+            const blob=await createExcelWorkbook(backup);
+            const result=await prepareExcelImport(await blob.arrayBuffer(),backup);
+            return {bytes:blob.size,rows:result.rows.length,duplicates:result.duplicates.size,newRows:result.newRows.length,conflicts:result.conflicts.size};
+        }finally{db.close();}
+    })()`);
+    assert.ok(exchange.bytes>0);
+    assert.equal(exchange.rows,1);
+    assert.equal(exchange.duplicates,1);
+    assert.equal(exchange.newRows,0);
+    assert.equal(exchange.conflicts,0);
     // Exercise the encrypted backup UI without downloading any synthetic secrets.
     const synthetic=await js(`(async()=>{
         const {openDatabase}=await import('/dist-web/storage/database.js');
