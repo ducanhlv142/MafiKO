@@ -70,8 +70,9 @@ try{
     await screenshot("dashboard-empty");
     await navigate("account-demo.html");
     await until(()=>js("!document.querySelector('#save').disabled"),"Account form not ready");
+    const beforeLanguageReload=await js("performance.timeOrigin");
     await change("#app-language","vi");
-    await until(()=>js("document.body.classList.contains('shell-ready') && !document.querySelector('#save').disabled && document.querySelector('#app-language').value==='vi'"),"Language did not reload");
+    await until(()=>js("performance.timeOrigin!=="+beforeLanguageReload+" && document.body?.dataset.boot==='ready' && !document.querySelector('#save').disabled && document.querySelector('#app-language').value==='vi'"),"Language did not reload");
     await change("#app-theme","light");
     assert.equal(await js("document.documentElement.dataset.theme"),"light");
     await change("#account-form [name=name]","Smoke Wallet");
