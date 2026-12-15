@@ -162,3 +162,6 @@ HTML lives in `frontend/pages/`, CSS in `frontend/styles/`, browser bootstrap sc
 
 ### MafiKO AI (experimental)
 Dashboard offers a consent-gated, aggregate-only manual ChatGPT handoff. `npm run ai:probe` is an optional local interactive proof of the official ChatGPT plan authorization contract; it sends one synthetic request only after consent. Direct in-app inference is not yet enabled. See [Module 30](docs/MODULE-30-AI.md).
+
+### MafiKO local account foundation
+Use the dashboard account panel to create or sign in to a local identity. Accounts persist in a separate SQLite registry outside the repository; the finance ledger is still browser-specific and is not yet protected by account login. Google/email and cloud sync are planned, not enabled. See [Module 27B](docs/MODULE-27B-ACCOUNTS.md).
