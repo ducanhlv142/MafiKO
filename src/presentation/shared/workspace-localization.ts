@@ -243,7 +243,7 @@ export function workspaceText(value:string, language:Language=currentLanguage())
 export function localizeStaticWorkspace(root:HTMLElement,language:Language):void {
     if(language!=="en")return;
     // Never run after controllers populate user data. Preserve native select values.
-    for(const option of root.querySelectorAll("option:not([value])"))option.value=option.value;
+    for(const option of root.querySelectorAll<HTMLOptionElement>("option:not([value])"))option.value=option.value;
     const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
     for(let node=walker.nextNode();node;node=walker.nextNode()){
         const parent=node.parentElement;
