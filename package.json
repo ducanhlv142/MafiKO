@@ -12,7 +12,9 @@
     "prestart": "npm run build",
     "start": "node scripts/serve.mjs",
     "check:security": "node scripts/security-smoke.mjs",
-    "audit:deps": "node scripts/dependency-audit.mjs"
+    "audit:deps": "node scripts/dependency-audit.mjs",
+    "package:mobile": "npm run build && node scripts/package-mobile.mjs",
+    "preview:mobile": "node scripts/mobile-preview.mjs"
   },
   "repository": {
     "type": "git",

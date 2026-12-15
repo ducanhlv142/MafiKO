@@ -77,16 +77,28 @@ if(nav&&header&&page){
     languageDialog.addEventListener("close",()=>{languageButton.setAttribute("aria-expanded","false");languageButton.focus();});
     header.append(mobile,crumb,search,quick,languageButton,
         selectControl("app-theme",say("Giao diện","Appearance"),[["system",say("Tự động","System")],["light",say("Sáng","Light")],["dark",say("Tối","Dark")]],readTheme(),v=>saveTheme(normalizeTheme(v))));
+    // Thumb-reachable mobile navigation. The sidebar still exposes every workspace.
+    const bottom=element("nav","mobile-tabs");bottom.id="mobile-tabs";bottom.setAttribute("aria-label",say("Điều hướng nhanh","Quick navigation"));
+    const tabLabels={home:say("Tổng quan","Overview"),accounts:say("Ví","Wallets"),transactions:say("Thu chi","Ledger"),budgets:say("Ngân sách","Budget")};
+    for(const key of ["home","accounts","transactions","budgets"] as const){
+        const entry=navigation.find(item=>item.key===key)!;
+        const link=navLink(entry,"mobile-tab");
+        link.querySelector("span")!.textContent=tabLabels[key];bottom.append(link);
+    }
+    const more=button(say("Thêm chức năng","More pages"),"menu","mobile-tab");more.id="mobile-more";
+    more.setAttribute("aria-controls","app-nav");more.setAttribute("aria-expanded","false");
+    more.append(element("span",undefined,say("Thêm","More")));bottom.append(more);document.body.append(bottom);
     const shade=element("button","nav-shade");shade.type="button";shade.tabIndex=-1;shade.setAttribute("aria-label",say("Đóng điều hướng","Close navigation"));shade.hidden=true;document.body.append(shade);
     function setNav(open:boolean,restore=false){
         shade.hidden=!open;
         document.body.classList.toggle("nav-open",open);mobile.setAttribute("aria-expanded",String(open));
-        workspace.inert=open;
+        workspace.inert=open;bottom.inert=open;more.setAttribute("aria-expanded",String(open));
         // Keep the visible disclosure control focused when opening. The first
         // Tab moves into the drawer; focus is never attempted on a hidden link.
         if(open||restore)mobile.focus({preventScroll:true});
     }
     mobile.onclick=()=>{const open=!document.body.classList.contains("nav-open");setNav(open,!open);};
+    more.onclick=()=>setNav(true);
     shade.onclick=()=>setNav(false,true);
     nav.addEventListener("click",e=>{if((e.target as Element).closest("a"))setNav(false);});
     const mobileMedia=matchMedia("(max-width: 900px)");

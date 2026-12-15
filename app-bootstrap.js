@@ -39,8 +39,9 @@ try {
         notice.hidden=false;notice.setAttribute("role","alert");notice.replaceChildren();
         const title=document.createElement("strong");title.textContent=english?"MafiKO could not start":"Không khởi động được MafiKO";
         const message=document.createElement("p");message.textContent=english?"JavaScript is missing or could not load. Stop the server, run npm run build (or npm start), then reload. Do not clear browser data.":"File JavaScript chưa được build hoặc không tải được. Dừng server, chạy npm run build (hoặc npm start), rồi tải lại. Không xóa dữ liệu trình duyệt.";
+        if(!["127.0.0.1","localhost","[::1]"].includes(location.hostname))message.textContent=english?"Reconnect to the installation website and repair the offline app shell. Do not clear browser data.":"Kết nối lại website cài đặt và sửa bộ ứng dụng ngoại tuyến. Không xóa dữ liệu trình duyệt.";
         const detail=document.createElement("code");detail.textContent=String(error instanceof Error?error.message:error);
-        const repair=document.createElement("a");repair.href="/offline-repair.html";repair.textContent=english?"Repair offline app shell (local server required)":"Sửa bộ ứng dụng ngoại tuyến (cần bật server local)";
+        const repair=document.createElement("a");repair.href="/offline-repair.html";repair.textContent=english?"Repair offline app shell (connection required)":"Sửa bộ ứng dụng ngoại tuyến (cần kết nối)";
         notice.append(title,message,detail,repair);
     }
     console.error("MafiKO startup:",error);

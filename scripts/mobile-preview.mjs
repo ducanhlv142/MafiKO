@@ -1,0 +1,10 @@
+import {createLocalServer} from "./serve.mjs";
+import {access} from "node:fs/promises";
+import {fileURLToPath} from "node:url";
+const assetRoot=fileURLToPath(new URL("../dist/mobile-deploy/public/",import.meta.url));
+await access(assetRoot+"sw.js");
+const port=Number(process.env.PORT??8081);
+if(!Number.isInteger(port)||port<1||port>65535)throw Error("Invalid PORT");
+const server=createLocalServer({assetRoot,workerAtRoot:true});
+server.on("error",error=>{console.error(error.message);process.exitCode=1;});
+server.listen(port,"127.0.0.1",()=>console.log("Static mobile package preview: http://127.0.0.1:"+port+"/index.html (separate test ledger)"));

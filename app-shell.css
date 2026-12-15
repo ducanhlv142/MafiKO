@@ -291,3 +291,23 @@ html[data-theme] .nav-link,html[data-theme] button,html[data-theme] .quick-creat
 @media(min-width:1151px){.planning-workspace{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr)}}
 
 .pwa-panel{margin:24px 0 8px;padding:14px 16px;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--ink);overflow-wrap:anywhere}.pwa-panel p{margin:6px 0;color:var(--muted)}.pwa-panel .actions{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.pwa-panel small{color:var(--muted)}.pwa-panel button{max-width:100%;white-space:normal}
+
+/* Module 23: mobile navigation and safe areas. */
+.mobile-tabs{display:none}
+@media(max-width:600px){
+ :root{--topbar:calc(62px + env(safe-area-inset-top,0px));--mobile-tabs-height:68px}
+ .shell-ready .app-header{padding-top:env(safe-area-inset-top,0px);padding-left:max(8px,env(safe-area-inset-left,0px));padding-right:max(8px,env(safe-area-inset-right,0px))}
+ .shell-ready main{padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px));padding-bottom:calc(var(--mobile-tabs-height) + env(safe-area-inset-bottom,0px) + 24px)}
+ .mobile-tabs{position:fixed;inset:auto 0 0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;padding:5px max(5px,env(safe-area-inset-right,0px)) calc(5px + env(safe-area-inset-bottom,0px)) max(5px,env(safe-area-inset-left,0px));min-height:var(--mobile-tabs-height);background:var(--surface);border-top:1px solid var(--border);z-index:29}
+ .mobile-tab{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;min-width:0;min-height:52px;padding:4px 1px;border:0;border-radius:10px;background:transparent;color:var(--muted);text-decoration:none;font-size:11px;font-weight:650;text-align:center;line-height:1.15;white-space:normal;overflow-wrap:anywhere}
+ .mobile-tab .ui-icon{width:21px;height:21px;flex-shrink:0}
+ .mobile-tab[aria-current="page"]{color:var(--accent);background:var(--accent-soft)}
+ .nav-open .mobile-tabs{visibility:hidden}
+ .shell-ready main input:not([type=checkbox]):not([type=radio]),.shell-ready main select,.shell-ready main textarea{font-size:16px;min-height:44px}
+ .shell-ready main button,.shell-ready main input[type=file]::file-selector-button{min-height:44px}
+ .shell-ready .app-header .icon-button,.shell-ready .app-header .language-trigger,.shell-ready .app-header .quick-create,.shell-ready .app-header .search-trigger{min-height:44px}
+ .app-nav{padding-bottom:calc(18px + env(safe-area-inset-bottom,0px))}
+ .pwa-panel .actions button{flex:1 1 120px}
+}
+@media(max-width:360px){.shell-ready .breadcrumb{display:none}.shell-ready .app-header{justify-content:space-between;gap:3px}.mobile-tab{font-size:10px}}
+@media(max-width:600px) and (max-height:450px) and (orientation:landscape){.mobile-tabs{position:static}.shell-ready main{padding-bottom:24px}}

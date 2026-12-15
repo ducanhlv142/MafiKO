@@ -56,7 +56,7 @@ async function launchChrome(){
         }
     }
 }
-let instance;
+let instance,mobileServer;
 let ws,seq=0;const pending=new Map(),exceptions=[];
 try{
     instance=await launchChrome();
@@ -79,9 +79,9 @@ try{
     await cdp("Page.enable");await cdp("Runtime.enable");
     const viewport=async(width,height,mobile=false)=>cdp("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile});
     const navigationMetrics=[];
-    const navigate=async(path)=>{
+    const navigate=async(path,base=origin)=>{
         const previous=await js("performance.timeOrigin");
-        await cdp("Page.navigate",{url:origin+"/"+path});
+        await cdp("Page.navigate",{url:base+"/"+path});
         await until(()=>js("location.pathname.endsWith("+JSON.stringify("/"+path)+") && document.readyState==='complete' && document.body.classList.contains('shell-ready') && document.body.dataset.boot==='ready' && performance.timeOrigin!=="+previous),"Page did not initialize: "+path);
         await delay(200);
         assert.equal(await js("document.querySelectorAll('#app-nav a[aria-current=page]').length"),1,path+" active navigation");
@@ -184,6 +184,19 @@ try{
     }
     await navigate("index.html");await until(()=>js("!document.querySelector('#result').hidden"),"Mobile dashboard unavailable");
     await screenshot("dashboard-dark-mobile");
+    assert.equal(await js("getComputedStyle(document.querySelector('#mobile-tabs')).display"),"grid");
+    assert.equal(await js("document.querySelectorAll('#mobile-tabs .mobile-tab').length"),5);
+    assert.ok(await js("Array.from(document.querySelectorAll('#mobile-tabs .mobile-tab')).every(e=>e.getBoundingClientRect().height>=44)"));
+    assert.equal(await js("document.querySelector('#mobile-tabs [aria-current=page]').getAttribute('href')"),"./index.html");
+    await click("#mobile-more");
+    await until(()=>js("document.querySelector('#mobile-tabs').inert && document.querySelector('#mobile-more').getAttribute('aria-expanded')==='true'"),"Mobile More did not open the drawer");
+    await js("document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}))");
+    assert.equal(await js("document.querySelector('#mobile-tabs').inert"),false);
+    const beforeMobileTab=await js("performance.timeOrigin");
+    await click('#mobile-tabs a[href="./account-demo.html"]');
+    await until(()=>js("location.pathname.endsWith('/account-demo.html')&&document.body?.dataset.boot==='ready'&&performance.timeOrigin!=="+beforeMobileTab),"Mobile wallet tab navigation failed");
+    assert.equal(await js("document.querySelector('#mobile-tabs [aria-current=page]').getAttribute('href')"),"./account-demo.html");
+    await navigate("index.html");
     assert.equal(await js("document.querySelector('#refresh').getAttribute('aria-label')"),"Tải lại");
     await click("#nav-toggle");await until(()=>js("getComputedStyle(document.querySelector('#app-nav')).visibility==='visible'"),"Mobile navigation did not open");
     assert.equal(await js("document.querySelector('#nav-toggle').getAttribute('aria-expanded')"),"true");
@@ -338,7 +351,7 @@ try{
     })()`);
     assert.equal(precache.names.length,1);
     for(const path of pages)assert.ok(precache.keys.includes("/"+path),path+" not precached");
-    assert.ok(precache.keys.includes("/node_modules/exceljs/dist/exceljs.min.js"));
+    assert.ok(precache.keys.includes("/dist-web/vendor/exceljs.min.js"));
     assert.ok(precache.keys.includes("/dist-web/storage/protected-backup.js"));
     assert.equal(precache.containsUserData,false);
     assert.equal(precache.manifest.display,"standalone");
@@ -443,8 +456,67 @@ try{
     await until(()=>js("(async()=>!!(await navigator.serviceWorker.getRegistration('/'))?.active)()"),"Shell not reinstalled",30000);
     await writeFile("ui-smoke/pwa-evidence.json",JSON.stringify({cachedAssets:precache.keys.length,pages:pages.length,offlineWrite:true,offlineExcelBytes:offlineExcel,updatedBalance:890000,badUpdateRejected:true,waitingUpdate:true,oldCacheRemoved:true,versionIsolation:true,repairPreservedData:true,financialDataInShell:false},null,2));
     console.log("PWA smoke PASS: all 12 pages offline, persisted expense, install manifest and icons, safe waiting update and old cache cleanup.");
+    // Use the exact exported static package, on a second origin. This is a
+    // browser emulation test, not a claim of real iOS/Android installation.
+    const encrypted=await js(`(async()=>{
+        const {openDatabase}=await import('/dist-web/storage/database.js');
+        const {createBackup}=await import('/dist-web/storage/backup.js');
+        const {protectBackup}=await import('/dist-web/storage/protected-backup.js');
+        const db=await openDatabase();try{return await protectBackup(JSON.stringify(await createBackup(db)),'mobile transfer smoke password');}finally{db.close();}
+    })()`);
+    mobileServer=createLocalServer({assetRoot:resolve("dist/mobile-deploy/public"),workerAtRoot:true});
+    mobileServer.listen(0,"127.0.0.1");await once(mobileServer,"listening");
+    const mobileOrigin="http://127.0.0.1:"+mobileServer.address().port;
+    assert.notEqual(mobileOrigin,origin);
+    for(const path of ["/package.json","/package-lock.json","/.git/config","/node_modules/exceljs/dist/exceljs.min.js","/dist-web/storage/backup.js.map","/backup.json"]){
+        const response=await fetch(mobileOrigin+path);assert.equal(response.status,404,path+" should not be distributed");await response.arrayBuffer();
+    }
+    const delivered=await fetch(mobileOrigin+"/sw.js");assert.equal(delivered.status,200);assert.match(delivered.headers.get("content-security-policy"),/frame-ancestors 'none'/);await delivered.arrayBuffer();
+    await viewport(320,640,true);
+    await navigate("index.html",mobileOrigin);
+    await js("localStorage.setItem('mafiko.preferences.language','en')");
+    await navigate("index.html",mobileOrigin);
+    await until(()=>js("!document.querySelector('#welcome').hidden"),"Separate mobile origin should begin with an empty ledger");
+    await until(()=>js("(async()=>!!(await navigator.serviceWorker.getRegistration('/'))?.active)()"),"Static package PWA install failed",30000);
+    for(const path of pages){
+        await navigate(path,mobileOrigin);
+        const widths=await js("({viewport:document.documentElement.clientWidth,body:document.documentElement.scrollWidth})");
+        assert.ok(widths.body<=widths.viewport+2,path+" narrow mobile overflow "+JSON.stringify(widths));
+        assert.equal(await js("getComputedStyle(document.querySelector('#mobile-tabs')).display"),"grid");
+    }
+    await navigate("account-demo.html",mobileOrigin);
+    await until(()=>js("!document.querySelector('#save').disabled"),"Mobile restore form not ready");
+    await js("(()=>{const data=new DataTransfer();data.items.add(new File(["+JSON.stringify(encrypted)+"],'mobile-transfer.json',{type:'application/json'}));const input=document.querySelector('#backup-file');input.files=data.files;input.dispatchEvent(new Event('change'));})()");
+    await until(()=>js("!document.querySelector('#unlock-panel').hidden"),"Mobile encrypted backup not detected");
+    await change("#unlock-password","mobile transfer smoke password");await click("#unlock-backup");
+    await until(()=>js("!document.querySelector('#restore-backup').disabled"),"Mobile backup preview failed");
+    await js("window.confirm=()=>true;document.querySelector('#restore-backup').click()");
+    await until(()=>js("document.querySelector('#restore-preview').textContent==='Ledger restored.'"),"Mobile encrypted restore failed");
+    await until(()=>js("document.querySelector('.wallet-value')?.textContent.includes('890')"),"Mobile restored wallet missing");
+    await screenshot("mobile-restored-wallet");
+    await cdp("Network.emulateNetworkConditions",{offline:true,latency:0,downloadThroughput:0,uploadThroughput:0});
+    await navigate("transactions.html",mobileOrigin);
+    await until(()=>js("!document.querySelector('#save').disabled"),"Packaged mobile offline ledger not ready");
+    await change("#entry-category","food");await change("#entry [name=amount]","1000");await change("#entry [name=note]","Mobile-only expense");
+    await click("#save");
+    await until(()=>js("document.querySelector('#history').textContent.includes('Mobile-only expense')"),"Mobile offline write failed");
+    await navigate("index.html",mobileOrigin);
+    await until(()=>js("!document.querySelector('#result').hidden"),"Mobile dashboard not ready");
+    assert.match(await js("document.querySelector('#worth').textContent"),/889[.,\s]000/);
+    await screenshot("mobile-pwa-offline-320");
+    await cdp("Network.emulateNetworkConditions",{offline:false,latency:0,downloadThroughput:-1,uploadThroughput:-1});
+    await viewport(844,390,true);await navigate("index.html",mobileOrigin);
+    const landscape=await js("({viewport:document.documentElement.clientWidth,body:document.documentElement.scrollWidth})");
+    assert.ok(landscape.body<=landscape.viewport+2,"Landscape overflow "+JSON.stringify(landscape));
+    await screenshot("mobile-landscape");
+    await navigate("index.html",origin);
+    await until(()=>js("!document.querySelector('#result').hidden"),"Original desktop ledger not ready");
+    assert.match(await js("document.querySelector('#worth').textContent"),/890[.,\s]000/);
+    await viewport(1440,900);assert.equal(await js("getComputedStyle(document.querySelector('#mobile-tabs')).display"),"none");
+    await writeFile("ui-smoke/mobile-evidence.json",JSON.stringify({narrowWidth:320,portraitWidth:390,landscapeWidth:844,allPagesNarrow:true,staticPackageOffline:true,encryptedTransfer:true,sourceBalance:890000,mobileBalance:889000,originIsolation:true,realDevice:false},null,2));
+    console.log("Mobile package smoke PASS: 320/390px portrait, landscape, isolated origin, encrypted restore, offline expense, original ledger unchanged.");
     assert.deepEqual(exceptions,[],"Uncaught browser exceptions");
     console.log("Browser smoke PASS: 12 pages at desktop and mobile, real account/expense, dashboard, navigation, search, themes and reduced motion.");
 }finally{
-    ws?.close();await stopChrome(instance);server.close();
+    ws?.close();await stopChrome(instance);mobileServer?.close();server.close();
 }

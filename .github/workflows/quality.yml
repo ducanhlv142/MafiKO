@@ -22,6 +22,8 @@ jobs:
         run: npm run check:security
       - name: Dependency advisory report
         run: npm run audit:deps
+      - name: Build static mobile package
+        run: node scripts/package-mobile.mjs
       - name: Real browser smoke test
         run: node scripts/browser-smoke.mjs
       - name: Upload UI previews (synthetic test data)
@@ -31,3 +33,9 @@ jobs:
           name: mafiko-ui-smoke
           path: ui-smoke/
           if-no-files-found: ignore
+      - name: Upload mobile PWA package (static assets only)
+        uses: actions/upload-artifact@v4
+        with:
+          name: mafiko-mobile-pwa
+          path: dist/mobile-deploy/
+          if-no-files-found: error
