@@ -3,7 +3,7 @@ type Profile={id:string;handle:string;createdAt:number;provider:"local"|"google"
 type AccountSession={active:false}|{active:true;user:Profile;csrf:string;expiresAt:number};
 type SessionInfo={ref:string;current:boolean;expiresAt:number;idleExpiresAt:number};
 type ResponseData={sessions?:SessionInfo[];apiVersion:1;session:AccountSession;error?:string;providers?:{local:boolean;google:boolean;email:boolean};authorizationUrl?:string};
-export function initAccountPanel(language:"vi"|"en"){
+export function initAccountPanel(language:"vi"|"en",options:{sharedWorkspace?:boolean}={}){
     const main=document.querySelector("main");if(!main)return;
     const say=(vi:string,en:string)=>language==="en"?en:vi;
     const panel=document.createElement("section");panel.className="pwa-panel";panel.id="identity-panel";
@@ -43,7 +43,7 @@ export function initAccountPanel(language:"vi"|"en"){
     security.prepend(securityTitle);security.append(list,changeForm);
     let enabled={google:false,email:false};
     let current:AccountSession={active:false},busy=false;
-    const shared=mountSharedLedger(security,language,()=>current);
+    const shared=mountSharedLedger(security,language,()=>current,options.sharedWorkspace===true);
     function controls(){
         google.disabled=busy||current.active||!enabled.google;email.disabled=busy||current.active||!enabled.email;
         google.textContent=enabled.google?say("Tiếp tục với Google","Continue with Google"):say("Google — chưa cấu hình","Google — not configured");
@@ -54,7 +54,7 @@ export function initAccountPanel(language:"vi"|"en"){
         for(const item of [cloudEmail,cloudCode,sendCode,verifyCode,listButton,revokeButton,changeButton,oldPassword,newPassword,confirmPassword])item.disabled=busy;
         for(const item of list.querySelectorAll("button"))item.disabled=busy;
     }
-    function render(session:AccountSession){current=session;shared.reset();form.hidden=session.active;logout.hidden=!session.active;status.dataset.state=session.active?"active":"inactive";controls();status.textContent=session.active?say("Đã đăng nhập: ","Signed in: ")+session.user.handle+" ("+session.user.provider+")":say("Chưa đăng nhập. Có thể tiếp tục dùng sổ ngoại tuyến.","Not signed in. You can still use the offline ledger.");}
+    function render(session:AccountSession){current=session;shared.reset();if(options.sharedWorkspace&&session.active)shared.load();form.hidden=session.active;logout.hidden=!session.active;status.dataset.state=session.active?"active":"inactive";controls();status.textContent=session.active?say("Đã đăng nhập: ","Signed in: ")+session.user.handle+" ("+session.user.provider+")":say("Chưa đăng nhập. Có thể tiếp tục dùng sổ ngoại tuyến.","Not signed in. You can still use the offline ledger.");}
     async function api(path:string,input?:object,csrf?:string):Promise<ResponseData>{
         const res=await fetch("/api/v1/account/"+path,{method:input?"POST":"GET",headers:{"X-MafiKO-Client":"1",...(input?{"Content-Type":"application/json"}:{}),...(csrf?{"X-MafiKO-Account-CSRF":csrf}:{})},credentials:"same-origin",cache:"no-store",redirect:"error",signal:AbortSignal.timeout(30000),...(input?{body:JSON.stringify(input)}:{})});
         if(!res.headers.get("content-type")?.startsWith("application/json"))throw Error("UNAVAILABLE");
@@ -116,6 +116,6 @@ export function initAccountPanel(language:"vi"|"en"){
     register.onclick=()=>authenticate("register");
     logout.onclick=()=>void run(async()=>{if(!current.active){render((await api("status")).session);return;}render((await api("logout",{},current.csrf)).session);});
     panel.append(heading,notice,status,form,actions,cloudForm,security);main.prepend(panel);
-    if(location.protocol==="http:"&&location.hostname==="127.0.0.1"){status.textContent=say("Kiểm tra backend tài khoản local để bắt đầu.","Check the local account backend to begin.");const url=new URL(location.href);const result=url.searchParams.get("account");if(result==="connected"||result==="failed"){url.searchParams.delete("account");history.replaceState(history.state,"",url);void run(async()=>{await refresh();if(result==="failed"&&!current.active)status.textContent=say("Không xác thực được Google. Hãy thử lại.","Google authentication failed. Try again.");});}}
+    if(location.protocol==="http:"&&location.hostname==="127.0.0.1"){status.textContent=say("Kiểm tra backend tài khoản local để bắt đầu.","Check the local account backend to begin.");const url=new URL(location.href);const result=url.searchParams.get("account");if(result==="connected"||result==="failed"){url.searchParams.delete("account");history.replaceState(history.state,"",url);void run(async()=>{await refresh();if(result==="failed"&&!current.active)status.textContent=say("Không xác thực được Google. Hãy thử lại.","Google authentication failed. Try again.");});}else if(options.sharedWorkspace)void run(refresh);}
     else{check.disabled=true;status.textContent=say("Bản web tĩnh chưa có backend tài khoản. Sổ ngoại tuyến vẫn dùng được.","Static build has no account backend yet. Offline ledger remains usable.");}
 }
