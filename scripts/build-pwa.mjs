@@ -32,6 +32,7 @@ function icon(size,maskable=false){
 }
 async function files(dir,prefix){const out=[];for(const e of await readdir(dir,{withFileTypes:true})){if(e.name==="pwa")continue;const name=prefix+"/"+e.name;if(e.isDirectory())out.push(...await files(resolve(dir,e.name),name));else if(e.isFile()&&e.name.endsWith(".js"))out.push(name);}return out;}
 await rm(pwa,{recursive:true,force:true});await mkdir(pwa,{recursive:true});
+await writeFile(resolve(dist,"package.json"),JSON.stringify({type:"module"})+"\n");
 await mkdir(resolve(dist,"vendor"),{recursive:true});
 await copyFile(resolve(root,"node_modules/exceljs/dist/exceljs.min.js"),resolve(dist,"vendor/exceljs.min.js"));
 await writeFile(resolve(pwa,"icon-192.png"),icon(192));await writeFile(resolve(pwa,"icon-512.png"),icon(512));await writeFile(resolve(pwa,"icon-maskable.png"),icon(512,true));
