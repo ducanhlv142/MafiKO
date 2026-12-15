@@ -1,3 +1,4 @@
+import {mountSharedLedger} from "./shared-ledger-panel.js";
 type Profile={id:string;handle:string;createdAt:number;provider:"local"|"google"|"email";issuer?:string};
 type AccountSession={active:false}|{active:true;user:Profile;csrf:string;expiresAt:number};
 type SessionInfo={ref:string;current:boolean;expiresAt:number;idleExpiresAt:number};
@@ -7,7 +8,7 @@ export function initAccountPanel(language:"vi"|"en"){
     const say=(vi:string,en:string)=>language==="en"?en:vi;
     const panel=document.createElement("section");panel.className="pwa-panel";panel.id="identity-panel";
     const heading=document.createElement("h2");heading.textContent=say("Tài khoản MafiKO","MafiKO account");
-    const notice=document.createElement("p");notice.textContent=say("Giai đoạn nền tảng: tài khoản local được dùng chung qua các trình duyệt kết nối cùng server PC. Sổ tài chính vẫn riêng từng trình duyệt, chưa gắn vào tài khoản. Đăng xuất không khóa sổ hiện tại. Không tải dữ liệu lên cloud.","Foundation stage: local accounts are shared by browsers using the same PC server. The ledger is still browser-specific and not bound to the account. Signing out does not lock the existing ledger. No cloud upload.");
+    const notice=document.createElement("p");notice.textContent=say("Sổ chung SQLite thử nghiệm được gắn với tài khoản. Các trang nghiệp vụ cũ vẫn sử dụng sổ riêng từng trình duyệt. Đăng xuất không khóa sổ IndexedDB cũ. Không tự tải dữ liệu lên cloud.","Experimental shared SQLite snapshots are account-bound. Existing finance pages still use browser-specific ledgers. Signing out does not lock the legacy IndexedDB ledger. No automatic cloud upload.");
     const status=document.createElement("p");status.id="identity-status";status.setAttribute("role","status");
     const form=document.createElement("form");form.autocomplete="on";form.hidden=true;
     const field=(id:string,label:string,type:string,auto:string)=>{const wrap=document.createElement("label");wrap.textContent=label;const input=document.createElement("input");input.id=id;input.type=type;input.setAttribute("autocomplete",auto);input.required=true;wrap.append(input);form.append(wrap);return input;};
@@ -42,6 +43,7 @@ export function initAccountPanel(language:"vi"|"en"){
     security.prepend(securityTitle);security.append(list,changeForm);
     let enabled={google:false,email:false};
     let current:AccountSession={active:false},busy=false;
+    const shared=mountSharedLedger(security,language,()=>current);
     function controls(){
         google.disabled=busy||current.active||!enabled.google;email.disabled=busy||current.active||!enabled.email;
         google.textContent=enabled.google?say("Tiếp tục với Google","Continue with Google"):say("Google — chưa cấu hình","Google — not configured");
@@ -52,7 +54,7 @@ export function initAccountPanel(language:"vi"|"en"){
         for(const item of [cloudEmail,cloudCode,sendCode,verifyCode,listButton,revokeButton,changeButton,oldPassword,newPassword,confirmPassword])item.disabled=busy;
         for(const item of list.querySelectorAll("button"))item.disabled=busy;
     }
-    function render(session:AccountSession){current=session;form.hidden=session.active;logout.hidden=!session.active;status.dataset.state=session.active?"active":"inactive";controls();status.textContent=session.active?say("Đã đăng nhập: ","Signed in: ")+session.user.handle+" ("+session.user.provider+")":say("Chưa đăng nhập. Có thể tiếp tục dùng sổ ngoại tuyến.","Not signed in. You can still use the offline ledger.");}
+    function render(session:AccountSession){current=session;shared.reset();form.hidden=session.active;logout.hidden=!session.active;status.dataset.state=session.active?"active":"inactive";controls();status.textContent=session.active?say("Đã đăng nhập: ","Signed in: ")+session.user.handle+" ("+session.user.provider+")":say("Chưa đăng nhập. Có thể tiếp tục dùng sổ ngoại tuyến.","Not signed in. You can still use the offline ledger.");}
     async function api(path:string,input?:object,csrf?:string):Promise<ResponseData>{
         const res=await fetch("/api/v1/account/"+path,{method:input?"POST":"GET",headers:{"X-MafiKO-Client":"1",...(input?{"Content-Type":"application/json"}:{}),...(csrf?{"X-MafiKO-Account-CSRF":csrf}:{})},credentials:"same-origin",cache:"no-store",redirect:"error",signal:AbortSignal.timeout(30000),...(input?{body:JSON.stringify(input)}:{})});
         if(!res.headers.get("content-type")?.startsWith("application/json"))throw Error("UNAVAILABLE");
@@ -62,10 +64,11 @@ export function initAccountPanel(language:"vi"|"en"){
         return data;
     }
     async function run(fn:()=>Promise<void>){
-        if(busy)return;busy=true;for(const item of [login,register,check,logout,handle,password])item.disabled=true;controls();
+        if(busy)return;shared.reset();busy=true;for(const item of [login,register,check,logout,handle,password])item.disabled=true;controls();
         try{await fn();}catch(error){
             const code=error instanceof Error?error.message:"UNAVAILABLE";
             const messages:Record<string,string>={ACCOUNT_REQUIRED:say("Phiên đã hết hạn. Kiểm tra tài khoản hoặc đăng nhập lại.","Session expired. Check account or sign in again."),PASSWORD_UNCHANGED:say("Mật khẩu mới phải khác mật khẩu hiện tại.","New password must differ from the current password."),CREDENTIAL_CONFLICT:say("Mật khẩu đã thay đổi ở phiên khác. Đăng nhập lại.","Password changed in another session. Sign in again."),LOGIN_FAILED:say("Tên đăng nhập hoặc mật khẩu không đúng.","Incorrect username or password."),HANDLE_UNAVAILABLE:say("Tên này đã được sử dụng.","Username unavailable."),INVALID_CREDENTIALS:say("Kiểm tra tên đăng nhập và mật khẩu.","Check username and password."),TRY_LATER:say("Quá nhiều lần thử, thử lại sau một phút.","Too many attempts, retry in a minute."),ACCOUNT_DISABLED:say("Backend tài khoản chưa bật trên bản này.","Account backend is not enabled in this build.")};
+            if(code==="ACCOUNT_REQUIRED"){current={active:false};shared.reset();}
             cloudCode.value="";status.dataset.state="error";status.textContent=messages[code]??say("Không truy cập được backend tài khoản. Sổ hiện tại không bị thay đổi.","Account backend unavailable. Existing ledger is unchanged.");
         }finally{password.value="";clearSecrets();busy=false;for(const item of [login,register,check,logout,handle,password])item.disabled=false;controls();}
     }

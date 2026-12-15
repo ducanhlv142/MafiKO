@@ -171,3 +171,6 @@ Module 27C adds a configurable Supabase Auth PC prototype. Cloud identities do n
 
 ### Account security (Module 27D)
 Manage sessions and change a local password from the Dashboard account panel. Password changes revoke all local sessions for that identity. Account ownership is not yet bound to the browser ledger. See [account security](docs/MODULE-27D-ACCOUNT-SECURITY.md).
+
+### Shared PC ledger (Module 28B)
+The account panel offers a one-time read-only SQLite snapshot shared across browsers on the same PC. Legacy finance pages remain browser-local; no automatic sync or overwrite. See [SQLite finance foundation](docs/MODULE-28B-SQLITE-FINANCE.md).
