@@ -4,6 +4,7 @@ import {mkdtemp,rm} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {once} from "node:events";
+import {request} from "node:http";
 import {createLocalServer} from "./serve.mjs";
 import {cloudConfig,createCloudAuth} from "../runtime/accounts/cloud-auth.mjs";
 const config={url:"https://abcdefghijklmnopqrst.supabase.co",key:"sb_publishable_synthetic_mock"};
@@ -34,7 +35,13 @@ async function api(path,{input,cookie,csrf,headers={}}={}){
     const text=await r.text();return {status:r.status,data:r.headers.get("content-type")?.startsWith("application/json")?JSON.parse(text):undefined,cookies:r.headers.getSetCookie()};
 }
 const cookieOf=r=>r.cookies[0].split(";")[0];
-const callback=(url,cookie,extra={})=>fetch(url,{redirect:"manual",headers:{"Sec-Fetch-Site":"cross-site","Sec-Fetch-Mode":"navigate","Sec-Fetch-Dest":"document",...(cookie?{Cookie:cookie}:{}),...extra}});
+// Undici fetch sets Sec-Fetch-Mode=cors even when given a navigate header.
+// Use raw HTTP to exercise the exact top-level navigation contract.
+const callback=(url,cookie,extra={})=>new Promise((resolve,reject)=>{
+    const req=request(url,{headers:{"Sec-Fetch-Site":"cross-site","Sec-Fetch-Mode":"navigate","Sec-Fetch-Dest":"document",...(cookie?{Cookie:cookie}:{}),...extra}},res=>{
+        res.resume();res.on("end",()=>resolve({status:res.statusCode,headers:{get:key=>res.headers[key],getSetCookie:()=>res.headers["set-cookie"]??[]}}));
+    });req.on("error",reject);req.end();
+});
 try{
     assert.deepEqual((await api("status")).data.providers,{local:true,google:true,email:true});
     assert.equal((await api("cloud/google",{input:{},headers:{Origin:"https://evil.test"}})).status,403);
