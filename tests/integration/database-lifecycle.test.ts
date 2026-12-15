@@ -51,7 +51,7 @@ function records(db:IDBDatabase,name:string):Promise<unknown[]>{
     });
 }
 let db:IDBDatabase|undefined,legacy:IDBDatabase|undefined;
-beforeEach(()=>vi.stubGlobal("indexedDB",new IDBFactory()));
+beforeEach(()=>{vi.stubGlobal("indexedDB",new IDBFactory());});
 afterEach(()=>{db?.close();legacy?.close();db=legacy=undefined;vi.restoreAllMocks();vi.unstubAllGlobals();});
 describe("Physical database lifecycle",()=>{
     it.each([1,2,3,4,5,6,7,8,9,10,11])("opens shipped v%i with every existing record preserved",async version=>{
