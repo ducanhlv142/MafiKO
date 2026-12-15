@@ -245,6 +245,14 @@ try{
     await js("window.confirm=()=>true;document.querySelector('#shared-ledger-initialize').click()");
     await until(()=>js("document.querySelector('#shared-ledger-status').dataset.state==='ready'"),"Shared ledger initialization failed");
     assert.match(await js("document.querySelector('#shared-ledger-summary').textContent"),/900000 VND/);
+    await until(()=>js("!document.querySelector('#shared-ledger-editor').hidden"),"Shared editor missing");
+    await change("#shared-command-type","transaction.create");
+    await change("#shared-command-kind","expense");await change("#shared-command-category","food");
+    await change("#shared-command-amount","10000");await change("#shared-command-note","SQLite-only expense");
+    await js("window.confirm=()=>true;document.querySelector('#shared-command-submit').click()");
+    await until(()=>js("document.querySelector('#shared-ledger-status').dataset.revision==='2'"),"Shared SQLite write failed");
+    assert.match(await js("document.querySelector('#shared-ledger-summary').textContent"),/890000 VND/);
+    assert.match(await js("document.querySelector('#worth').textContent"),/900[.,\s]000/);
     await screenshot("account-shared-ledger");
     await click("#identity-logout");
     await until(()=>js("document.querySelector('#identity-status').dataset.state==='inactive'"),"Shared ledger logout failed");

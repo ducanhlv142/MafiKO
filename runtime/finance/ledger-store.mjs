@@ -1,4 +1,4 @@
-import {createHash} from "node:crypto";
+import {createHash,randomUUID} from "node:crypto";
 import {mkdir,open} from "node:fs/promises";
 import {join} from "node:path";
 import {homedir} from "node:os";
@@ -10,8 +10,8 @@ function ownerParts(owner){
     return [owner.issuer,owner.subject];
 }
 export async function openLedgerStore(dir){
-    const [{DatabaseSync},{parseBackup},{inspectFinanceIntegrity},{buildFinanceOverview},{BACKUP_STORES}]=await Promise.all([
-        import("node:sqlite"),import("../../dist-web/storage/restore.js"),import("../../dist-web/storage/integrity.js"),import("../../dist-web/domain/finance/finance-overview.js"),import("../../dist-web/storage/backup.js")
+    const [{DatabaseSync},{parseBackup},{inspectFinanceIntegrity},{buildFinanceOverview},{BACKUP_STORES},{applySharedCommand},{DomainError}]=await Promise.all([
+        import("node:sqlite"),import("../../dist-web/storage/restore.js"),import("../../dist-web/storage/integrity.js"),import("../../dist-web/domain/finance/finance-overview.js"),import("../../dist-web/storage/backup.js"),import("../../dist-web/application/commands/shared-ledger-command.js"),import("../../dist-web/domain/finance/errors.js")
     ]);
     await mkdir(dir,{recursive:true,mode:0o700});
     const file=join(dir,"finance.sqlite"),handle=await open(file,"a",0o600);await handle.close();
@@ -32,6 +32,7 @@ export async function openLedgerStore(dir){
     }catch(error){try{db.exec("ROLLBACK;");}catch{}db.close();throw error;}
     const lookup=db.prepare("SELECT revision,payload,digest,updated_at FROM ledgers WHERE issuer=? AND subject=?");
     const insert=db.prepare("INSERT INTO ledgers(issuer,subject,revision,payload,digest,updated_at) VALUES (?,?,1,?,?,?)");
+    const update=db.prepare("UPDATE ledgers SET revision=?,payload=?,digest=?,updated_at=? WHERE issuer=? AND subject=? AND revision=?");
     function validated(input){
         try{
             if(!input||input.formatVersion!==9)throw Error("Expected backup v9");
@@ -62,6 +63,26 @@ export async function openLedgerStore(dir){
                 db.exec("COMMIT;");return result;
             }catch(error){db.exec("ROLLBACK;");throw error;}
         },
+        command(owner,expectedRevision,input){
+            const parts=ownerParts(owner);
+            if(!Number.isSafeInteger(expectedRevision)||expectedRevision<1)throw new AccountError(400,"INVALID_REVISION");
+            db.exec("BEGIN IMMEDIATE;");
+            try{
+                const row=lookup.get(...parts);
+                if(!row)throw new AccountError(404,"LEDGER_NOT_INITIALIZED");
+                if(row.revision!==expectedRevision)throw new AccountError(409,"LEDGER_CONFLICT");
+                const current=view(row,true).backup,date=new Date(),at=date.toISOString();
+                const maxDate=[date.getFullYear(),String(date.getMonth()+1).padStart(2,"0"),String(date.getDate()).padStart(2,"0")].join("-");
+                let next;
+                try{next=applySharedCommand(current,input,{at,maxDate,id:randomUUID});}
+                catch(error){if(error instanceof DomainError)throw new AccountError(400,error.code);throw error;}
+                const payload=JSON.stringify(validated(next)),revision=row.revision+1;
+                if(!Number.isSafeInteger(revision))throw new AccountError(409,"LEDGER_CONFLICT");
+                if(update.run(revision,payload,digest(payload),at,...parts,row.revision).changes!==1)throw new AccountError(409,"LEDGER_CONFLICT");
+                const result=view(lookup.get(...parts),true);
+                db.exec("COMMIT;");return result;
+            }catch(error){db.exec("ROLLBACK;");throw error;}
+        },
         close(){db.close();}
     };
 }
@@ -72,6 +93,7 @@ export function createLedgerService({dir=join(homedir(),".mafiko","finance")}={}
     return {
         async read(authorize,full){authorize();const db=await opened();if(closed)throw new AccountError(503,"LEDGER_UNAVAILABLE");return db.read(authorize(),full);},
         async initialize(authorize,backup){authorize();const db=await opened();if(closed)throw new AccountError(503,"LEDGER_UNAVAILABLE");return db.initialize(authorize(),backup);},
+        async command(authorize,revision,input){authorize();const db=await opened();if(closed)throw new AccountError(503,"LEDGER_UNAVAILABLE");return db.command(authorize(),revision,input);},
         async close(){closed=true;if(store)(await store.catch(()=>undefined))?.close();}
     };
 }

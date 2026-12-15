@@ -174,3 +174,6 @@ Manage sessions and change a local password from the Dashboard account panel. Pa
 
 ### Shared PC ledger (Module 28B)
 The account panel offers a one-time read-only SQLite snapshot shared across browsers on the same PC. Legacy finance pages remain browser-local; no automatic sync or overwrite. See [SQLite finance foundation](docs/MODULE-28B-SQLITE-FINANCE.md).
+
+### Editable shared ledger (Module 28B.2)
+The shared account panel now supports basic account and ordinary transaction commands with server-side audit and revision protection. Existing browser-local pages remain separate; see [scope](docs/MODULE-28B2-SQLITE-COMMANDS.md).
