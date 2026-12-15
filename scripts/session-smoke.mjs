@@ -31,7 +31,9 @@ for(const s of [server,other]){s.listen(0,"127.0.0.1");await once(s,"listening")
 const origin="http://127.0.0.1:"+server.address().port,otherOrigin="http://127.0.0.1:"+other.address().port;
 async function send(path,{method="GET",cookie,csrf,body,base=origin,headers={}}={}){
     const res=await fetch(base+"/api/v1/session"+path,{method,redirect:"error",headers:{"X-MafiKO-Client":"1",...(method==="POST"?{Origin:base,"Content-Type":"application/json"}:{}),...(cookie?{Cookie:cookie}:{}),...(csrf?{"X-MafiKO-CSRF":csrf}:{}),...headers},...(method==="POST"?{body:body??"{}"}:{})});
-    return {status:res.status,headers:res.headers,data:await res.json()};
+    const text=await res.text();
+    const data=res.headers.get("content-type")?.startsWith("application/json")?JSON.parse(text):undefined;
+    return {status:res.status,headers:res.headers,data};
 }
 try{
     assert.equal((await send("")).data.session.active,false);
