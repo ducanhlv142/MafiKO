@@ -1,3 +1,4 @@
+import {createInteractiveAi} from "../runtime/ai-interactive.mjs";
 import {sourcePath} from "./frontend-layout.mjs";
 import {spawn} from "node:child_process";
 import {handleLocalApi} from "../runtime/local-api.mjs";
@@ -19,10 +20,11 @@ export const securityHeaders={
     "Permissions-Policy":"camera=(), microphone=(), geolocation=(), payment=(), usb=()",
     "Cross-Origin-Resource-Policy":"same-origin",
 };
-export function createLocalServer({assetRoot=root,workerAtRoot=false,enableApi=!workerAtRoot}={}){
+export function createLocalServer({assetRoot=root,workerAtRoot=false,enableApi=!workerAtRoot,enableAi=false,aiOptions={}}={}){
     const root=resolve(assetRoot);
     const sessions=createSessionStore();
-    return createServer({requestTimeout:15000,headersTimeout:10000,maxHeaderSize:8192},async(req,res)=>{
+    const ai=enableApi&&enableAi?createInteractiveAi({...aiOptions,sessions}):undefined;
+    const server=createServer({requestTimeout:15000,headersTimeout:10000,maxHeaderSize:8192},async(req,res)=>{
         for(const [key,value] of Object.entries(securityHeaders))res.setHeader(key,value);
         res.setHeader("Cache-Control","no-store");
         try{
@@ -36,7 +38,7 @@ export function createLocalServer({assetRoot=root,workerAtRoot=false,enableApi=!
                 res.writeHead(404).end("Not found");return;
             }
             const url=new URL(req.url,"http://127.0.0.1");
-            if(enableApi&&url.pathname.startsWith("/api/")){await handleLocalApi(req,res,url,canonical,sessions);return;}
+            if(enableApi&&url.pathname.startsWith("/api/")){await handleLocalApi(req,res,url,canonical,sessions,ai);return;}
             if(req.method!=="GET"&&req.method!=="HEAD"){res.writeHead(405,{Allow:"GET, HEAD"}).end();return;}
             const name=decodeURIComponent(url.pathname==="/"?"/index.html":url.pathname).slice(1);
 
@@ -64,6 +66,7 @@ export function createLocalServer({assetRoot=root,workerAtRoot=false,enableApi=!
             res.end(req.method==="HEAD"?undefined:content);
         }catch{res.writeHead(404).end("Not found");}
     });
+    server.on("close",()=>{void ai?.close();});return server;
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
     try{
@@ -72,7 +75,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).hr
         await access(resolve(root,"dist-web/pwa/sw.js"));
         const port=Number(process.env.PORT??8000);
         if(!Number.isInteger(port)||port<1||port>65535)throw new Error("Invalid PORT");
-        const server=createLocalServer();
+        const server=createLocalServer({enableAi:process.argv.includes("--experimental-ai")});
         server.on("error",error=>{console.error("MafiKO: "+error.message+" (stop the old server first)");process.exitCode=1;});
         server.listen(port,"127.0.0.1",()=>{
             const url="http://127.0.0.1:"+port;
