@@ -25,6 +25,8 @@ try {
     await import(controller);
     document.body.dataset.boot="ready";
     if(notice)notice.hidden=true;
+    // Optional app shell support must never prevent finance controllers from starting.
+    void import("./pwa-client.js").then(m=>m.initPwa(bootLang)).catch(error=>console.warn("MafiKO offline setup:",error));
 } catch(error) {
     document.body.dataset.boot="failed";
     document.documentElement.lang=bootLang;
