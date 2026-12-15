@@ -160,7 +160,7 @@ async function start() {
 
             transferForm.reset();
             transferDate.value = today();
-            status.textContent = `Đã chuyển từ ${source.name} sang ${target.name}.`;
+            status.textContent = uiText(`Đã chuyển từ ${source.name} sang ${target.name}.`, `Transferred from ${source.name} to ${target.name}.`);
             await refresh().catch(reportReadError);
         } catch (error) {
             status.textContent = error instanceof Error ? localizedError(error) : uiText("Không lưu được.","Save failed.");
@@ -189,7 +189,7 @@ async function start() {
             formatMoney(amount, account.currency);
 
         reportTotals.textContent =
-            `Thu: ${money(summary.income)} · Chi: ${money(summary.expense)} · ` +
+            uiText(`Thu: ${money(summary.income)} · Chi: ${money(summary.expense)} · `, `Income: ${money(summary.income)} · Expenses: ${money(summary.expense)} · `) +
             uiText(`Chênh lệch: ${money(summary.net)}`,`Net: ${money(summary.net)}`);
 
         const sorted = [...summary.expenseByCategory].sort((a, b) => b[1] - a[1]);
@@ -575,7 +575,7 @@ async function start() {
 
         const money = (n: number) => formatMoney(n, account.currency);
 
-        balance.textContent = `${isCard ? uiText("Dư nợ","Debt") : "Số dư"}: ${money(current)}`;
+        balance.textContent = `${isCard ? uiText("Dư nợ","Debt") : uiText("Số dư","Balance")}: ${money(current)}`;
         historyList.replaceChildren();
 
         const rows: {
@@ -659,9 +659,9 @@ async function start() {
                 text:
                     `${label} · ${money(movement)} · ` +
                     `${loan.counterparty} · ` +
-                    `Gốc: ${money(payment.principalMinor)} · ` +
-                    `Lãi: ${money(payment.interestMinor)} · ` +
-                    `Phí: ${money(payment.feeMinor)}`,
+                    uiText(`Gốc: ${money(payment.principalMinor)} · `, `Principal: ${money(payment.principalMinor)} · `) +
+                    uiText(`Lãi: ${money(payment.interestMinor)} · `, `Interest: ${money(payment.interestMinor)} · `) +
+                    uiText(`Phí: ${money(payment.feeMinor)}`, `Fees: ${money(payment.feeMinor)}`),
             });
         }
 
@@ -686,7 +686,7 @@ async function start() {
                 date: plan.startDate,
 
                 text:
-                    `Mở sổ tiết kiệm · ` +
+                    uiText("Mở sổ tiết kiệm · ", "Savings plan opened · ") +
                     `${money(movement)} · ` +
                     plan.name,
             });
@@ -725,7 +725,7 @@ async function start() {
 
             const detail =
                 movement.kind === "interestCapitalized"
-                    ? `${money(movement.amountMinor)} vào sổ (không đổi số dư ví)`
+                    ? uiText(`${money(movement.amountMinor)} vào sổ (không đổi số dư ví)`, `${money(movement.amountMinor)} capitalized (wallet balance unchanged)`)
                     : money(cash);
 
             rows.push({
@@ -754,7 +754,7 @@ async function start() {
 
             if (entry) {
                 const select = document.createElement("select");
-                select.setAttribute("aria-label", `Đổi danh mục cho ${entry.note}`);
+                select.setAttribute("aria-label", uiText(`Đổi danh mục cho ${entry.note}`, `Change category for ${entry.note}`));
 
                 populateCategorySelect(
                     select,
@@ -834,8 +834,8 @@ async function start() {
 
                 deleteButton.onclick = async () => {
                     const confirmed = window.confirm(
-                        `Xóa giao dịch "${entry.note}"?\n` +
-                        `Số tiền: ${money(entry.amountMinor)}\n\n` +
+                        uiText(`Xóa giao dịch "${entry.note}"?\n`, `Delete transaction "${entry.note}"?\n`) +
+                        uiText(`Số tiền: ${money(entry.amountMinor)}\n\n`, `Amount: ${money(entry.amountMinor)}\n\n`) +
                         uiText("Có thể khôi phục tại trang Lịch sử nếu dữ liệu liên quan vẫn hợp lệ.","Recover from History if related data remain valid.")
                     );
 
@@ -895,11 +895,11 @@ async function start() {
 
                 deleteButton.onclick = async () => {
                     const confirmed = window.confirm(
-                        `Xóa khoản chuyển tiền?\n\n` +
-                        `Nguồn: ${fromName}\n` +
-                        `Đích: ${toName}\n` +
-                        `Số tiền: ${money(transfer.amountMinor)}\n\n` +
-                        "Số dư cả hai tài khoản sẽ thay đổi.\n" +
+                        uiText("Xóa khoản chuyển tiền?\n\n", "Delete transfer?\n\n") +
+                        uiText(`Nguồn: ${fromName}\n`, `Source: ${fromName}\n`) +
+                        uiText(`Đích: ${toName}\n`, `Destination: ${toName}\n`) +
+                        uiText(`Số tiền: ${money(transfer.amountMinor)}\n\n`, `Amount: ${money(transfer.amountMinor)}\n\n`) +
+                        uiText("Số dư cả hai tài khoản sẽ thay đổi.\n", "Both account balances will change.\n") +
                         uiText("Có thể khôi phục tại trang Lịch sử nếu dữ liệu liên quan vẫn hợp lệ.","Recover from History if related data remain valid.")
                     );
 
@@ -1031,7 +1031,7 @@ if(historySearch&&historyFilterStatus){
             const value=(item.querySelector(".ledger-row-text")?.textContent??item.textContent??"").normalize("NFD").replace(/\p{M}/gu,"").toLowerCase().replace(/đ/g,"d");
             item.hidden=!value.includes(needle);if(!item.hidden)shown++;
         }
-        historyFilterStatus.textContent=needle?shown+" giao dịch phù hợp":"";
+        historyFilterStatus.textContent=needle?uiText(`${shown} giao dịch phù hợp`, `${shown} matching transaction${shown===1?"":"s"}`):"";
     };
     historySearch.addEventListener("input",filter);
     new MutationObserver(filter).observe(historyList,{childList:true});
