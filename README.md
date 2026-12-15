@@ -150,3 +150,6 @@ The Overview panel can check the versioned loopback API and provider readiness. 
 
 ### Local sessions (Module 27)
 Overview can start, verify and end a short-lived diagnostics-only backend session. Finance remains account-free; this is not identity sign-in or a database lock. See [local session security](docs/MODULE-27-SESSION.md).
+
+### Local database lifecycle (Module 28)
+The existing mafiko IndexedDB v11 and backup v9 remain unchanged. Integrity includes physical schema checks and storage estimates. Blocked/newer/mismatched databases fail safely without deleting data. See [database lifecycle](docs/MODULE-28-DATABASE.md).
