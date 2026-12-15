@@ -274,20 +274,17 @@ async function start() {
                 switch (summary.status) {
                     case "warning":
                         item.textContent =
-                            `${name}: Đã sử dụng ` +
-                            `${summary.usagePercent.toFixed(1)}%. ` +
-                            `Còn ${money(summary.remainingMinor)}.`;
+                            uiText(`${name}: Đã sử dụng ${summary.usagePercent.toFixed(1)}%. Còn ${money(summary.remainingMinor)}.`, `${name}: ${summary.usagePercent.toFixed(1)}% used. ${money(summary.remainingMinor)} remaining.`);
                         break;
 
                     case "reached":
                         item.textContent =
-                            `${name}: Đã sử dụng hết ngân sách.`;
+                            uiText(`${name}: Đã sử dụng hết ngân sách.`, `${name}: Budget fully used.`);
                         break;
 
                     case "exceeded":
                         item.textContent =
-                            `${name}: Vượt ngân sách ` +
-                            `${money(-summary.remainingMinor)}.`;
+                            uiText(`${name}: Vượt ngân sách ${money(-summary.remainingMinor)}.`, `${name}: Over budget by ${money(-summary.remainingMinor)}.`);
                         break;
                 }
 
@@ -322,8 +319,8 @@ async function start() {
                 if (writing) return;
 
                 const confirmed = window.confirm(
-                    `Xóa ngân sách "${catalog.getLabel(budget.categoryId)}"?\n\n` +
-                    `Hạn mức: ${money(budget.limitMinor)}\n\n` +
+                    uiText(`Xóa ngân sách "${catalog.getLabel(budget.categoryId)}"?\n\n`, `Delete budget "${catalog.getLabel(budget.categoryId)}"?\n\n`) +
+                    uiText(`Hạn mức: ${money(budget.limitMinor)}\n\n`, `Limit: ${money(budget.limitMinor)}\n\n`) +
                     uiText("Các giao dịch thu chi vẫn được giữ nguyên.","Existing transactions are retained.")
                 );
 
@@ -339,9 +336,9 @@ async function start() {
         }
 
         totals.textContent =
-            `Hạn mức: ${money(totalLimit)} · ` +
-            `Đã sử dụng: ${money(totalSpent)} · ` +
-            `Còn lại: ${money(
+            uiText(`Hạn mức: ${money(totalLimit)} · `, `Limit: ${money(totalLimit)} · `) +
+            uiText(`Đã sử dụng: ${money(totalSpent)} · `, `Used: ${money(totalSpent)} · `) +
+            `${uiText("Còn lại","Remaining")}: ${money(
                 safeSubtractMinor(
                     totalLimit,
                     totalSpent
@@ -375,9 +372,9 @@ async function start() {
             );
 
         spending.textContent =
-            `Tổng chi thực tế: ${money(allExpenses)} · ` +
-            `Chi có ngân sách: ${money(totalSpent)} · ` +
-            `Chi chưa có ngân sách: ${money(unbudgetedSpent)}`;
+            uiText(`Tổng chi thực tế: ${money(allExpenses)} · `, `Actual spending: ${money(allExpenses)} · `) +
+            uiText(`Chi có ngân sách: ${money(totalSpent)} · `, `Budgeted spending: ${money(totalSpent)} · `) +
+            uiText(`Chi chưa có ngân sách: ${money(unbudgetedSpent)}`, `Unbudgeted spending: ${money(unbudgetedSpent)}`);
 
         if (unbudgetedSpent > 0) {
             const item = document.createElement("li");
@@ -385,8 +382,7 @@ async function start() {
             item.className = "budget-warning";
 
             item.textContent =
-                `Có ${money(unbudgetedSpent)} chi tiêu ` +
-                `chưa được lập ngân sách.`;
+                uiText(`Có ${money(unbudgetedSpent)} chi tiêu chưa được lập ngân sách.`, `${money(unbudgetedSpent)} in unbudgeted spending.`);
 
             alerts.append(item);
         }
@@ -397,7 +393,7 @@ async function start() {
             item.className = "budget-normal";
 
             item.textContent = budgets.length === 0
-                ? "Chưa thiết lập hạn mức ngân sách."
+                ? uiText("Chưa thiết lập hạn mức ngân sách.", "No budget limits set.")
                 : uiText("Tất cả ngân sách đang trong hạn mức an toàn.","All budgets are within safe limits.");
 
             alerts.append(item);
@@ -411,7 +407,7 @@ async function start() {
         }
 
         status.textContent =
-            `Có ${budgets.length} ngân sách.`;
+            uiText(`Có ${budgets.length} ngân sách.`, `${budgets.length} budget${budgets.length===1?"":"s"}.`);
 
         visibleBudgets = new Map(
             budgets.map(b => [b.id, b])
@@ -485,9 +481,9 @@ async function start() {
 
             if (existing) {
                 const confirmed = window.confirm(
-                    "Ngân sách này đã tồn tại.\n\n" +
-                    `Hạn mức cũ: ${formatMoney(existing.limitMinor, existing.currency)}\n` +
-                    `Hạn mức mới: ${formatMoney(budget.limitMinor, budget.currency)}\n\n` +
+                    uiText("Ngân sách này đã tồn tại.\n\n", "This budget already exists.\n\n") +
+                    uiText(`Hạn mức cũ: ${formatMoney(existing.limitMinor, existing.currency)}\n`, `Previous limit: ${formatMoney(existing.limitMinor, existing.currency)}\n`) +
+                    uiText(`Hạn mức mới: ${formatMoney(budget.limitMinor, budget.currency)}\n\n`, `New limit: ${formatMoney(budget.limitMinor, budget.currency)}\n\n`) +
                     uiText("Xác nhận cập nhật?","Confirm update?")
                 );
 
