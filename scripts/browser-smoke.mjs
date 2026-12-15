@@ -203,6 +203,9 @@ try{
     await navigate("transactions.html");
     await until(()=>js("document.querySelector('#history').textContent.includes('Smoke lunch')"),"Transaction note changed");
     assert.equal(await js("document.querySelector('#save').textContent.trim()"),"Save transaction");
+    assert.match(await js("document.querySelector('#report-totals').textContent"),/Income:.*Expenses:.*Net:/);
+    await js("(()=>{const e=document.querySelector('#history-search');e.value='Smoke lunch';e.dispatchEvent(new Event('input'));})()");
+    assert.equal(await js("document.querySelector('#history-filter-status').textContent"),"1 matching transaction");
     await screenshot("transactions-english");
     await navigate("index.html");
     await change("#app-theme","system");assert.equal(await js("document.documentElement.hasAttribute('data-theme')"),false);
