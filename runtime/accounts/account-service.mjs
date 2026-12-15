@@ -20,7 +20,7 @@ export function setAccountCookie(value){
 export function createAccountService({dir=join(homedir(),".mafiko","accounts"),now=Date.now}={}){
     let store,identityDb,closed=false,inFlight=0,attempts=[];
     const sessions=new Map();
-    const prune=()=>{const time=now();for(const [id,s] of sessions)if(s.expiresAt<=time||s.lastUsedAt+IDLE<=time)sessions.delete(id);};
+    const prune=()=>{const time=now();for(const [id,s] of sessions)if(s.expiresAt<=time||s.lastUsedAt+IDLE<=time||s.user.provider==="local"&&identityDb?.credentialStamp(s.user.id)!==s.credentialStamp)sessions.delete(id);};
     const get=id=>{
         prune();if(!valid(id))return undefined;
         const key=hash(id),session=sessions.get(key);
