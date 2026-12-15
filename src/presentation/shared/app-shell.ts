@@ -100,7 +100,7 @@ if(nav&&header&&page){
         if(e.key==="Escape"&&document.body.classList.contains("nav-open"))setNav(false,true);
         if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"&&!document.querySelector("dialog[open]:not(#app-palette)")){e.preventDefault();openPalette();}
     });
-    const headingIcon=page.querySelector("h1");if(headingIcon&&active.key!=="home"){headingIcon.classList.add("page-title");const marker=element("span","page-title-icon");marker.append(uiIcon(active.icon));headingIcon.prepend(marker);}
+    const headingIcon=page.querySelector("h1");if(headingIcon&&active.key!=="home"){headingIcon.classList.add("page-title");const marker=element("span","page-title-icon");marker.append(uiIcon(active.icon));const key=headingIcon.dataset.i18n as MessageKey|undefined;if(key){headingIcon.textContent=label(key);headingIcon.removeAttribute("data-i18n");}headingIcon.prepend(marker);}
     // Native table semantics are retained; wrappers only provide local horizontal scroll.
     for(const table of page.querySelectorAll("table")){
         if(table.parentElement?.matches(".table-scroll,.scroll,.table-frame"))continue;

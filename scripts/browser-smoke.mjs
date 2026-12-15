@@ -161,7 +161,11 @@ try{
     await click('#app-nav a[href="./savings.html"]');
     await until(()=>js("location.pathname.endsWith('/savings.html')&&document.body?.dataset.boot==='ready'&&performance.timeOrigin!=="+originBeforeLink),"Link navigation failed");
     assert.equal(await js("document.querySelector('#app-nav [aria-current=page]').getAttribute('href')"),"./savings.html");
-    for(const page of pages){await navigate(page);assert.equal(await js("document.documentElement.dataset.theme"),"dark",page+" theme persistence");}
+    for(const page of pages){
+        await navigate(page);assert.equal(await js("document.documentElement.dataset.theme"),"dark",page+" theme persistence");
+        if(page!=="index.html")assert.ok(await js("document.querySelectorAll('main .workspace-panel').length>0"),page+" workspace layout");
+        if(!["index.html","account-demo.html","transactions.html","budgets.html"].includes(page))await screenshot("workspace-"+page.replace(".html",""));
+    }
     await viewport(390,844,true);
     await cdp("Emulation.setEmulatedMedia",{features:[{name:"prefers-reduced-motion",value:"reduce"}]});
     for(const page of pages){

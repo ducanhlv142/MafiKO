@@ -7,9 +7,9 @@
 <nav id="app-nav" aria-label="MafiKO" class="fallback-nav"><a href="./index.html">Tổng quan</a> <a href="./account-demo.html">Tài khoản</a> <a href="./transactions.html">Thu chi</a> <a href="./budgets.html">Ngân sách</a> <a href="./loans.html">Vay và cho vay</a> <a href="./categories.html">Danh mục</a> <a href="./savings.html">Tiết kiệm</a> <a href="./goals.html">Mục tiêu</a> <a href="./recurring.html">Định kỳ</a> <a href="./adjustments.html">Điều chỉnh</a> <a href="./history.html">Lịch sử</a> <a href="./integrity.html">Kiểm tra dữ liệu</a></nav>
 
 <main id="page-content">
-<section id="boot-status" class="boot-notice" role="status"><strong>Đang khởi động MafiKO…</strong><p>Nếu thông báo này không biến mất, hãy chạy <code>npm run build</code> hoặc <code>npm start</code> trong thư mục dự án rồi tải lại trang. Không cần xóa dữ liệu trình duyệt.</p></section><h1>Thu chi định kỳ</h1><p>Tạo lịch tiền lương, tiền thuê nhà, hóa đơn và đăng ký dịch vụ. Chỉ ghi vào sổ khi xác nhận từng kỳ.</p><p id="status" role="status"></p><button id="refresh" type="button">Tải lại</button>
-<h2>Kỳ đến hạn</h2><p id="due-summary"></p><div id="due" class="cards"></div>
-<form id="rule-form"><fieldset id="fields" disabled><legend id="form-title">Tạo lịch</legend><div class="fields">
+<section id="boot-status" class="boot-notice" role="status"><strong>Đang khởi động MafiKO…</strong><p>Nếu thông báo này không biến mất, hãy chạy <code>npm run build</code> hoặc <code>npm start</code> trong thư mục dự án rồi tải lại trang. Không cần xóa dữ liệu trình duyệt.</p></section><h1>Thu chi định kỳ</h1><p class="workspace-intro">Tạo lịch tiền lương, tiền thuê nhà, hóa đơn và đăng ký dịch vụ. Chỉ ghi vào sổ khi xác nhận từng kỳ.</p><p id="status" role="status"></p><button id="refresh" type="button">Tải lại</button>
+<section class="workspace-panel due-workspace"><h2>Kỳ đến hạn</h2><p id="due-summary"></p><div id="due" class="cards"></div>
+</section><div class="workspace-columns planning-workspace"><section class="workspace-panel"><form id="rule-form"><fieldset id="fields" disabled><legend id="form-title">Tạo lịch</legend><div class="fields">
 <label>Tên lịch<input name="name" required maxlength="100"></label>
 <label>Tài khoản<select name="account" required></select></label>
 <label>Loại<select name="kind"><option value="expense">Chi phí</option><option value="income">Thu nhập</option></select></label>
@@ -20,6 +20,6 @@
 <label>Ghi chú<input name="note" maxlength="300"></label></div>
 <p><small>Mốc bắt đầu và chu kỳ cố định sau khi tạo. Nếu muốn đổi lịch, hãy tạm dừng lịch cũ và tạo lịch mới. Khi chỉnh sửa số tiền, các kỳ chưa xử lý sẽ dùng số tiền mới.</small></p>
 <div class="actions"><button type="submit">Lưu lịch</button><button type="button" id="cancel">Hủy chỉnh sửa</button></div></fieldset></form>
-<h2>Tất cả lịch</h2><div id="rules" class="cards"></div></main>
+</section><section class="workspace-panel"><h2>Tất cả lịch</h2><div id="rules" class="cards"></div></section></div></main>
 <script type="module" src="./app-bootstrap.js" data-controller="./dist-web/storage/recurring-browser.js"></script>
 </body></html>

@@ -10,7 +10,7 @@
 
 <main id="page-content">
 <section id="boot-status" class="boot-notice" role="status"><strong>Đang khởi động MafiKO…</strong><p>Nếu thông báo này không biến mất, hãy chạy <code>npm run build</code> hoặc <code>npm start</code> trong thư mục dự án rồi tải lại trang. Không cần xóa dữ liệu trình duyệt.</p></section>
-<h1>Quản lý tiết kiệm</h1><p>Ghi nhận số tiền thực tế. Lãi dự báo chỉ để tham khảo, không tự hạch toán.</p>
+<h1>Quản lý tiết kiệm</h1><p class="workspace-intro">Ghi nhận số tiền thực tế. Lãi dự báo chỉ để tham khảo, không tự hạch toán.</p>
 <p id="status" role="status"></p><button id="refresh" type="button">Tải lại</button>
 <form id="plan-form"><fieldset id="plan-fields" disabled><legend id="plan-title">Mở sổ tiết kiệm</legend>
 <div class="grid">
@@ -25,8 +25,8 @@
 <label>Ghi chú<input name="note" maxlength="200"></label></div>
 <div class="actions"><button type="submit">Lưu sổ</button><button type="button" id="cancel-plan">Hủy chỉnh sửa</button></div>
 </fieldset></form>
-<h2>Danh sách sổ</h2><div id="totals"></div><div class="scroll"><table><thead><tr><th>Tên sổ</th><th>Loại</th><th>Số dư</th><th>Lãi đã nhận / nhập gốc</th><th>Đáo hạn</th><th>Thao tác</th></tr></thead><tbody id="plans"></tbody></table></div>
-<section id="detail" hidden><h2 id="detail-title"></h2><p id="saving-summary"></p>
+<section class="workspace-panel"><h2>Danh sách sổ</h2><div id="totals"></div><div class="scroll"><table><thead><tr><th>Tên sổ</th><th>Loại</th><th>Số dư</th><th>Lãi đã nhận / nhập gốc</th><th>Đáo hạn</th><th>Thao tác</th></tr></thead><tbody id="plans"></tbody></table></div>
+</section><section id="detail" class="workspace-panel savings-detail" hidden><h2 id="detail-title"></h2><p id="saving-summary"></p>
 <form id="movement-form"><fieldset id="movement-fields"><legend id="movement-title">Ghi nhận biến động</legend><div class="grid">
 <label>Loại<select name="kind"><option value="deposit">Gửi thêm</option><option value="withdrawal">Rút / tất toán</option><option value="interestCash">Lãi nhận vào tài khoản</option><option value="interestCapitalized">Lãi nhập gốc</option></select></label>
 <label>Tài khoản<select name="account" required></select></label><label>Số tiền<input name="amount" inputmode="decimal" required autocomplete="off"></label>
