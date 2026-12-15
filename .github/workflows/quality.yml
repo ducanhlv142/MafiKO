@@ -36,6 +36,8 @@ jobs:
         run: npm run check:accounts
       - name: Cloud identity contract (mock only)
         run: npm run check:cloud-auth
+      - name: Account-bound SQLite finance smoke
+        run: npm run check:ledger
       - name: Real browser smoke test
         run: node scripts/browser-smoke.mjs
       - name: Upload UI previews (synthetic test data)

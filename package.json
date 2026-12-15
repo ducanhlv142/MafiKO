@@ -21,7 +21,8 @@
     "check:ai": "node scripts/chatgpt-probe-smoke.mjs",
     "check:ai-interactive": "node scripts/ai-interactive-smoke.mjs",
     "check:accounts": "node scripts/account-smoke.mjs",
-    "check:cloud-auth": "node scripts/cloud-auth-smoke.mjs"
+    "check:cloud-auth": "node scripts/cloud-auth-smoke.mjs",
+    "check:ledger": "node scripts/ledger-smoke.mjs"
   },
   "repository": {
     "type": "git",
