@@ -168,3 +168,6 @@ Use the dashboard account panel to create or sign in to a local identity. Accoun
 
 ### Optional Google and email sign-in
 Module 27C adds a configurable Supabase Auth PC prototype. Cloud identities do not yet own the finance ledger. See [setup and limitations](docs/MODULE-27C-CLOUD-AUTH.md). No cloud project or live test is included.
+
+### Account security (Module 27D)
+Manage sessions and change a local password from the Dashboard account panel. Password changes revoke all local sessions for that identity. Account ownership is not yet bound to the browser ledger. See [account security](docs/MODULE-27D-ACCOUNT-SECURITY.md).

@@ -1,6 +1,7 @@
 type Profile={id:string;handle:string;createdAt:number;provider:"local"|"google"|"email";issuer?:string};
 type AccountSession={active:false}|{active:true;user:Profile;csrf:string;expiresAt:number};
-type ResponseData={apiVersion:1;session:AccountSession;error?:string;providers?:{local:boolean;google:boolean;email:boolean};authorizationUrl?:string};
+type SessionInfo={ref:string;current:boolean;expiresAt:number;idleExpiresAt:number};
+type ResponseData={sessions?:SessionInfo[];apiVersion:1;session:AccountSession;error?:string;providers?:{local:boolean;google:boolean;email:boolean};authorizationUrl?:string};
 export function initAccountPanel(language:"vi"|"en"){
     const main=document.querySelector("main");if(!main)return;
     const say=(vi:string,en:string)=>language==="en"?en:vi;
@@ -27,6 +28,18 @@ export function initAccountPanel(language:"vi"|"en"){
     const sendCode=button("identity-send-code",say("Gửi mã email","Send email code"),cloudForm);
     const verifyCode=button("identity-verify-code",say("Xác minh mã","Verify code"),cloudForm);
     cloudEmail.id="identity-cloud-email";cloudCode.id="identity-cloud-code";
+    const security=document.createElement("section");security.hidden=true;security.id="identity-security";
+    const securityTitle=document.createElement("h3");securityTitle.textContent=say("Bảo mật tài khoản","Account security");
+    const list=document.createElement("ul");list.id="identity-sessions";
+    const listButton=button("identity-list-sessions",say("Xem phiên đăng nhập","View sessions"),security);
+    const revokeButton=button("identity-revoke-others",say("Đăng xuất các phiên khác","Sign out other sessions"),security);
+    const changeForm=document.createElement("form");changeForm.hidden=true;
+    function passwordField(id:string,label:string,auto:string){const wrap=document.createElement("label");wrap.textContent=label;const field=document.createElement("input");field.id=id;field.type="password";field.required=true;field.minLength=12;field.maxLength=256;field.setAttribute("autocomplete",auto);wrap.append(field);changeForm.append(wrap);return field;}
+    const oldPassword=passwordField("identity-old-password",say("Mật khẩu hiện tại","Current password"),"current-password");
+    const newPassword=passwordField("identity-new-password",say("Mật khẩu mới","New password"),"new-password");
+    const confirmPassword=passwordField("identity-confirm-password",say("Nhập lại mật khẩu mới","Confirm new password"),"new-password");
+    const changeButton=button("identity-change-password",say("Đổi mật khẩu và đăng xuất mọi phiên","Change password and sign out all sessions"),changeForm);changeButton.type="submit";
+    security.prepend(securityTitle);security.append(list,changeForm);
     let enabled={google:false,email:false};
     let current:AccountSession={active:false},busy=false;
     function controls(){
@@ -34,7 +47,10 @@ export function initAccountPanel(language:"vi"|"en"){
         google.textContent=enabled.google?say("Tiếp tục với Google","Continue with Google"):say("Google — chưa cấu hình","Google — not configured");
         email.textContent=enabled.email?say("Tiếp tục với Email","Continue with Email"):say("Email — chưa cấu hình","Email — not configured");
         if(current.active||!enabled.email)cloudForm.hidden=true;
-        for(const item of [cloudEmail,cloudCode,sendCode,verifyCode])item.disabled=busy;
+        security.hidden=!current.active;changeForm.hidden=!current.active||current.user.provider!=="local";
+        if(!current.active)list.replaceChildren();
+        for(const item of [cloudEmail,cloudCode,sendCode,verifyCode,listButton,revokeButton,changeButton,oldPassword,newPassword,confirmPassword])item.disabled=busy;
+        for(const item of list.querySelectorAll("button"))item.disabled=busy;
     }
     function render(session:AccountSession){current=session;form.hidden=session.active;logout.hidden=!session.active;status.dataset.state=session.active?"active":"inactive";controls();status.textContent=session.active?say("Đã đăng nhập: ","Signed in: ")+session.user.handle+" ("+session.user.provider+")":say("Chưa đăng nhập. Có thể tiếp tục dùng sổ ngoại tuyến.","Not signed in. You can still use the offline ledger.");}
     async function api(path:string,input?:object,csrf?:string):Promise<ResponseData>{
@@ -49,12 +65,31 @@ export function initAccountPanel(language:"vi"|"en"){
         if(busy)return;busy=true;for(const item of [login,register,check,logout,handle,password])item.disabled=true;controls();
         try{await fn();}catch(error){
             const code=error instanceof Error?error.message:"UNAVAILABLE";
-            const messages:Record<string,string>={LOGIN_FAILED:say("Tên đăng nhập hoặc mật khẩu không đúng.","Incorrect username or password."),HANDLE_UNAVAILABLE:say("Tên này đã được sử dụng.","Username unavailable."),INVALID_CREDENTIALS:say("Kiểm tra tên đăng nhập và mật khẩu.","Check username and password."),TRY_LATER:say("Quá nhiều lần thử, thử lại sau một phút.","Too many attempts, retry in a minute."),ACCOUNT_DISABLED:say("Backend tài khoản chưa bật trên bản này.","Account backend is not enabled in this build.")};
+            const messages:Record<string,string>={ACCOUNT_REQUIRED:say("Phiên đã hết hạn. Kiểm tra tài khoản hoặc đăng nhập lại.","Session expired. Check account or sign in again."),PASSWORD_UNCHANGED:say("Mật khẩu mới phải khác mật khẩu hiện tại.","New password must differ from the current password."),CREDENTIAL_CONFLICT:say("Mật khẩu đã thay đổi ở phiên khác. Đăng nhập lại.","Password changed in another session. Sign in again."),LOGIN_FAILED:say("Tên đăng nhập hoặc mật khẩu không đúng.","Incorrect username or password."),HANDLE_UNAVAILABLE:say("Tên này đã được sử dụng.","Username unavailable."),INVALID_CREDENTIALS:say("Kiểm tra tên đăng nhập và mật khẩu.","Check username and password."),TRY_LATER:say("Quá nhiều lần thử, thử lại sau một phút.","Too many attempts, retry in a minute."),ACCOUNT_DISABLED:say("Backend tài khoản chưa bật trên bản này.","Account backend is not enabled in this build.")};
             cloudCode.value="";status.dataset.state="error";status.textContent=messages[code]??say("Không truy cập được backend tài khoản. Sổ hiện tại không bị thay đổi.","Account backend unavailable. Existing ledger is unchanged.");
-        }finally{password.value="";busy=false;for(const item of [login,register,check,logout,handle,password])item.disabled=false;controls();}
+        }finally{password.value="";clearSecrets();busy=false;for(const item of [login,register,check,logout,handle,password])item.disabled=false;controls();}
     }
     async function refresh(){const data=await api("status");enabled=data.providers??{google:false,email:false};render(data.session);}
     check.onclick=()=>void run(refresh);
+    function clearSecrets(){oldPassword.value=newPassword.value=confirmPassword.value="";}
+    async function sessions(){
+        if(!current.active)return;
+        const data=await api("sessions",{},current.csrf);
+        render(data.session);list.replaceChildren();
+        for(const item of data.sessions??[]){
+            const li=document.createElement("li");li.textContent=(item.current?say("Phiên hiện tại","Current session"):say("Phiên khác","Other session"))+" · "+say("Hết hạn: ","Expires: ")+new Date(item.idleExpiresAt).toLocaleString(language==="en"?"en-US":"vi-VN");
+            if(!item.current){const revoke=document.createElement("button");revoke.type="button";revoke.textContent=say("Thu hồi","Revoke");revoke.onclick=()=>void run(async()=>{if(!current.active)return;await api("revoke-session",{ref:item.ref},current.csrf);await sessions();});li.append(" ",revoke);}
+            list.append(li);
+        }
+    }
+    listButton.onclick=()=>void run(sessions);
+    revokeButton.onclick=()=>void run(async()=>{if(!current.active||!window.confirm(say("Đăng xuất tất cả phiên MafiKO khác trên server này?","Sign out all other MafiKO sessions on this server?")))return;render((await api("revoke-others",{},current.csrf)).session);await sessions();});
+    changeForm.onsubmit=event=>{event.preventDefault();if(!current.active||current.user.provider!=="local"||!changeForm.reportValidity())return;
+        if(newPassword.value!==confirmPassword.value){status.textContent=say("Mật khẩu mới không khớp.","New passwords do not match.");clearSecrets();return;}
+        if(!window.confirm(say("Đổi mật khẩu sẽ kết thúc mọi phiên đăng nhập local của tài khoản này.","Changing the password ends all local sessions for this account.")))return;
+        const input={currentPassword:oldPassword.value,newPassword:newPassword.value},csrf=current.csrf;clearSecrets();
+        void run(async()=>{render((await api("change-password",input,csrf)).session);status.textContent=say("Đã đổi mật khẩu. Hãy đăng nhập lại.","Password changed. Sign in again.");});
+    };
     google.onclick=()=>void run(async()=>{
         if(!enabled.google||current.active)return;
         const data=await api("cloud/google",{});
@@ -77,7 +112,7 @@ export function initAccountPanel(language:"vi"|"en"){
     form.onsubmit=event=>{event.preventDefault();authenticate("login");};
     register.onclick=()=>authenticate("register");
     logout.onclick=()=>void run(async()=>{if(!current.active){render((await api("status")).session);return;}render((await api("logout",{},current.csrf)).session);});
-    panel.append(heading,notice,status,form,actions,cloudForm);main.prepend(panel);
+    panel.append(heading,notice,status,form,actions,cloudForm,security);main.prepend(panel);
     if(location.protocol==="http:"&&location.hostname==="127.0.0.1"){status.textContent=say("Kiểm tra backend tài khoản local để bắt đầu.","Check the local account backend to begin.");const url=new URL(location.href);const result=url.searchParams.get("account");if(result==="connected"||result==="failed"){url.searchParams.delete("account");history.replaceState(history.state,"",url);void run(async()=>{await refresh();if(result==="failed"&&!current.active)status.textContent=say("Không xác thực được Google. Hãy thử lại.","Google authentication failed. Try again.");});}}
     else{check.disabled=true;status.textContent=say("Bản web tĩnh chưa có backend tài khoản. Sổ ngoại tuyến vẫn dùng được.","Static build has no account backend yet. Offline ledger remains usable.");}
 }
