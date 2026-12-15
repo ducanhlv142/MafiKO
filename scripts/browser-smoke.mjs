@@ -188,8 +188,10 @@ try{
     assert.equal(await js("document.querySelector('#nav-toggle').getAttribute('aria-expanded')"),"true");
     await screenshot("mobile-navigation");
     assert.equal(await js("document.querySelector('main').inert"),true);
+    assert.equal(await js("document.activeElement.id"),"nav-toggle");
+    await js("document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab',bubbles:true,cancelable:true}))");
     assert.equal(await js("document.querySelector('#app-nav').contains(document.activeElement)"),true);
-    await js("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}))");
+    await js("document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}))");
     assert.equal(await js("document.querySelector('main').inert"),false);
     assert.equal(await js("document.activeElement.id"),"nav-toggle");
     await click("#nav-toggle");

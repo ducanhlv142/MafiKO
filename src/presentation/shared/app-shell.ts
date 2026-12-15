@@ -82,15 +82,9 @@ if(nav&&header&&page){
         shade.hidden=!open;
         document.body.classList.toggle("nav-open",open);mobile.setAttribute("aria-expanded",String(open));
         workspace.inert=open;
-        if(open){
-            // The mobile pane transitions from visibility:hidden; focus only after
-            // layout has applied the visible state, and do not steal focus if closed.
-            requestAnimationFrame(()=>requestAnimationFrame(()=>{
-                if(document.body.classList.contains("nav-open")){
-                    (navigationPane.querySelector<HTMLAnchorElement>("a[aria-current=page]")??navigationPane.querySelector<HTMLAnchorElement>("a"))?.focus({preventScroll:true});
-                }
-            }));
-        }else if(restore)mobile.focus();
+        // Keep the visible disclosure control focused when opening. The first
+        // Tab moves into the drawer; focus is never attempted on a hidden link.
+        if(open||restore)mobile.focus({preventScroll:true});
     }
     mobile.onclick=()=>{const open=!document.body.classList.contains("nav-open");setNav(open,!open);};
     shade.onclick=()=>setNav(false,true);
@@ -113,11 +107,10 @@ if(nav&&header&&page){
         if(document.body.classList.contains("nav-open")){
             if(e.key==="Escape"){e.preventDefault();setNav(false,true);}
             if(e.key==="Tab"){
-                const targets=[mobile,...nav.querySelectorAll<HTMLAnchorElement>("a[href]")];
+                const targets=[mobile,...navigationPane.querySelectorAll<HTMLAnchorElement>("a[href]")];
                 const index=targets.indexOf(document.activeElement as HTMLButtonElement|HTMLAnchorElement);
-                if(index<0||(e.shiftKey&&index===0)||(!e.shiftKey&&index===targets.length-1)){
-                    e.preventDefault();targets[e.shiftKey?targets.length-1:0].focus();
-                }
+                const next=index<0?(e.shiftKey?targets.length-1:0):(index+(e.shiftKey?-1:1)+targets.length)%targets.length;
+                e.preventDefault();targets[next].focus({preventScroll:true});
             }
         }
         if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"&&!document.querySelector("dialog[open]:not(#app-palette)")){e.preventDefault();openPalette();}

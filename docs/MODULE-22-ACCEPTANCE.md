@@ -6,7 +6,7 @@ Status: implementation submitted for CI review; do not mark complete without the
 - Dashboard uses one atomic read-only transaction over the eleven required financial/planning stores instead of cloning audit history.
 - Transaction search normalizes row text on list rebuild, not on every keystroke; no financial data cache across writes.
 - Loopback server revalidates allowlisted static bytes with content-hash ETags. HTML stays no-store; no financial records are served by the server.
-- Mobile navigation contains keyboard focus and makes the main workspace inert while open. Escape returns focus. Existing reduced-motion behavior stays in effect.
+- Mobile navigation keeps focus on the visible toggle on opening; Tab and Shift+Tab cycle through the toggle and drawer links. The main workspace is inert while open. Escape returns focus. Existing reduced-motion behavior stays in effect.
 
 ## Verification
 - Integration test compares dashboard projections to full backup snapshots and checks the precise readonly store scope.
