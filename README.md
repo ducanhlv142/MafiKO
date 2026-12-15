@@ -17,3 +17,8 @@ JSON backup v5 is independent of IndexedDB schema v7. Supported legacy backups m
 ## Import identity and idempotency
 
 CSV v3 and Excel rows with original IDs use exact identity scoped by record type. Equal ID and content are duplicates; equal ID and different content is a conflict that blocks the entire import. Legacy rows without IDs use category-aware occurrence matching: each existing matching record can suppress at most one incoming row. Identical rows in a new file are preserved; repeating the same complete file is a no-op after a fresh preview. Legacy matching is heuristic and cannot distinguish independently created identical records. Formula-escaped legacy notes may also be ambiguous. Mixed Excel files reserve existing records matched by stable IDs before legacy matching. Web CSV and Excel commits check the preview snapshot inside the write transaction; stale previews require re-selection. JSON backup v5 and database v7 are unchanged.
+
+
+## Multi-currency activation (17A.8F)
+
+The registry enables VND, JPY, USD, EUR, GBP, CNY, KRW, SGD, THB, AUD, CAD, CHF, HKD and KWD. All financial amounts remain safe integer minor units. Input uses a decimal point and rejects unsupported precision; reports and Excel convert per currency. Net worth is grouped by currency, never summed across currency codes. Transfers require matching currencies; no exchange rate or FX conversion is introduced. Existing VND/JPY records require no rescaling or database migration. JSON backup v5, IndexedDB v7, CSV v3 and Excel v2 remain unchanged; older application builds that only allow VND/JPY cannot restore backups containing newly enabled currencies. Savings UI and FX conversion are separate future work.

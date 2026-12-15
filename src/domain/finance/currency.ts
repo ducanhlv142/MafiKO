@@ -24,8 +24,8 @@ export type CurrencyCode = keyof typeof currencies;
 
 // Only currencies supported by the complete financial pipeline.
 export const supportedCurrencies = [
-    "VND",
-    "JPY",
+    "VND", "JPY", "USD", "EUR", "GBP", "CNY", "KRW",
+    "SGD", "THB", "AUD", "CAD", "CHF", "HKD", "KWD",
 ] as const satisfies readonly CurrencyCode[];
 
 export type SupportedCurrencyCode =

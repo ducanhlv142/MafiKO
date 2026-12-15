@@ -54,13 +54,12 @@ describe("Currency Registry", () => {
         expect(isValidCurrency("VND")).toBe(true);
     });
 
-    it("keeps decimal currencies disabled until migration", () => {
-
-        expect(isKnownCurrency("USD")).toBe(true);
-
-        expect(isValidCurrency("USD")).toBe(false);
-        expect(isValidCurrency("EUR")).toBe(false);
-        expect(isValidCurrency("KWD")).toBe(false);
+    it("enables all fourteen registered currencies", () => {
+        for (const code of Object.keys(currencies)) {
+            expect(isValidCurrency(code)).toBe(true);
+        }
+        expect(isValidCurrency("ZZZ")).toBe(false);
+        expect(isValidCurrency("usd")).toBe(false);
     });
 
     it.each([
@@ -99,7 +98,8 @@ describe("Currency Registry", () => {
 
         expect(
             listSupportedCurrencies()
-        ).toEqual(["VND", "JPY"]);
+        ).toEqual(Object.keys(currencies));
+        expect(listSupportedCurrencies()).toHaveLength(14);
     });
 
     it("has valid registry definitions", () => {
