@@ -141,3 +141,6 @@ Use Accounts → Encrypted backup to save a password-protected copy of the ledge
 
 ### Offline app (PWA)
 After the local server prepares the complete app shell, reopen the same origin and optionally install MafiKO from the browser menu. All financial records stay local; no cloud sync. Save work and close all app windows before switching to an update. See [Offline & PWA guide](docs/MODULE-24-OFFLINE.md) for repair and limits.
+
+### Mobile PWA package
+Run `npm run package:mobile` to generate a verified static-only mobile app package in `dist/mobile-deploy/`. The separate preview command is `npm run preview:mobile`. For a phone, publish only the static shell to a dedicated HTTPS origin and install from the browser. No desktop server exposure, hosted financial database or auto-sync. See [Module 23 mobile installation and transfer guide](docs/MODULE-23-MOBILE.md).
