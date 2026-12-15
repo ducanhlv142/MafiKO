@@ -103,7 +103,7 @@ describe("Activated multi-currency pipeline", () => {
             id: "payment", loanId: loan.id, accountId: from.id,
             principalMinor: 1000, interestMinor: 50, feeMinor: 25,
             date: TEST_DATE, note: "",
-        }, loan, TEST_DATE);
+        }, (await finance.getDebtSnapshot()).loans.find(l => l.id === loan.id)!, TEST_DATE);
 
         const backup = await createBackup(db);
         const ledger = createLedgerView(backup);
@@ -148,10 +148,10 @@ describe("Activated multi-currency pipeline", () => {
         expect(await commitCsvImport(db, csv, preview.newRows, before)).toBe(15);
         const after = await createBackup(db);
         for (const entry of fixture.transactions) {
-            expect(after.transactions.find(t => t.id === entry.id)).toEqual(entry);
+            expect(after.transactions.find(t => t.id === entry.id)).toEqual({ ...entry, createdAt: expect.any(String), updatedAt: expect.any(String), revision: 1 });
         }
         for (const transfer of fixture.transfers) {
-            expect(after.transfers.find(t => t.id === transfer.id)).toEqual(transfer);
+            expect(after.transfers.find(t => t.id === transfer.id)).toEqual({ ...transfer, createdAt: expect.any(String), updatedAt: expect.any(String), revision: 1 });
         }
         const again = analyzeImportIdentity(prepareCsvImport(csv, after.accounts, after.categories).rows, after);
         expect(again.newRows).toEqual([]);
@@ -189,8 +189,8 @@ describe("Activated multi-currency pipeline", () => {
         expect(preview.newRows).toHaveLength(15);
         expect(await commitExcelImport(db, before, preview.newRows)).toBe(15);
         const after = await createBackup(db);
-        for (const entry of fixture.transactions) expect(after.transactions.find(t => t.id === entry.id)).toEqual(entry);
-        for (const transfer of fixture.transfers) expect(after.transfers.find(t => t.id === transfer.id)).toEqual(transfer);
+        for (const entry of fixture.transactions) expect(after.transactions.find(t => t.id === entry.id)).toEqual({ ...entry, createdAt: expect.any(String), updatedAt: expect.any(String), revision: 1 });
+        for (const transfer of fixture.transfers) expect(after.transfers.find(t => t.id === transfer.id)).toEqual({ ...transfer, createdAt: expect.any(String), updatedAt: expect.any(String), revision: 1 });
         expect((await prepareExcelImport(bytes, after)).duplicates.size).toBe(15);
     });
 

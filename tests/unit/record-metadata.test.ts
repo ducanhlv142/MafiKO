@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
     isUtcTimestamp, isValidRecordMetadata, preserveRecordMetadata,
-    stampCreatedRecord, stampUpdatedRecord,
+    stampCreatedRecord, stampUpdatedRecord, sameRecordState, sameRecordSet,
 } from "../../src/domain/finance/record-metadata.js";
 
 const FIRST = "2026-11-26T08:00:00.000Z";
@@ -33,7 +33,7 @@ describe("Record metadata contract", () => {
 
     it("stamps newly created records independently of their business date", () => {
         const record = { id: "tx", date: "2025-01-01", amountMinor: 123 };
-        expect(stampCreatedRecord(record, FIRST)).toEqual({ ...record, createdAt: FIRST, updatedAt: FIRST });
+        expect(stampCreatedRecord(record, FIRST)).toEqual({ ...record, createdAt: FIRST, updatedAt: FIRST, revision: 1 });
         expect(record).not.toHaveProperty("createdAt");
     });
 
@@ -41,7 +41,7 @@ describe("Record metadata contract", () => {
         const original = { id: "tx", createdAt: FIRST, updatedAt: FIRST, amountMinor: 123 };
         const replacement = { ...original, createdAt: LATER, amountMinor: 456 };
         expect(stampUpdatedRecord(original, replacement, LATER)).toEqual({
-            id: "tx", amountMinor: 456, createdAt: FIRST, updatedAt: LATER,
+            id: "tx", amountMinor: 456, createdAt: FIRST, updatedAt: LATER, revision: 1,
         });
         expect(original.amountMinor).toBe(123);
     });
@@ -55,7 +55,7 @@ describe("Record metadata contract", () => {
 
     it("does not regress update time when the clock moves backward", () => {
         const record = { id: "tx", createdAt: FIRST, updatedAt: LATER };
-        expect(stampUpdatedRecord(record, record, FIRST)).toEqual(record);
+        expect(stampUpdatedRecord(record, record, FIRST)).toEqual({ ...record, revision: 1 });
     });
 
     it("preserves persisted metadata when replacing a record before automatic stamping is enabled", () => {
@@ -70,5 +70,29 @@ describe("Record metadata contract", () => {
         expect(() => stampCreatedRecord({ id: "x" }, "bad")).toThrow();
         expect(() => stampUpdatedRecord({ id: "x" }, { id: "y" }, LATER)).toThrow();
         expect(() => stampUpdatedRecord({ id: "x", createdAt: LATER }, { id: "x" }, LATER)).toThrow();
+    });
+});
+
+describe("Revision and snapshot equality", () => {
+    it("increments revision even when timestamps are identical", () => {
+        const initial = stampCreatedRecord({ id: "x", note: "a" }, FIRST);
+        const next = stampUpdatedRecord(initial, { ...initial, note: "b", revision: 999 }, FIRST);
+        const reverted = stampUpdatedRecord(next, { ...next, note: "a" }, FIRST);
+        expect(reverted.revision).toBe(3);
+        expect(sameRecordState(initial, reverted)).toBe(false);
+    });
+    it("rejects invalid and overflowing revisions", () => {
+        for (const revision of [0, -1, 1.1, NaN, Infinity, "1", null]) {
+            expect(isValidRecordMetadata({ updatedAt: FIRST, revision })).toBe(false);
+        }
+        expect(isValidRecordMetadata({ revision: 1 })).toBe(false);
+        const max = { id: "x", updatedAt: FIRST, revision: Number.MAX_SAFE_INTEGER };
+        expect(() => stampUpdatedRecord(max, max, FIRST)).toThrow();
+    });
+    it("compares records independent of property order and optional undefined fields", () => {
+        expect(sameRecordState({ id: "a", note: "x" }, { note: "x", id: "a", categoryId: undefined })).toBe(true);
+        expect(sameRecordState({ id: "a", revision: 1 }, { id: "a", revision: 2 })).toBe(false);
+        expect(sameRecordSet([{ id: "a" }, { id: "b" }], [{ id: "b" }, { id: "a" }])).toBe(true);
+        expect(sameRecordSet([{ id: "a" }, { id: "a" }], [{ id: "a" }, { id: "b" }])).toBe(false);
     });
 });

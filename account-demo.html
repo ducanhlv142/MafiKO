@@ -5,14 +5,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>MafiKO · Tài khoản</title>
+    <link rel="stylesheet" href="./app-shell.css">
 </head>
 
 <body>
   <h1>Tài khoản của tôi</h1>
-  <p><a href="./budgets.html">Quản lý ngân sách →</a></p>
-  <p><a href="./transactions.html">Mở sổ thu chi →</a></p>
-  <p><a href="./loans.html">Quản lý vay và cho vay →</a></p>
-  <p><a href="./categories.html">Quản lý danh mục →</a></p>
+<nav id="app-nav" aria-label="MafiKO"></nav>
 
   <form id="account-form">
     <p>
@@ -127,6 +125,7 @@
   <button id="restore-backup" type="button" disabled>Khôi phục và thay thế sổ</button>
   <script src="./node_modules/exceljs/dist/exceljs.min.js"></script>
   <script type="module" src="./dist-web/storage/account-browser.js"></script>
+    <script type="module" src="./dist-web/presentation/shared/app-shell.js"></script>
 </body>
 
 </html>

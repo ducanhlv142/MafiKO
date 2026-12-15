@@ -137,7 +137,7 @@ describe("Dynamic Budget Categories", () => {
             await finance.getFinanceSnapshot();
 
         expect(snapshot.budgets)
-            .toContainEqual(budget);
+            .toContainEqual({ ...budget, createdAt: expect.any(String), updatedAt: expect.any(String), revision: 1 });
     });
 
     it("rejects budgets for archived categories", async () => {
@@ -354,15 +354,14 @@ describe("Dynamic Budget Categories", () => {
             await finance.getFinanceSnapshot();
 
         expect(current.budgets)
-            .toContainEqual(next);
+            .toContainEqual({ ...next, updatedAt: expect.any(String), revision: 1 });
 
-        await finance.deleteBudget(next);
+        await finance.deleteBudget(current.budgets.find(b => b.id === next.id)!);
 
         const afterDelete =
             await finance.getFinanceSnapshot();
 
-        expect(afterDelete.budgets)
-            .not.toContainEqual(next);
+        expect(afterDelete.budgets.some(b => b.id === next.id)).toBe(false);
     });
 
     it("preserves financial values when categories are renamed", async () => {

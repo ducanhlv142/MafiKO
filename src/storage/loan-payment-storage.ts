@@ -1,3 +1,4 @@
+import { stampCreatedRecord, sameRecordState } from "../domain/finance/record-metadata.js";
 import type { Account } from "../domain/finance/account";
 
 import type {
@@ -74,8 +75,7 @@ export function saveLoanPayment(
                 }
 
                 if (
-                    JSON.stringify(loan) !==
-                    JSON.stringify(expectedLoan)
+                    !sameRecordState(loan, expectedLoan)
                 ) {
                     throw new Error(
                         "Khoản vay đã thay đổi. Hãy tải lại trang."
@@ -123,7 +123,7 @@ export function saveLoanPayment(
                     [...existingPayments, payment]
                 );
 
-                payments.add(payment);
+                payments.add(stampCreatedRecord(payment, new Date().toISOString()));
 
             } catch (error) {
                 failure = error;

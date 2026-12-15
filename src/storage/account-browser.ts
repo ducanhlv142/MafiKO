@@ -1,4 +1,5 @@
-import { formatMoney, minorToDecimalString } from "../domain/finance/money.js";
+import { minorToDecimalString } from "../domain/finance/money.js";
+import { formatDisplayMoney as formatMoney } from "../presentation/shared/localization.js";
 import { parseMoneyInput } from "../presentation/shared/money-input.js";
 import type { Account } from "../domain/finance/account";
 import { openDatabase } from "./database.js";

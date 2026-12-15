@@ -1,3 +1,4 @@
+import { sameRecordSet } from "../domain/finance/record-metadata.js";
 import type { FinanceBackup } from "./backup";
 import { migrateBackup } from "./backup-migration.js";
 import type { BackupVersion, CurrentBackupCandidate } from "./backup-migration";
@@ -414,7 +415,7 @@ export async function restoreBackup(
             requests[requests.length - 1].onsuccess = () => {
                 try {
                     for (const [index, name] of FINANCE_STORES.entries()) {
-                        if (JSON.stringify(requests[index].result) !== JSON.stringify(expectedSnapshot[name])) {
+                        if (!sameRecordSet(requests[index].result, expectedSnapshot[name])) {
                             throw new DomainError("RECORD_CONFLICT", "Sổ đã thay đổi sau khi xem trước. Hãy chọn lại file sao lưu.");
                         }
                     }

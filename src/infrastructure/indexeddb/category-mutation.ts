@@ -1,3 +1,4 @@
+import { stampCreatedRecord, stampUpdatedRecord, sameRecordState } from "../../domain/finance/record-metadata.js";
 import type { CategoryRecord } from
     "../../domain/finance/category-catalog";
 
@@ -12,27 +13,6 @@ import {
 
 import { DomainError } from
     "../../domain/finance/errors.js";
-
-// Compare business fields instead of JSON property order.
-
-function sameCategory(
-    a: CategoryRecord,
-    b: CategoryRecord
-): boolean {
-
-    return (
-
-        a.id === b.id &&
-
-        a.kind === b.kind &&
-
-        a.name === b.name &&
-
-        a.parentId === b.parentId &&
-
-        a.archived === b.archived
-    );
-}
 
 export function mutateCategory(
     db: IDBDatabase,
@@ -102,7 +82,7 @@ export function mutateCategory(
                     const created =
                         next[next.length - 1];
 
-                    store.add(created);
+                    store.add(stampCreatedRecord(created, new Date().toISOString()));
 
                     return;
                 }
@@ -124,7 +104,7 @@ export function mutateCategory(
                 }
 
                 if (
-                    !sameCategory(
+                    !sameRecordState(
                         current,
                         input.expected
                     )
@@ -185,7 +165,7 @@ export function mutateCategory(
                     );
                 }
 
-                store.put(updated);
+                store.put(stampUpdatedRecord(current, updated, new Date().toISOString()));
 
             } catch (error) {
 

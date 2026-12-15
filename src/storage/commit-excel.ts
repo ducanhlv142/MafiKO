@@ -1,3 +1,4 @@
+import { stampCreatedRecord } from "../domain/finance/record-metadata.js";
 import type { FinanceBackup } from "./backup";
 import type { ExcelImportRow } from "./import-excel";
 import {
@@ -103,9 +104,9 @@ export function commitExcelImport(
 
                 for (const row of input) {
                     if (row.type === "transaction") {
-                        transactions.add(row.data);
+                        transactions.add(stampCreatedRecord(row.data, new Date().toISOString()));
                     } else {
-                        transfers.add(row.data);
+                        transfers.add(stampCreatedRecord(row.data, new Date().toISOString()));
                     }
 
                     imported++;

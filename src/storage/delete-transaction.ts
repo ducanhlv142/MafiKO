@@ -1,3 +1,4 @@
+import { sameRecordState } from "../domain/finance/record-metadata.js";
 import type { Transaction } from "../domain/finance/transaction";
 
 export function deleteTransaction(
@@ -32,8 +33,7 @@ export function deleteTransaction(
             }
 
             if (
-                JSON.stringify(entry) !==
-                JSON.stringify(expected)
+                !sameRecordState(entry, expected)
             ) {
                 reason =
                     "Giao dịch đã thay đổi. Hãy tải lại trang.";

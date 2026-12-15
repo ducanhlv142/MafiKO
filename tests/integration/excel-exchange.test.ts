@@ -130,7 +130,7 @@ describe("Versioned Excel exchange", () => {
         expect(await commitExcelImport(db, current, result.newRows)).toBe(3);
         const after = await createBackup(db);
         expect(after.transactions.map(t => t.id)).toEqual(["tx-food", "tx-transport"]);
-        expect(after.transfers).toEqual(fixture.transfers);
+        expect(after.transfers).toEqual(fixture.transfers.map(t => ({ ...t, createdAt: expect.any(String), updatedAt: expect.any(String), revision: 1 })));
         const repeated = await preview(workbook, after);
         expect(repeated.newRows).toEqual([]);
         expect(repeated.duplicates.size).toBe(3);

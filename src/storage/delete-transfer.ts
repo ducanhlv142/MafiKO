@@ -1,3 +1,4 @@
+import { sameRecordState } from "../domain/finance/record-metadata.js";
 import type { Transfer } from "../domain/finance/transfer";
 
 export function deleteTransfer(
@@ -29,8 +30,7 @@ export function deleteTransfer(
             }
 
             if (
-                JSON.stringify(transfer) !==
-                JSON.stringify(expected)
+                !sameRecordState(transfer, expected)
             ) {
                 reason =
                     "Khoản chuyển đã thay đổi. Hãy tải lại trang.";

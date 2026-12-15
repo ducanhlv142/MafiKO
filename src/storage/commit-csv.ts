@@ -1,3 +1,4 @@
+import { stampCreatedRecord } from "../domain/finance/record-metadata.js";
 import type { Account } from "../domain/finance/account";
 import type { Transaction } from "../domain/finance/transaction";
 import type { Transfer } from "../domain/finance/transfer";
@@ -114,9 +115,9 @@ export function commitCsvImport(
 
                 for (const row of newRows) {
                     if (row.type === "transaction") {
-                        transactions.add(row.data);
+                        transactions.add(stampCreatedRecord(row.data, new Date().toISOString()));
                     } else {
-                        transfers.add(row.data);
+                        transfers.add(stampCreatedRecord(row.data, new Date().toISOString()));
                     }
 
                     imported++;

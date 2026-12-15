@@ -1,3 +1,4 @@
+import { stampCreatedRecord } from "../../domain/finance/record-metadata.js";
 import type { Account } from
     "../../domain/finance/account";
 
@@ -103,6 +104,7 @@ export class IndexedDbFinanceRepository
     execute(
         command: FinanceCommand
     ): Promise<void> {
+        command = structuredClone(command);
 
         return new Promise((resolve, reject) => {
 
@@ -185,7 +187,7 @@ export class IndexedDbFinanceRepository
                         case "account.create":
 
                             accountStore.add(
-                                command.account
+                                stampCreatedRecord(command.account, new Date().toISOString())
                             );
 
                             break;
@@ -194,7 +196,7 @@ export class IndexedDbFinanceRepository
 
                             tx.objectStore(
                                 "transactions"
-                            ).add(command.entry);
+                            ).add(stampCreatedRecord(command.entry, new Date().toISOString()));
 
                             break;
 
@@ -202,7 +204,7 @@ export class IndexedDbFinanceRepository
 
                             tx.objectStore(
                                 "transfers"
-                            ).add(command.transfer);
+                            ).add(stampCreatedRecord(command.transfer, new Date().toISOString()));
 
                             break;
                     }
@@ -219,6 +221,7 @@ export class IndexedDbFinanceRepository
     mutate(
         command: FinanceMutationCommand
     ): Promise<void> {
+        command = structuredClone(command);
 
         switch (command.type) {
             case "category.create":

@@ -1,3 +1,4 @@
+import { stampUpdatedRecord, sameRecordState } from "../domain/finance/record-metadata.js";
 import type { Transaction } from
     "../domain/finance/transaction";
 
@@ -67,8 +68,7 @@ export function changeCategory(
                 }
 
                 if (
-                    JSON.stringify(entry) !==
-                    JSON.stringify(expected)
+                    !sameRecordState(entry, expected)
                 ) {
 
                     throw new DomainError(
@@ -87,12 +87,12 @@ export function changeCategory(
                     entry.kind
                 );
 
-                store.put({
+                store.put(stampUpdatedRecord(entry, {
 
                     ...entry,
 
                     categoryId,
-                });
+                }, new Date().toISOString()));
 
             } catch (error) {
 

@@ -1,3 +1,4 @@
+import { stampCreatedRecord } from "../domain/finance/record-metadata.js";
 import type { Account } from "../domain/finance/account";
 import type { Loan } from "../domain/finance/debt";
 
@@ -51,7 +52,7 @@ export function saveLoan(
                     throw new Error("Ngày vay không hợp lệ.");
                 }
 
-                loans.add(loan);
+                loans.add(stampCreatedRecord(loan, new Date().toISOString()));
 
             } catch (error) {
                 reason = error instanceof Error

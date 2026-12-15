@@ -1,4 +1,4 @@
-import { preserveRecordMetadata } from "../domain/finance/record-metadata.js";
+import { stampCreatedRecord, stampUpdatedRecord, sameRecordState } from "../domain/finance/record-metadata.js";
 import type { Budget } from
     "../domain/finance/budget";
 
@@ -56,8 +56,7 @@ function writeBudget(
                     request.result;
 
                 if (
-                    JSON.stringify(current) !==
-                    JSON.stringify(expected)
+                    !sameRecordState(current, expected)
                 ) {
                     throw new DomainError(
                         "RECORD_CONFLICT"
@@ -93,9 +92,9 @@ function writeBudget(
                     );
 
                     if (current) {
-                        store.put(preserveRecordMetadata(current, next));
+                        store.put(stampUpdatedRecord(current, next, new Date().toISOString()));
                     } else {
-                        store.add(next);
+                        store.add(stampCreatedRecord(next, new Date().toISOString()));
                     }
 
                 } else {

@@ -1,3 +1,4 @@
+import { stampUpdatedRecord, sameRecordState } from "../domain/finance/record-metadata.js";
 import type { Transfer } from "../domain/finance/transfer";
 import type { Account } from "../domain/finance/account";
 import type {
@@ -59,8 +60,7 @@ export function updateTransfer(
                 }
 
                 if (
-                    JSON.stringify(transfer) !==
-                    JSON.stringify(expected)
+                    !sameRecordState(transfer, expected)
                 ) {
                     throw new Error(
                         "Khoản chuyển đã thay đổi. Hãy tải lại trang."
@@ -103,12 +103,12 @@ export function updateTransfer(
                     );
                 }
 
-                store.put({
+                store.put(stampUpdatedRecord(transfer, {
                     ...transfer,
                     amountMinor: changes.amountMinor,
                     date: changes.date,
                     note: changes.note,
-                });
+                }, new Date().toISOString()));
 
             } catch (error) {
                 reason = error instanceof Error

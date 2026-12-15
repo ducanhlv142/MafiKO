@@ -1,4 +1,4 @@
-import { preserveRecordMetadata } from "../domain/finance/record-metadata.js";
+import { stampUpdatedRecord, sameRecordState } from "../domain/finance/record-metadata.js";
 import type { Account } from "../domain/finance/account";
 
 import type {
@@ -70,8 +70,7 @@ export function mutateDebt(
 
                 if (
                     !loan ||
-                    JSON.stringify(loan) !==
-                    JSON.stringify(expectedLoan)
+                    !sameRecordState(loan, expectedLoan)
                 ) {
                     throw new Error(
                         "Khoản vay đã thay đổi. Hãy tải lại trang."
@@ -118,7 +117,7 @@ export function mutateDebt(
 
                         summarizeLoan(next, history);
 
-                        loans.put(preserveRecordMetadata(loan, next));
+                        loans.put(stampUpdatedRecord(loan, next, new Date().toISOString()));
 
                         break;
                     }
@@ -143,8 +142,7 @@ export function mutateDebt(
 
                         if (
                             !current ||
-                            JSON.stringify(current) !==
-                            JSON.stringify(change.expected)
+                            !sameRecordState(current, change.expected)
                         ) {
                             throw new Error(
                                 "Thanh toán đã thay đổi. Hãy tải lại trang."
@@ -203,7 +201,7 @@ export function mutateDebt(
                             [...remaining, next]
                         );
 
-                        payments.put(preserveRecordMetadata(current, next));
+                        payments.put(stampUpdatedRecord(current, next, new Date().toISOString()));
 
                         break;
                     }

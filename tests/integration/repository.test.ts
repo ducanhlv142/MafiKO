@@ -71,7 +71,7 @@ describe("Finance Repository", () => {
 
         expect(
             await finance.listAccounts()
-        ).toEqual([account]);
+        ).toEqual([{ ...account, createdAt: expect.any(String), updatedAt: expect.any(String), revision: 1 }]);
     });
 
     it("rejects duplicate accounts", async () => {
@@ -116,7 +116,7 @@ describe("Finance Repository", () => {
         const backup = await createBackup(db);
 
         expect(backup.transactions)
-            .toEqual([data.transactions[0]]);
+            .toEqual([{ ...data.transactions[0], createdAt: expect.any(String), updatedAt: expect.any(String), revision: 1 }]);
     });
 
     it("rejects orphan transactions", async () => {
@@ -248,7 +248,7 @@ describe("Finance Repository", () => {
         const backup = await createBackup(db);
 
         expect(backup.transfers)
-            .toEqual([transfer]);
+            .toEqual([{ ...transfer, createdAt: expect.any(String), updatedAt: expect.any(String), revision: 1 }]);
     });
 
     it("rejects transfers to removed accounts", async () => {

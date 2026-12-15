@@ -102,7 +102,41 @@ describe("Metadata persistence compatibility", () => {
             after.budgets[0],
             after.loans.find(l => l.id === loan.id),
         ]) {
-            expect(record).toMatchObject({ createdAt: FIRST, updatedAt: LATER });
+            expect(record).toMatchObject({ createdAt: FIRST, updatedAt: expect.any(String), revision: 1 });
+            expect(record!.updatedAt! >= LATER).toBe(true);
         }
+    });
+});
+
+describe("Automatic write metadata", () => {
+    it("records creation and rejects an ABA update at the same wall-clock time", async () => {
+        db = await openDatabase();
+        const finance = new FinanceService(new IndexedDbFinanceRepository(db));
+        await restoreBackup(db, makeFinanceFixture());
+        const account = (await finance.listAccounts())[0];
+        const entry = { id: "new-tx", accountId: account.id, kind: "expense" as const,
+            amountMinor: 100, date: TEST_DATE, note: "original", categoryId: "food" };
+        await finance.createTransaction(entry, account.currency, TEST_DATE);
+        const get = async () => (await finance.getFinanceSnapshot()).transactions.find(t => t.id === entry.id)!;
+        const initial = await get();
+        expect(initial).toMatchObject({ ...entry, createdAt: expect.any(String), updatedAt: expect.any(String), revision: 1 });
+        expect(initial.createdAt).toBe(initial.updatedAt);
+        await finance.updateTransaction(initial, { ...entry, note: "changed" }, TEST_DATE);
+        const changed = await get();
+        await finance.updateTransaction(changed, entry, TEST_DATE);
+        const reverted = await get();
+        expect(reverted).toMatchObject({ ...entry, createdAt: initial.createdAt, revision: 3 });
+        await expect(finance.updateTransaction(initial, entry, TEST_DATE)).rejects.toMatchObject({ code: "RECORD_CONFLICT" });
+        expect(await get()).toEqual(reverted);
+    });
+    it("does not invent createdAt on the first legacy mutation", async () => {
+        db = await openDatabase();
+        await restoreBackup(db, makeFinanceFixture());
+        const finance = new FinanceService(new IndexedDbFinanceRepository(db));
+        const old = (await finance.getFinanceSnapshot()).transactions[0];
+        await finance.changeCategory(old, "shopping");
+        const changed = (await finance.getFinanceSnapshot()).transactions.find(t => t.id === old.id)!;
+        expect(changed).not.toHaveProperty("createdAt");
+        expect(changed).toMatchObject({ revision: 1, updatedAt: expect.any(String) });
     });
 });

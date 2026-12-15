@@ -276,9 +276,9 @@ describe("Budget Mutations", () => {
         const updated = await createBackup(db);
 
         expect(updated.budgets)
-            .toEqual([next]);
+            .toEqual([{ ...next, updatedAt: expect.any(String), revision: 1 }]);
 
-        await finance.deleteBudget(next);
+        await finance.deleteBudget(updated.budgets[0]);
 
         const current = await createBackup(db);
 
@@ -347,17 +347,17 @@ describe("Debt Mutations", () => {
 
         await finance.saveLoanPayment(
             payment,
-            loan,
+            (await finance.getDebtSnapshot()).loans.find(l => l.id === loan.id)!,
             TEST_DATE
         );
 
         const current = await createBackup(db);
 
         expect(current.loans)
-            .toContainEqual(loan);
+            .toContainEqual({ ...loan, createdAt: expect.any(String), updatedAt: expect.any(String), revision: 1 });
 
         expect(current.loanPayments)
-            .toContainEqual(payment);
+            .toContainEqual({ ...payment, createdAt: expect.any(String), updatedAt: expect.any(String), revision: 1 });
 
         expect(
             getAccountBalance(
@@ -440,7 +440,7 @@ describe("Debt Mutations", () => {
             loan,
             {
                 kind: "deletePayment",
-                expected: next,
+                expected: updated.loanPayments.find(p => p.id === next.id)!,
             },
             TEST_DATE
         );

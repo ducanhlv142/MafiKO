@@ -46,15 +46,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
 
     <title>MafiKO · Ngân sách</title>
+    <link rel="stylesheet" href="./app-shell.css">
 </head>
 
 <body>
-    <nav>
-        <a href="./account-demo.html">Tài khoản</a> |
-        <a href="./transactions.html">Thu chi</a> |
-        <a href="./loans.html">Quản lý vay và cho vay</a> |
-        <a href="./categories.html">Danh mục</a>
-    </nav>
+    <nav id="app-nav" aria-label="MafiKO"></nav>
 
     <h1>Quản lý ngân sách</h1>
 
@@ -120,6 +116,7 @@
 
     <script type="module" src="./dist-web/storage/budget-browser.js">
     </script>
+    <script type="module" src="./dist-web/presentation/shared/app-shell.js"></script>
 </body>
 
 </html>

@@ -146,7 +146,7 @@ describe("Dynamic Transaction Categories", () => {
             await finance.getFinanceSnapshot();
 
         expect(snapshot.transactions)
-            .toContainEqual(entry);
+            .toContainEqual({ ...entry, createdAt: expect.any(String), updatedAt: expect.any(String), revision: 1 });
 
         expect(
             createLedgerView(snapshot)

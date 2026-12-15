@@ -1,4 +1,5 @@
-import { formatMoney, minorToDecimalString, safeAddMinor, safeSubtractMinor } from "../domain/finance/money.js";
+import { minorToDecimalString, safeAddMinor, safeSubtractMinor } from "../domain/finance/money.js";
+import { formatDisplayMoney as formatMoney } from "../presentation/shared/localization.js";
 import { parseMoneyInput, parsePaymentMoneyInput, assertPaymentLimit } from "../presentation/shared/money-input.js";
 import type { Account } from "../domain/finance/account";
 import type {
