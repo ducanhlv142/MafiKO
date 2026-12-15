@@ -26,6 +26,8 @@ jobs:
         run: node scripts/package-mobile.mjs
       - name: Local backend contract smoke
         run: npm run check:runtime
+      - name: Local session security smoke
+        run: npm run check:session
       - name: Real browser smoke test
         run: node scripts/browser-smoke.mjs
       - name: Upload UI previews (synthetic test data)

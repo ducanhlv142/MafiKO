@@ -121,6 +121,15 @@ try{
     await click("#runtime-check");
     await until(()=>js("document.querySelector('#runtime-status').dataset.state==='ready'"),"Local runtime diagnostic failed");
     assert.equal(await js("document.querySelectorAll('#runtime-providers li').length"),3);
+    await click("#session-open");
+    await until(()=>js("document.querySelector('#session-status').dataset.state==='active'"),"Local session creation failed");
+    assert.ok(await js("!document.cookie.includes('mafiko_runtime_session')"));
+    await navigate("index.html");
+    await until(()=>js("!!document.querySelector('#session-verify')"),"Session controls missing after reload");
+    await click("#session-verify");
+    await until(()=>js("document.querySelector('#session-status').dataset.state==='active'"),"Session did not survive page navigation");
+    await click("#session-close");
+    await until(()=>js("document.querySelector('#session-status').dataset.state==='inactive'"),"Session revocation failed");
     await screenshot("dashboard-empty");
     await navigate("account-demo.html");
     await until(()=>js("!document.querySelector('#save').disabled"),"Account form not ready");
@@ -373,6 +382,8 @@ try{
     await until(()=>js("!!document.querySelector('#runtime-check')"),"Offline runtime panel not rendered");
     await click("#runtime-check");
     await until(()=>js("document.querySelector('#runtime-status').dataset.state==='unavailable'"),"Runtime did not fail closed offline");
+    await click("#session-verify");
+    await until(()=>js("document.querySelector('#session-status').dataset.state==='unavailable'"),"Session did not fail closed offline");
     await navigate("transactions.html");
     await until(()=>js("!document.querySelector('#save').disabled"),"Offline transaction form not ready");
     await change("#entry-category","food");await change("#entry [name=amount]","10000");await change("#entry [name=note]","Offline smoke expense");
@@ -488,6 +499,8 @@ try{
     await until(()=>js("!!document.querySelector('#runtime-check')"),"Mobile runtime panel not rendered");
     await click("#runtime-check");
     await until(()=>js("document.querySelector('#runtime-status').dataset.state==='unavailable'"),"Static package must not expose a backend");
+    await click("#session-open");
+    await until(()=>js("document.querySelector('#session-status').dataset.state==='unavailable'"),"Static package must not open a local session");
     await until(()=>js("(async()=>!!(await navigator.serviceWorker.getRegistration('/'))?.active)()"),"Static package PWA install failed",30000);
     for(const path of pages){
         await navigate(path,mobileOrigin);
