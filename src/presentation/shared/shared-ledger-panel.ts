@@ -1,3 +1,4 @@
+import {mountSharedWorkspaceView} from "./shared-workspace-view.js";
 import {mountLedgerEditor} from "./shared-ledger-editor.js";
 import type {SharedCommand} from "../../application/commands/shared-ledger-command";
 import {openDatabase} from "../../storage/database.js";
@@ -11,11 +12,11 @@ import {sameRecordSet} from "../../domain/finance/record-metadata.js";
 
 type Session={active:false}|{active:true;user:{id:string;issuer?:string;handle:string};csrf:string};
 type Ledger={initialized:false;revision:0}|{initialized:true;revision:number;digest:string;updatedAt:string;counts:{store:string;count:number}[];currencyTotals:CurrencyNetWorth[];backup?:FinanceBackup};
-export function mountSharedLedger(parent:HTMLElement,language:"vi"|"en",getSession:()=>Session){
+export function mountSharedLedger(parent:HTMLElement,language:"vi"|"en",getSession:()=>Session,sharedMode=false){
     const say=(vi:string,en:string)=>language==="en"?en:vi;
     const section=document.createElement("section");section.id="shared-ledger";section.className="pwa-panel";section.hidden=true;
     const title=document.createElement("h3");title.textContent=say("Sổ chung trên PC — thử nghiệm","Shared PC ledger — preview");
-    const info=document.createElement("p");info.textContent=say("Sổ SQLite dùng chung giữa các trình duyệt đăng nhập cùng tài khoản trên PC này. Chỉnh sửa trong khung này, không phải các trang thu chi IndexedDB cũ. Không tự đồng bộ hoặc tải lên cloud.","SQLite ledger shared by browsers signed into the same account on this PC. Edit in this panel, not in legacy IndexedDB finance pages. No automatic synchronization or cloud upload.");
+    const info=document.createElement("p");info.textContent=sharedMode?say("Sổ SQLite theo tài khoản là nguồn duy nhất trong chế độ này. Đọc lại để cập nhật sau thao tác ở trình duyệt khác.","The account-bound SQLite ledger is the only source in this mode. Reload to see changes from another browser."):say("Sổ SQLite dùng chung giữa các trình duyệt đăng nhập cùng tài khoản trên PC này. Chỉnh sửa trong khung này, không phải các trang thu chi IndexedDB cũ. Không tự đồng bộ hoặc tải lên cloud.","SQLite ledger shared by browsers signed into the same account on this PC. Edit in this panel, not in legacy IndexedDB finance pages. No automatic synchronization or cloud upload.");
     const status=document.createElement("p");status.id="shared-ledger-status";status.setAttribute("role","status");
     const summary=document.createElement("ul");summary.id="shared-ledger-summary";
     const actions=document.createElement("div");actions.className="actions";
@@ -25,7 +26,8 @@ export function mountSharedLedger(parent:HTMLElement,language:"vi"|"en",getSessi
     const commit=button("shared-ledger-initialize",say("Xác nhận khởi tạo sổ chung","Confirm shared ledger initialization"));commit.hidden=true;
     let pending:FinanceBackup|undefined,busy=false,generation=0,revision=0;
     const editor=mountLedgerEditor(section,language,command=>submit(command));
-    function clear(){generation++;pending=undefined;revision=0;delete status.dataset.revision;editor.clear();summary.replaceChildren();status.textContent="";status.dataset.state="idle";prepare.hidden=commit.hidden=true;}
+    const view=sharedMode?mountSharedWorkspaceView(section,language,location.pathname.split("/").pop()||"index.html"):undefined;
+    function clear(){generation++;pending=undefined;revision=0;delete status.dataset.revision;editor.clear();view?.clear();summary.replaceChildren();status.textContent="";status.dataset.state="idle";prepare.hidden=commit.hidden=true;}
     function reset(){clear();section.hidden=!getSession().active;}
     function renderTotals(totals:CurrencyNetWorth[],counts:{store:string;count:number}[]){
         summary.replaceChildren();
@@ -45,8 +47,8 @@ export function mountSharedLedger(parent:HTMLElement,language:"vi"|"en",getSessi
         pending=undefined;commit.hidden=true;prepare.hidden=ledger.initialized;summary.replaceChildren();
         status.dataset.state=ledger.initialized?"ready":"empty";
         status.textContent=ledger.initialized?say("Đã đọc sổ chung · phiên bản ","Shared ledger loaded · revision ")+ledger.revision:say("Tài khoản chưa có sổ chung. Có thể tạo bản sao một lần từ sổ trình duyệt hiện tại.","No shared ledger for this account. You can create a one-time copy of this browser ledger.");
-        revision=ledger.revision;status.dataset.revision=String(revision);editor.clear();
-        if(ledger.initialized){renderTotals(ledger.currencyTotals,ledger.counts);if(ledger.backup)editor.render(ledger.backup);}
+        revision=ledger.revision;status.dataset.revision=String(revision);editor.clear();view?.clear();
+        if(ledger.initialized){renderTotals(ledger.currencyTotals,ledger.counts);if(ledger.backup){editor.render(ledger.backup);view?.render(ledger.backup);}}
     }
     async function run(fn:(s:Session,valid:()=>boolean)=>Promise<void>){
         if(busy)return;const session=getSession();if(!session.active)return;
@@ -55,7 +57,8 @@ export function mountSharedLedger(parent:HTMLElement,language:"vi"|"en",getSessi
         try{await fn(session,valid);}catch(error){if(valid()){clear();status.dataset.state="error";status.textContent=error instanceof Error&&error.message==="LEDGER_CONFLICT"?say("Sổ đã thay đổi ở trình duyệt khác. Đọc lại trước khi sửa; không tự ghi đè.","Ledger changed in another browser. Reload before editing; no automatic overwrite."):error instanceof Error&&error.message==="LEDGER_EXISTS"?say("Sổ chung đã tồn tại; không ghi đè. Đọc lại sổ.","Shared ledger already exists; no overwrite. Read it again."):say("Không hoàn tất được thao tác. Kiểm tra phiên tài khoản và tính toàn vẹn sổ. Sổ trình duyệt không thay đổi.","Could not complete. Check account session and ledger integrity. Browser ledger unchanged.");}}
         finally{busy=false;editor.busy(false);for(const b of [check,prepare,commit])b.disabled=false;}
     }
-    check.onclick=()=>{if(busy)return;clear();void run(async(s,valid)=>{const ledger=await api("read",{},s);if(valid())display(ledger);});};
+    function load(){if(busy)return;clear();void run(async(s,valid)=>{const ledger=await api("read",{},s);if(valid())display(ledger);});}
+    check.onclick=load;
     prepare.onclick=()=>void run(async(s,valid)=>{
         const target=await api("status",{},s);if(!valid())return;if(target.initialized){const ledger=await api("read",{},s);if(valid())display(ledger);return;}
         const db=await openDatabase();let snapshot:FinanceBackup;try{snapshot=await createBackup(db);}finally{db.close();}
@@ -82,5 +85,5 @@ export function mountSharedLedger(parent:HTMLElement,language:"vi"|"en",getSessi
     document.addEventListener("visibilitychange",()=>{if(document.hidden)clear();});
     window.addEventListener("pagehide",clear);
     section.prepend(title,info,status,summary,actions);parent.append(section);
-    return {reset};
+    return {reset,load};
 }

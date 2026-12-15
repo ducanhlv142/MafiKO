@@ -20,14 +20,33 @@ if(english&&notice){
     if(copy)copy.textContent="If this message remains, run npm run build or npm start in the project folder, then reload. Do not clear browser data.";
 }
 try {
+    // A Google OAuth round-trip returns to index.html. Preserve the explicit
+    // workspace selection in this tab without retaining any identity or token.
+    const callback=new URL(location.href);
+    if(callback.searchParams.has("account")){
+        try{if(sessionStorage.getItem("mafiko.oauth.workspace")==="shared"){callback.searchParams.set("workspace","shared");history.replaceState(history.state,"",callback);}sessionStorage.removeItem("mafiko.oauth.workspace");}catch{}
+    }
     if(!controller || !/^\.\/dist-web\/storage\/[a-z-]+-browser\.js$/.test(controller)) throw new Error("Missing page controller");
     await import("./dist-web/presentation/shared/app-shell.js");
-    await import(controller);
+    const mode=await import("./dist-web/presentation/shared/workspace-mode.js");
+    const shared=mode.isSharedWorkspace(location.search);
+    if(shared){
+        // Do not initialize any legacy finance controller in account mode, including offline.
+        document.querySelector("main")?.replaceChildren(...(notice?[notice]:[]));
+        document.body.dataset.workspace="shared";
+        const account=await import("./dist-web/presentation/shared/account-panel.js");
+        account.initAccountPanel(bootLang,{sharedWorkspace:true});
+        mode.mountWorkspaceMode(bootLang,true);
+    }else{
+        await import(controller);
+        document.body.dataset.workspace="browser";
+        mode.mountWorkspaceMode(bootLang,false);
+    }
     document.body.dataset.boot="ready";
     if(notice)notice.hidden=true;
     // Optional app shell support must never prevent finance controllers from starting.
     void import("./pwa-client.js").then(m=>m.initPwa(bootLang)).catch(error=>console.warn("MafiKO offline setup:",error));
-    if(location.pathname==="/"||location.pathname==="/index.html"){
+    if(!shared&&(location.pathname==="/"||location.pathname==="/index.html")){
         void import("./dist-web/presentation/shared/account-panel.js").then(m=>m.initAccountPanel(bootLang)).catch(error=>console.warn("MafiKO account panel:",error));
         void import("./runtime-client.js").then(m=>m.initRuntimePanel(bootLang)).catch(error=>console.warn("MafiKO runtime panel:",error));
         void import("./dist-web/presentation/shared/ai-panel.js").then(m=>m.initAiPanel(bootLang)).catch(error=>console.warn("MafiKO AI panel:",error));

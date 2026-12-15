@@ -177,3 +177,6 @@ The account panel offers a one-time read-only SQLite snapshot shared across brow
 
 ### Editable shared ledger (Module 28B.2)
 The shared account panel now supports basic account and ordinary transaction commands with server-side audit and revision protection. Existing browser-local pages remain separate; see [scope](docs/MODULE-28B2-SQLITE-COMMANDS.md).
+
+### Account-bound workspace (Module 28B.3)
+Switch explicitly between the browser ledger and account-bound SQLite. All 12 existing routes in account mode use the shared snapshot, with basic account/transaction editing and encrypted backup. Other operations are read-only pending parity. See [workspace scope](docs/MODULE-28B3-UNIFIED-WORKSPACE.md).

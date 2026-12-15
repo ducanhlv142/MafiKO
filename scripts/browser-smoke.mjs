@@ -94,7 +94,7 @@ try{
     const navigate=async(path,base=origin)=>{
         const previous=await js("performance.timeOrigin");
         await cdp("Page.navigate",{url:base+"/"+path});
-        await until(()=>js("location.pathname.endsWith("+JSON.stringify("/"+path)+") && document.readyState==='complete' && document.body.classList.contains('shell-ready') && document.body.dataset.boot==='ready' && performance.timeOrigin!=="+previous),"Page did not initialize: "+path);
+        await until(()=>js("location.pathname.endsWith("+JSON.stringify("/"+path.split("?")[0])+ ") && document.readyState==='complete' && document.body.classList.contains('shell-ready') && document.body.dataset.boot==='ready' && performance.timeOrigin!=="+previous),"Page did not initialize: "+path);
         await delay(200);
         assert.equal(await js("document.querySelectorAll('#app-nav a[aria-current=page]').length"),1,path+" active navigation");
         assert.equal(await js("document.querySelectorAll('#app-nav .nav-link').length"),12,path+" nav entries");
@@ -254,7 +254,44 @@ try{
     assert.match(await js("document.querySelector('#shared-ledger-summary').textContent"),/890000 VND/);
     assert.match(await js("document.querySelector('#worth').textContent"),/900[.,\s]000/);
     await screenshot("account-shared-ledger");
+    // Account mode uses the same route set, but never imports the old controllers.
+    await navigate("index.html?workspace=shared");
+    await until(()=>js("document.querySelector('#shared-ledger-status')?.dataset.revision==='2'"),"Shared workspace did not load");
+    assert.equal(await js("document.body.dataset.workspace"),"shared");
+    assert.equal(await js("document.querySelector('#worth')"),null);
+    assert.match(await js("document.querySelector('#shared-ledger-summary').textContent"),/890000 VND/);
+    assert.equal(await js("Array.from(document.querySelectorAll('#app-nav .nav-link')).every(a=>new URL(a.href).searchParams.get('workspace')==='shared')"),true);
+    for(const page of pages){
+        await navigate(page+"?workspace=shared");
+        await until(()=>js("document.querySelector('#shared-ledger-status')?.dataset.revision==='2'"),"Shared data missing: "+page);
+        assert.equal(await js("document.body.dataset.workspace"),"shared");
+        assert.equal(await js("document.querySelector('#shared-workspace-view').hidden"),false);
+        assert.ok(await js("document.querySelector('#shared-workspace-records').textContent.length>0"));
+        assert.equal(await js("performance.getEntriesByType('resource').some(r=>/\\/storage\\/[a-z-]+-browser\\.js$/.test(r.name))"),false);
+    }
+    await navigate("transactions.html?workspace=shared");
+    await until(()=>js("document.querySelector('#shared-ledger-status')?.dataset.revision==='2'"),"Shared transactions unavailable");
+    assert.match(await js("document.querySelector('#shared-workspace-records').textContent"),/SQLite-only expense/);
+    assert.equal(await js("!!document.querySelector('#entry')"),false);
+    const sharedDownloads=join(instance.profile,"shared-downloads");await mkdir(sharedDownloads,{recursive:true});
+    await cdp("Page.setDownloadBehavior",{behavior:"allow",downloadPath:sharedDownloads});
+    await change("#shared-backup-password","synthetic shared backup password");await change("#shared-backup-confirm","synthetic shared backup password");await click("#shared-backup-export");
+    const sharedFile=await until(async()=>{const names=await readdir(sharedDownloads);return names.find(n=>n.startsWith("mafiko-sqlite-protected-")&&n.endsWith(".json"));},"SQLite encrypted backup not downloaded",30000);
+    const sharedText=await readFile(join(sharedDownloads,sharedFile),"utf8");
+    assert.equal(JSON.parse(sharedText).app,"MafiKO-ProtectedBackup");
+    assert.ok(!sharedText.includes("SQLite-only expense"));
+    const sharedEvidence=await js(`(async()=>{const {unlockBackup}=await import('/dist-web/storage/protected-backup.js');const {parseBackup}=await import('/dist-web/storage/restore.js');const {buildFinanceOverview}=await import('/dist-web/domain/finance/finance-overview.js');const b=parseBackup(await unlockBackup(${JSON.stringify(sharedText)},'synthetic shared backup password'));return {balance:buildFinanceOverview(b).currencyTotals[0].netWorthMinor,expense:b.transactions.some(t=>t.note==='SQLite-only expense'),history:b.recordHistory.length};})()`);
+    assert.equal(sharedEvidence.balance,890000);assert.equal(sharedEvidence.expense,true);assert.ok(sharedEvidence.history>0);
+    await screenshot("unified-shared-transactions");
     await click("#identity-logout");
+    await until(()=>js("document.querySelector('#identity-status').dataset.state==='inactive'"),"Shared workspace logout failed");
+    assert.equal(await js("document.querySelector('#shared-workspace-view').hidden"),true);
+    assert.equal(await js("document.querySelector('#shared-workspace-records').children.length"),0);
+    assert.equal(await js("!!document.querySelector('#entry')"),false);
+    await navigate("index.html");
+    assert.match(await js("document.querySelector('#worth').textContent"),/900[.,\s]000/);
+    await click("#identity-check");
+    await until(()=>js("document.querySelector('#identity-status').dataset.state==='inactive'"),"Browser mode account state missing");
     await until(()=>js("document.querySelector('#identity-status').dataset.state==='inactive'"),"Shared ledger logout failed");
     assert.equal(await js("document.querySelector('#shared-ledger').hidden"),true);
     assert.equal(await js("document.querySelector('#shared-ledger-summary').children.length"),0);
