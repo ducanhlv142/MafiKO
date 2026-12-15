@@ -32,6 +32,7 @@ function selectControl(id:string,title:string,options:readonly (readonly [string
     select.value=value;select.onchange=()=>change(select.value);wrap.append(select);return wrap;
 }
 if(nav&&header&&page){
+    const workspace=page, navigationPane=nav;
     localizeStaticWorkspace(page,lang);
     document.title=workspaceText(document.title,lang);
     document.body.classList.add("shell-ready");
@@ -80,9 +81,9 @@ if(nav&&header&&page){
     function setNav(open:boolean,restore=false){
         shade.hidden=!open;
         document.body.classList.toggle("nav-open",open);mobile.setAttribute("aria-expanded",String(open));
-        page.inert=open;
+        workspace.inert=open;
         if(open){
-            (nav.querySelector<HTMLAnchorElement>("a[aria-current=page]")??nav.querySelector<HTMLAnchorElement>("a"))?.focus();
+            (navigationPane.querySelector<HTMLAnchorElement>("a[aria-current=page]")??navigationPane.querySelector<HTMLAnchorElement>("a"))?.focus();
         }else if(restore)mobile.focus();
     }
     mobile.onclick=()=>{const open=!document.body.classList.contains("nav-open");setNav(open,!open);};
