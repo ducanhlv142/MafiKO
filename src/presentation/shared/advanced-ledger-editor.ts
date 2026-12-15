@@ -45,7 +45,7 @@ export function mountAdvancedEditor(parent:HTMLElement,language:"vi"|"en",page:s
     const today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");};
     function selectedCurrency(){
         const a=backup?.accounts.find(a=>a.id===(value("fromAccountId")||value("accountId")));
-        return a?.currency??(isValidCurrency(value("currency"))?value("currency"):undefined);
+        const code=value("currency");return a?.currency??(isValidCurrency(code)?code:undefined);
     }
     function rowOptions(key:string):Choice[]|undefined{
         const b=backup;if(!b)return [];
@@ -57,7 +57,7 @@ export function mountAdvancedEditor(parent:HTMLElement,language:"vi"|"en",page:s
         if(key==="savingsId")return b.savingsPlans.map(p=>[p.id,p.name+" ("+p.currency+")"]);
         if(key==="currency")return supportedCurrencies.map(c=>[c,c]);
         if(key==="categoryId")return [...(type==="recurring.create"?[["",label("Không phân loại","Uncategorized")] as Choice]:[]),...b.categories.filter(c=>!c.archived&&(type==="budget.save"?c.kind==="expense":c.kind===value("kind"))).map(c=>[c.id,c.name] as Choice)];
-        if(key==="parentId")return [["",label("Không có","None")],...b.categories.filter(c=>!c.archived&&c.id!==value("id")&&c.kind===(type==="category.update"?b.categories.find(x=>x.id===value("id"))?.kind:value("kind"))).map(c=>[c.id,c.name] as Choice)];
+        if(key==="parentId")return [["",label("Không có","None")],...b.categories.filter(c=>(!c.archived||c.id===b.categories.find(x=>x.id===value("id"))?.parentId)&&c.id!==value("id")&&c.kind===(type==="category.update"?b.categories.find(x=>x.id===value("id"))?.kind:value("kind"))).map(c=>[c.id,c.name] as Choice)];
         if(key==="direction")return [["borrowed",label("Đi vay","Borrowed")],["lent",label("Cho vay","Lent")]];
         if(key==="kind"){
             if(type==="savings.create")return [["flexible",label("Linh hoạt","Flexible")],["fixed",label("Có kỳ hạn","Fixed")]];
