@@ -59,7 +59,7 @@ export function initAccountPanel(language:"vi"|"en"){
         if(!enabled.google||current.active)return;
         const data=await api("cloud/google",{});
         const url=new URL(data.authorizationUrl??"");
-        if(url.protocol!=="https:"||! /^[a-z0-9]{20}\\.supabase\\.co$/.test(url.hostname)||url.port||url.username||url.password||url.pathname!=="/auth/v1/authorize")throw Error("UNAVAILABLE");
+        if(url.protocol!=="https:"||! /^[a-z0-9]{20}\.supabase\.co$/.test(url.hostname)||url.port||url.username||url.password||url.pathname!=="/auth/v1/authorize")throw Error("UNAVAILABLE");
         location.assign(url.href);
     });
     email.onclick=()=>{if(enabled.email&&!current.active)cloudForm.hidden=!cloudForm.hidden;};
@@ -67,7 +67,7 @@ export function initAccountPanel(language:"vi"|"en"){
     sendCode.onclick=()=>{if(!cloudEmail.reportValidity()||!enabled.email||current.active)return;void run(async()=>{
         await api("cloud/email/send",{email:cloudEmail.value});status.textContent=say("Đã yêu cầu mã. Kiểm tra email của bạn.","Code requested. Check your email.");
     });};
-    verifyCode.onclick=()=>{if(!cloudEmail.reportValidity()||!enabled.email||current.active||!/^\\d{6,10}$/.test(cloudCode.value))return;const input={email:cloudEmail.value,code:cloudCode.value};cloudCode.value="";void run(async()=>render((await api("cloud/email/verify",input)).session));};
+    verifyCode.onclick=()=>{if(!cloudEmail.reportValidity()||!enabled.email||current.active||!/^\d{6,10}$/.test(cloudCode.value))return;const input={email:cloudEmail.value,code:cloudCode.value};cloudCode.value="";void run(async()=>render((await api("cloud/email/verify",input)).session));};
     function authenticate(operation:"register"|"login"){
         if(!form.reportValidity())return;
         if(operation==="register"&&!window.confirm(say("Tạo tài khoản local riêng? Chưa chuyển hoặc gắn dữ liệu tài chính.","Create a local account? This does not move or bind your ledger.")))return;
