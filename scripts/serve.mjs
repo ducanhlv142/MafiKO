@@ -1,3 +1,5 @@
+import {cloudConfig,createCloudAuth,flowCookie,setFlowCookie} from "../runtime/accounts/cloud-auth.mjs";
+import {setAccountCookie} from "../runtime/accounts/account-service.mjs";
 import {createAccountService} from "../runtime/accounts/account-service.mjs";
 import {createInteractiveAi} from "../runtime/ai-interactive.mjs";
 import {sourcePath} from "./frontend-layout.mjs";
@@ -21,10 +23,11 @@ export const securityHeaders={
     "Permissions-Policy":"camera=(), microphone=(), geolocation=(), payment=(), usb=()",
     "Cross-Origin-Resource-Policy":"same-origin",
 };
-export function createLocalServer({assetRoot=root,workerAtRoot=false,enableApi=!workerAtRoot,enableAi=false,aiOptions={},enableAccounts=false,accountOptions={}}={}){
+export function createLocalServer({assetRoot=root,workerAtRoot=false,enableApi=!workerAtRoot,enableAi=false,aiOptions={},enableAccounts=false,accountOptions={},cloudOptions}={}){
     const root=resolve(assetRoot);
     const sessions=createSessionStore();
     const accounts=enableApi&&enableAccounts?createAccountService(accountOptions):undefined;
+    const cloud=accounts&&cloudOptions?createCloudAuth(cloudOptions):undefined;
     const ai=enableApi&&enableAi?createInteractiveAi({...aiOptions,sessions}):undefined;
     const server=createServer({requestTimeout:15000,headersTimeout:10000,maxHeaderSize:8192},async(req,res)=>{
         for(const [key,value] of Object.entries(securityHeaders))res.setHeader(key,value);
@@ -32,6 +35,16 @@ export function createLocalServer({assetRoot=root,workerAtRoot=false,enableApi=!
         try{
             // Canonical loopback origin only; reject DNS rebinding and cross-origin requests.
             const canonical="127.0.0.1:"+req.socket.localPort;
+            // Only this exact top-level GET may cross origins; the Lax flow cookie and PKCE bind it.
+            if(cloud&&req.headers.host===canonical&&req.method==="GET"&&req.url?.startsWith("/api/v1/account/callback?")&&(!req.headers["sec-fetch-mode"]||req.headers["sec-fetch-mode"]==="navigate")&&(!req.headers["sec-fetch-dest"]||req.headers["sec-fetch-dest"]==="document")){
+                try{
+                    const result=await cloud.finishGoogle(flowCookie(req.headers.cookie),new URL(req.url,"http://"+canonical).searchParams,canonical);
+                    const created=accounts.acceptVerified(result);
+                    res.setHeader("Set-Cookie",[setAccountCookie(created.id),setFlowCookie()]);
+                    res.writeHead(303,{Location:"/index.html?account=connected"}).end();
+                }catch{res.setHeader("Set-Cookie",setFlowCookie());res.writeHead(303,{Location:"/index.html?account=failed"}).end();}
+                return;
+            }
             if(req.headers.host!==canonical||req.headers["sec-fetch-site"]==="cross-site"||
                 (req.headers.origin!==undefined&&req.headers.origin!=="http://"+canonical)){
                 res.writeHead(403).end("Forbidden");return;
@@ -40,7 +53,7 @@ export function createLocalServer({assetRoot=root,workerAtRoot=false,enableApi=!
                 res.writeHead(404).end("Not found");return;
             }
             const url=new URL(req.url,"http://127.0.0.1");
-            if(enableApi&&url.pathname.startsWith("/api/")){await handleLocalApi(req,res,url,canonical,sessions,ai,accounts);return;}
+            if(enableApi&&url.pathname.startsWith("/api/")){await handleLocalApi(req,res,url,canonical,sessions,ai,accounts,cloud);return;}
             if(req.method!=="GET"&&req.method!=="HEAD"){res.writeHead(405,{Allow:"GET, HEAD"}).end();return;}
             const name=decodeURIComponent(url.pathname==="/"?"/index.html":url.pathname).slice(1);
 
@@ -77,7 +90,8 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).hr
         await access(resolve(root,"dist-web/pwa/sw.js"));
         const port=Number(process.env.PORT??8000);
         if(!Number.isInteger(port)||port<1||port>65535)throw new Error("Invalid PORT");
-        const server=createLocalServer({enableAi:process.argv.includes("--experimental-ai"),enableAccounts:true});
+        let config;try{config=cloudConfig();}catch{console.warn("MafiKO: invalid optional Supabase configuration; cloud sign-in disabled.");}
+        const server=createLocalServer({enableAi:process.argv.includes("--experimental-ai"),enableAccounts:true,cloudOptions:config?{config}:undefined});
         server.on("error",error=>{console.error("MafiKO: "+error.message+" (stop the old server first)");process.exitCode=1;});
         server.listen(port,"127.0.0.1",()=>{
             const url="http://127.0.0.1:"+port;

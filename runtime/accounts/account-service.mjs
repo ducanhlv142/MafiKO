@@ -21,11 +21,11 @@ export function createAccountService({dir=join(homedir(),".mafiko","accounts"),n
     const prune=()=>{const time=now();for(const [id,s] of sessions)if(s.expiresAt<=time)sessions.delete(id);};
     const get=id=>{prune();return valid(id)?sessions.get(hash(id)):undefined;};
     const view=s=>s?{active:true,user:{...s.user},csrf:s.csrf,expiresAt:s.expiresAt}:{active:false};
-    function create(user,previous){
+    function create(user,previous,lifetime=LIFETIME){
         prune();
         if(valid(previous))sessions.delete(hash(previous));
         if(sessions.size>=64)throw new AccountError(429,"SESSION_LIMIT");
-        const id=token(),s={user,csrf:token(),expiresAt:now()+LIFETIME};
+        const id=token(),s={user,csrf:token(),expiresAt:now()+lifetime};
         sessions.set(hash(id),s);return {id,session:view(s)};
     }
     async function authenticate(operation,input,previous){
@@ -43,6 +43,7 @@ export function createAccountService({dir=join(homedir(),".mafiko","accounts"),n
     }
     return {
         status:id=>view(get(id)),
+        acceptVerified(verified,previous){if(closed)throw new AccountError(503,"ACCOUNT_UNAVAILABLE");return create(verified.user,previous,verified.lifetime);},
         register:(input,previous)=>authenticate("register",input,previous),
         login:(input,previous)=>authenticate("login",input,previous),
         logout(id,csrf){
