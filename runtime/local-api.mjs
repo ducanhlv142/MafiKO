@@ -1,0 +1,54 @@
+import {API_VERSION,listProviders,probeProvider,ProviderUnavailable} from "./providers.mjs";
+const MAX_BODY=1024;
+class ApiError extends Error{
+    constructor(status,code){super(code);this.status=status;this.code=code;}
+}
+function reply(res,status,body,head=false){
+    const bytes=Buffer.from(JSON.stringify(body));
+    res.writeHead(status,{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","Content-Length":bytes.length});
+    res.end(head?undefined:bytes);
+}
+function rejectRequest(req,status,code){req.resume();throw new ApiError(status,code);}
+async function body(req){
+    if(req.headers["content-type"]?.toLowerCase().trim()!=="application/json")rejectRequest(req,415,"UNSUPPORTED_MEDIA_TYPE");
+    if(req.headers["content-encoding"]!==undefined)rejectRequest(req,415,"UNSUPPORTED_ENCODING");
+    const length=req.headers["content-length"];
+    if(length!==undefined&&(!/^\d+$/.test(length)||Number(length)>MAX_BODY))rejectRequest(req,413,"BODY_TOO_LARGE");
+    // Require a known bounded length. No chunked uploads or unbounded stream buffering.
+    if(length===undefined||req.headers["transfer-encoding"]!==undefined)rejectRequest(req,411,"LENGTH_REQUIRED");
+    let size=0;const parts=[];
+    for await(const chunk of req){
+        size+=chunk.length;if(size>MAX_BODY)throw new ApiError(413,"BODY_TOO_LARGE");
+        parts.push(chunk);
+    }
+    if(size!==Number(length))throw new ApiError(400,"INVALID_BODY");
+    try{return JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(Buffer.concat(parts)));}
+    catch{throw new ApiError(400,"INVALID_JSON");}
+}
+export async function handleLocalApi(req,res,url,canonical){
+    try{
+        if(req.socket.remoteAddress!=="127.0.0.1"&&req.socket.remoteAddress!=="::ffff:127.0.0.1")rejectRequest(req,403,"LOOPBACK_REQUIRED");
+        if(req.headers["x-mafiko-client"]!=="1"||req.headers["sec-fetch-site"]&&req.headers["sec-fetch-site"]!=="same-origin")rejectRequest(req,403,"CLIENT_REQUIRED");
+        if(url.search)rejectRequest(req,400,"QUERY_NOT_ALLOWED");
+        const method=req.method,path=url.pathname,head=method==="HEAD";
+        if(path==="/api/v1/health"||path==="/api/v1/providers"){
+            if(method!=="GET"&&!head){res.setHeader("Allow","GET, HEAD");rejectRequest(req,405,"METHOD_NOT_ALLOWED");}
+            if(req.headers["transfer-encoding"]||Number(req.headers["content-length"]??0)!==0)rejectRequest(req,400,"BODY_NOT_ALLOWED");
+            return reply(res,200,path.endsWith("/health")?{apiVersion:API_VERSION,service:"mafiko-local",state:"ready",ledgerLocation:"browser",externalAiEnabled:false}:{apiVersion:API_VERSION,providers:listProviders()},head);
+        }
+        if(path==="/api/v1/providers/probe"){
+            if(method!=="POST"){res.setHeader("Allow","POST");rejectRequest(req,405,"METHOD_NOT_ALLOWED");}
+            if(req.headers.origin!=="http://"+canonical)rejectRequest(req,403,"ORIGIN_REQUIRED");
+            const input=await body(req);
+            if(!input||typeof input!=="object"||Array.isArray(input)||Object.keys(input).length!==1||typeof input.provider!=="string"||input.provider.length>64)throw new ApiError(400,"INVALID_INPUT");
+            const result=await probeProvider(input.provider);
+            return reply(res,200,{apiVersion:API_VERSION,result});
+        }
+        rejectRequest(req,404,"NOT_FOUND");
+    }catch(error){
+        if(res.destroyed||res.writableEnded)return;
+        if(error instanceof ProviderUnavailable)return reply(res,error.code==="UNKNOWN_PROVIDER"?404:503,{apiVersion:API_VERSION,error:error.code},req.method==="HEAD");
+        if(error instanceof ApiError)return reply(res,error.status,{apiVersion:API_VERSION,error:error.code},req.method==="HEAD");
+        reply(res,500,{apiVersion:API_VERSION,error:"INTERNAL_ERROR"},req.method==="HEAD");
+    }
+}
