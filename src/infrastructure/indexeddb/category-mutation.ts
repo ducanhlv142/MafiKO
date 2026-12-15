@@ -1,3 +1,4 @@
+import { HISTORY_STORE, addWithHistory, updateWithHistory, deleteWithHistory } from "../../storage/record-history.js";
 import { stampCreatedRecord, stampUpdatedRecord, sameRecordState } from "../../domain/finance/record-metadata.js";
 import type { CategoryRecord } from
     "../../domain/finance/category-catalog";
@@ -24,7 +25,7 @@ export function mutateCategory(
         const input = structuredClone(command);
 
         const tx = db.transaction(
-            "categories",
+            ["categories", HISTORY_STORE],
             "readwrite"
         );
 
@@ -82,7 +83,7 @@ export function mutateCategory(
                     const created =
                         next[next.length - 1];
 
-                    store.add(stampCreatedRecord(created, new Date().toISOString()));
+                    addWithHistory(tx, "categories", stampCreatedRecord(created, new Date().toISOString()));
 
                     return;
                 }
@@ -165,7 +166,7 @@ export function mutateCategory(
                     );
                 }
 
-                store.put(stampUpdatedRecord(current, updated, new Date().toISOString()));
+                updateWithHistory(tx, "categories", current, stampUpdatedRecord(current, updated, new Date().toISOString()));
 
             } catch (error) {
 

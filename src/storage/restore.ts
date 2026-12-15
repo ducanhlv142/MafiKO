@@ -1,10 +1,11 @@
+import { assertValidHistory } from "./record-history.js";
 import { sameRecordSet } from "../domain/finance/record-metadata.js";
 import type { FinanceBackup } from "./backup";
 import { migrateBackup } from "./backup-migration.js";
 import type { BackupVersion, CurrentBackupCandidate } from "./backup-migration";
 import { isValidBudget } from "../domain/finance/budget.js";
 import {
-    FINANCE_STORES,
+    BACKUP_STORES,
     BACKUP_FORMAT_VERSION,
 } from "./backup.js";
 
@@ -351,6 +352,7 @@ function validateCurrentBackup(data: CurrentBackupCandidate): FinanceBackup {
         );
     }
 
+    assertValidHistory(data.recordHistory);
     return data as FinanceBackup;
 }
 
@@ -386,13 +388,13 @@ export async function restoreBackup(
     const expectedSnapshot = expected === undefined ? undefined : structuredClone(expected);
 
     return new Promise((resolve, reject) => {
-        const tx = db.transaction([...FINANCE_STORES], "readwrite");
+        const tx = db.transaction([...BACKUP_STORES], "readwrite");
         let failure: unknown;
         tx.oncomplete = () => resolve();
         tx.onabort = () => reject(failure ?? tx.error ?? new Error("Khôi phục đã bị hủy."));
 
         function replaceAll(): void {
-            for (const name of FINANCE_STORES) {
+            for (const name of BACKUP_STORES) {
                 const store = tx.objectStore(name);
                 store.clear();
                 for (const record of validated[name]) store.add(record);
@@ -411,10 +413,10 @@ export async function restoreBackup(
             }
 
             // Compare and replace in the same atomic transaction.
-            const requests = FINANCE_STORES.map(name => tx.objectStore(name).getAll());
+            const requests = BACKUP_STORES.map(name => tx.objectStore(name).getAll());
             requests[requests.length - 1].onsuccess = () => {
                 try {
-                    for (const [index, name] of FINANCE_STORES.entries()) {
+                    for (const [index, name] of BACKUP_STORES.entries()) {
                         if (!sameRecordSet(requests[index].result, expectedSnapshot[name])) {
                             throw new DomainError("RECORD_CONFLICT", "Sổ đã thay đổi sau khi xem trước. Hãy chọn lại file sao lưu.");
                         }

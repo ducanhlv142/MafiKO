@@ -75,6 +75,7 @@ describe("Finance Queries", () => {
             app,
             formatVersion,
             exportedAt,
+            recordHistory,
             ...expected
         } = data;
 
@@ -227,7 +228,7 @@ describe("Finance Queries", () => {
             .toHaveLength(2);
     });
 
-    it("exports backup version five", async () => {
+    it("exports backup version six", async () => {
 
         const snapshot =
             await finance.getFinanceSnapshot();
@@ -239,12 +240,13 @@ describe("Finance Queries", () => {
             app,
             formatVersion,
             exportedAt,
+            recordHistory,
             ...records
         } = backup;
 
         expect(app).toBe("MafiKO");
 
-        expect(formatVersion).toBe(5);
+        expect(formatVersion).toBe(6);
 
         expect(
             Number.isFinite(

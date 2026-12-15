@@ -32,3 +32,27 @@ All nine persisted record types can carry optional UTC ISO timestamps `createdAt
 ## Automatic record metadata and revisions (17A.9A.2 / 9B)
 
 Every new interactive or CSV/Excel-inserted financial record is stamped at the persistence boundary with UTC `createdAt`, `updatedAt`, and revision 1. Updates retain original creation metadata, advance revision, and never move the update timestamp backward. Restored JSON records retain their original metadata; legacy creation dates stay unknown. Optimistic checks compare the complete record including revision independent of object property order. Import/restore previews compare record sets by ID. Callers must re-read persisted records before a subsequent update/delete. Revision detects ordinary ABA edits; full backup rollback and delete/recreate are not yet covered by a durable ledger generation token. Default seeded categories and savings records without write commands remain legacy-compatible.
+
+
+## Architecture batch: 17A.9–11 (release candidate)
+
+- IndexedDB schema v8 adds a separate `recordHistory` store (auto-increment sequence, unique UUID and record index). Existing v7 stores are untouched. JSON backup v6 includes the history store; v1–v5 migrate with empty history. **Export a v5 JSON backup before testing the v8 upgrade.** Older builds cannot read v6 backups or open an already upgraded v8 database.
+- Every existing application write and CSV/Excel insert records a create/update/delete event in the same transaction. System-seeded categories, old records and JSON restore do not fabricate events. History contains full financial records, including deleted content; it remains local and is included in JSON backups. No audit log is transmitted externally.
+- Deletion moves the previous value into the history sidecar and removes it from active financial queries. Recovery uses a fresh snapshot, latest delete event, reference validation and ledger checks. Stable CSV/Excel imports cannot silently resurrect deleted IDs. Legacy rows without IDs remain heuristic. Recovery applies to existing deletable record types; savings writes arrive with Module 17.
+- Sync planning requires a common ancestor and flags competing changes, including delete-vs-update. This is a foundation, not a cloud synchronization service. Audit history is local, not tamper-proof; full restore can replace it. A durable cross-device ledger generation, retention/purge policy, and transport are future work.
+- Language core supports Vietnamese/English with explicit or automatic preference, shared navigation, localized currency display, date and error adapters. Existing business-page strings and dynamic errors are still partly Vietnamese; full UI translation is not claimed. CSV/Excel labels are kept stable. Home, integrity and history screens use shared locale resources.
+- Quality gate: `npm ci` and `npm run check`, including TypeScript, Vitest and production build. GitHub Actions runs these on push/PR. Run an isolated browser smoke test with a fresh profile, then test v7 upgrade and backup/restore using copies, not the only live ledger. Do not label the architecture release complete until CI and migration smoke tests pass.
+
+
+### Release checklist for 17A
+
+- [ ] `npm ci` on Node 22 with the repository lockfile.
+- [ ] `npm run check` green (typecheck, Vitest, build).
+- [ ] Export a real v5 backup with the old build; verify opening it in the new build on a separate browser origin/profile.
+- [ ] Upgrade a copy of IndexedDB v7 to v8 and compare all nine active stores and currency totals.
+- [ ] Create, edit, delete and recover a transaction; verify history and net worth; attempt stale and duplicate recovery.
+- [ ] Reimport CSV v3 and Excel v2; ensure stable deleted IDs are blocked and original records are not duplicated.
+- [ ] Export and restore v6 JSON including history; test a write failure and stale preview.
+- [ ] Switch Vietnamese/English navigation and verify exact monetary values and calendar dates.
+
+All checks above remain pending until observed results are available. Do not treat the presence of test files as a passing gate.

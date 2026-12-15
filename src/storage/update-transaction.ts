@@ -1,3 +1,4 @@
+import { HISTORY_STORE, addWithHistory, updateWithHistory, deleteWithHistory } from "./record-history.js";
 import { stampUpdatedRecord, sameRecordState } from "../domain/finance/record-metadata.js";
 import type { Transaction } from
     "../domain/finance/transaction";
@@ -41,7 +42,7 @@ export function updateTransaction(
             [
                 "accounts",
                 "transactions",
-                "categories",
+                "categories", HISTORY_STORE,
             ],
             "readwrite"
         );
@@ -166,7 +167,7 @@ export function updateTransaction(
                     categoryUnchanged
                 );
 
-                store.put(stampUpdatedRecord(entry, next, new Date().toISOString()));
+                updateWithHistory(tx, "transactions", entry, stampUpdatedRecord(entry, next, new Date().toISOString()));
 
             } catch (error) {
 

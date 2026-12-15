@@ -1,3 +1,4 @@
+import { HISTORY_STORE, addWithHistory, updateWithHistory, deleteWithHistory } from "./record-history.js";
 import { stampUpdatedRecord, sameRecordState } from "../domain/finance/record-metadata.js";
 import type { Transaction } from
     "../domain/finance/transaction";
@@ -23,7 +24,7 @@ export function changeCategory(
         const tx = db.transaction(
             [
                 "transactions",
-                "categories",
+                "categories", HISTORY_STORE,
             ],
             "readwrite"
         );
@@ -87,7 +88,7 @@ export function changeCategory(
                     entry.kind
                 );
 
-                store.put(stampUpdatedRecord(entry, {
+                updateWithHistory(tx, "transactions", entry, stampUpdatedRecord(entry, {
 
                     ...entry,
 

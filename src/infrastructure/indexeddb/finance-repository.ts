@@ -1,3 +1,4 @@
+import { HISTORY_STORE, addWithHistory, updateWithHistory, deleteWithHistory } from "../../storage/record-history.js";
 import { stampCreatedRecord } from "../../domain/finance/record-metadata.js";
 import type { Account } from
     "../../domain/finance/account";
@@ -108,7 +109,7 @@ export class IndexedDbFinanceRepository
 
         return new Promise((resolve, reject) => {
 
-            const stores = ["accounts"];
+            const stores = ["accounts", HISTORY_STORE];
 
             switch (command.type) {
 
@@ -186,25 +187,19 @@ export class IndexedDbFinanceRepository
 
                         case "account.create":
 
-                            accountStore.add(
-                                stampCreatedRecord(command.account, new Date().toISOString())
-                            );
+                            addWithHistory(tx, "accounts", stampCreatedRecord(command.account, new Date().toISOString()));
 
                             break;
 
                         case "transaction.create":
 
-                            tx.objectStore(
-                                "transactions"
-                            ).add(stampCreatedRecord(command.entry, new Date().toISOString()));
+                            addWithHistory(tx, "transactions", stampCreatedRecord(command.entry, new Date().toISOString()));
 
                             break;
 
                         case "transfer.create":
 
-                            tx.objectStore(
-                                "transfers"
-                            ).add(stampCreatedRecord(command.transfer, new Date().toISOString()));
+                            addWithHistory(tx, "transfers", stampCreatedRecord(command.transfer, new Date().toISOString()));
 
                             break;
                     }

@@ -627,7 +627,7 @@ async function start() {
         `${backup.loanPayments.length} lần thanh toán · ` +
         `${backup.savingsPlans.length} sổ tiết kiệm · ` +
         `${backup.savingsMovements.length} biến động tiết kiệm · ` +
-        `${backup.categories.length} danh mục.`;
+        `${backup.categories.length} danh mục · ${backup.recordHistory.length} sự kiện lịch sử.`;
       restoreButton.disabled = false;
     } catch (error) {
       if (backupFile.files?.[0] !== file) return;
@@ -654,7 +654,7 @@ async function start() {
       `${backup.savingsPlans.length} sổ tiết kiệm\n` +
       `${backup.savingsMovements.length} biến động tiết kiệm\n\n` +
 
-      "Toàn bộ dữ liệu hiện tại sẽ bị thay thế. Nên xuất JSON backup của sổ hiện tại trước khi tiếp tục."
+      "Toàn bộ dữ liệu hiện tại sẽ bị thay thế. Lịch sử hiện tại cũng sẽ bị thay thế. Nên xuất JSON backup của sổ hiện tại trước khi tiếp tục."
     );
     if (!confirmed) return;
 

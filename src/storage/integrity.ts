@@ -1,3 +1,5 @@
+import { latestHistory } from "./record-history.js";
+import { sameRecordState } from "../domain/finance/record-metadata.js";
 import type { FinanceBackup } from "./backup";
 import { FINANCE_STORES } from "./backup.js";
 import { parseBackup } from "./restore.js";
@@ -38,6 +40,14 @@ export function inspectFinanceIntegrity(backup: FinanceBackup): IntegrityReport 
             ).length;
         }
     } catch (error) { fail("records", error); return report; }
+
+    // History is a sidecar: latest recorded states must agree with active records.
+    for (const event of latestHistory(validated.recordHistory).values()) {
+        const active = validated[event.store].find(record => record.id === event.recordId);
+        if (event.operation === "delete" ? active !== undefined : !sameRecordState(active, event.after)) {
+            fail("records", new Error("History state mismatch: " + event.store + "/" + event.recordId));
+        }
+    }
 
     let overview;
     try {

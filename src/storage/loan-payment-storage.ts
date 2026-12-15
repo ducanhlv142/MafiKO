@@ -1,3 +1,4 @@
+import { HISTORY_STORE, addWithHistory, updateWithHistory, deleteWithHistory } from "./record-history.js";
 import { stampCreatedRecord, sameRecordState } from "../domain/finance/record-metadata.js";
 import type { Account } from "../domain/finance/account";
 
@@ -21,7 +22,7 @@ export function saveLoanPayment(
     return new Promise((resolve, reject) => {
 
         const tx = db.transaction(
-            ["accounts", "loans", "loanPayments"],
+            ["accounts", "loans", "loanPayments", HISTORY_STORE],
             "readwrite"
         );
 
@@ -123,7 +124,7 @@ export function saveLoanPayment(
                     [...existingPayments, payment]
                 );
 
-                payments.add(stampCreatedRecord(payment, new Date().toISOString()));
+                addWithHistory(tx, "loanPayments", stampCreatedRecord(payment, new Date().toISOString()));
 
             } catch (error) {
                 failure = error;

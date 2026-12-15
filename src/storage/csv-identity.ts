@@ -1,3 +1,4 @@
+import { latestHistory } from "./record-history.js";
 import type { ImportRow } from "./import-csv";
 import type { FinanceBackup } from "./backup";
 import { detectDuplicates } from "./detect-duplicates.js";
@@ -20,6 +21,7 @@ export function analyzeImportIdentity<T extends ImportRow>(rows: T[], backup: Fi
     // Old files have no stable record ID and retain the previous heuristic.
     const duplicates = new Map<number, string>();
     const reservedIds = new Set<string>();
+    const deleted = latestHistory(backup.recordHistory);
     const conflicts = new Map<number, string>();
     const existing = new Map<string, string>();
     const seen = new Map<string, string>();
@@ -36,6 +38,11 @@ export function analyzeImportIdentity<T extends ImportRow>(rows: T[], backup: Fi
     for (const row of rows) {
         if (!row.stableIdentity) continue;
         const key = identity(row);
+        const store = row.type === "transaction" ? "transactions" : "transfers";
+        if (deleted.get(JSON.stringify([store, row.data.id]))?.operation === "delete") {
+            conflicts.set(row.rowNumber, "ID thuộc bản ghi đã xóa. Hãy khôi phục từ lịch sử thay vì nhập lại.");
+            continue;
+        }
         const value = signature(row);
         const previous = existing.get(key) ?? seen.get(key);
 

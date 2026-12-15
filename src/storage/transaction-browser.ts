@@ -826,7 +826,7 @@ async function start() {
                     const confirmed = window.confirm(
                         `Xóa giao dịch "${entry.note}"?\n` +
                         `Số tiền: ${money(entry.amountMinor)}\n\n` +
-                        "Hành động này không thể hoàn tác."
+                        "Có thể khôi phục tại trang Lịch sử nếu dữ liệu liên quan vẫn hợp lệ."
                     );
 
                     if (!confirmed) return;
@@ -892,7 +892,7 @@ async function start() {
                         `Đích: ${toName}\n` +
                         `Số tiền: ${money(transfer.amountMinor)}\n\n` +
                         "Số dư cả hai tài khoản sẽ thay đổi.\n" +
-                        "Hành động này không thể hoàn tác."
+                        "Có thể khôi phục tại trang Lịch sử nếu dữ liệu liên quan vẫn hợp lệ."
                     );
 
                     if (!confirmed) return;

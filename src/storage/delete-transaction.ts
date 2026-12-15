@@ -1,3 +1,4 @@
+import { HISTORY_STORE, addWithHistory, updateWithHistory, deleteWithHistory } from "./record-history.js";
 import { sameRecordState } from "../domain/finance/record-metadata.js";
 import type { Transaction } from "../domain/finance/transaction";
 
@@ -7,7 +8,7 @@ export function deleteTransaction(
 ): Promise<void> {
     return new Promise((resolve, reject) => {
         const tx = db.transaction(
-            "transactions",
+            ["transactions", HISTORY_STORE],
             "readwrite"
         );
 
@@ -42,7 +43,12 @@ export function deleteTransaction(
                 return;
             }
 
-            store.delete(entry.id);
+            try {
+                deleteWithHistory(tx, "transactions", entry);
+            } catch (error) {
+                reason = error instanceof Error ? error.message : reason;
+                tx.abort();
+            }
         };
     });
 }

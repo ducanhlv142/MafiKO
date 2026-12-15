@@ -1,3 +1,4 @@
+import { HISTORY_STORE, addWithHistory, updateWithHistory, deleteWithHistory } from "./record-history.js";
 import { stampCreatedRecord } from "../domain/finance/record-metadata.js";
 import type { Account } from "../domain/finance/account";
 import type { Loan } from "../domain/finance/debt";
@@ -11,7 +12,7 @@ export function saveLoan(
 ): Promise<void> {
     return new Promise((resolve, reject) => {
         const tx = db.transaction(
-            ["accounts", "loans"],
+            ["accounts", "loans", HISTORY_STORE],
             "readwrite"
         );
 
@@ -52,7 +53,7 @@ export function saveLoan(
                     throw new Error("Ngày vay không hợp lệ.");
                 }
 
-                loans.add(stampCreatedRecord(loan, new Date().toISOString()));
+                addWithHistory(tx, "loans", stampCreatedRecord(loan, new Date().toISOString()));
 
             } catch (error) {
                 reason = error instanceof Error

@@ -12,6 +12,9 @@ const catalogs = {
     vi: {
         home: "Trang chủ", accounts: "Tài khoản", transactions: "Thu chi",
         budgets: "Ngân sách", loans: "Vay và cho vay", categories: "Danh mục",
+        history: "Lịch sử / Thùng rác", recover: "Khôi phục", audit: "Lịch sử thay đổi",
+        deleted: "Bản ghi có thể khôi phục", confirmRecover: "Khôi phục bản ghi này? Số dư và báo cáo có thể thay đổi.",
+        recovered: "Đã khôi phục.", refresh: "Tải lại", empty: "Không có dữ liệu.",
         integrity: "Kiểm tra dữ liệu", language: "Ngôn ngữ", auto: "Tự động",
         title: "Quản lý tài chính cá nhân", description: "Dữ liệu được lưu trên thiết bị này.",
         inspect: "Kiểm tra sổ", running: "Đang kiểm tra...", healthy: "Không phát hiện lỗi trong các kiểm tra hiện có.",
@@ -24,6 +27,9 @@ const catalogs = {
     en: {
         home: "Home", accounts: "Accounts", transactions: "Transactions",
         budgets: "Budgets", loans: "Loans", categories: "Categories",
+        history: "History / Trash", recover: "Recover", audit: "Change history",
+        deleted: "Recoverable records", confirmRecover: "Recover this record? Balances and reports may change.",
+        recovered: "Recovered.", refresh: "Refresh", empty: "No records.",
         integrity: "Data integrity", language: "Language", auto: "Automatic",
         title: "Personal finance", description: "Your data is stored on this device.",
         inspect: "Check ledger", running: "Checking...", healthy: "No problems found by the available checks.",

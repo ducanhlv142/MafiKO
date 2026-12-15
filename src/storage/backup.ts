@@ -1,42 +1,39 @@
-import type {
-    FinanceSnapshot,
-} from "../application/queries/finance-snapshot";
+import type { FinanceSnapshot } from "../application/queries/finance-snapshot";
+import { FINANCE_STORES } from "../infrastructure/indexeddb/finance-query.js";
+import { HISTORY_STORE } from "./record-history.js";
+import type { HistoryEntry } from "./record-history";
 
-import {
-    readFinanceSnapshot,
-} from "../infrastructure/indexeddb/finance-query.js";
+export { FINANCE_STORES };
+export const BACKUP_STORES = [...FINANCE_STORES, HISTORY_STORE] as const;
+export const BACKUP_FORMAT_VERSION = 6 as const;
 
-export {
-    FINANCE_STORES,
-} from "../infrastructure/indexeddb/finance-query.js";
-
-export const BACKUP_FORMAT_VERSION = 5 as const;
-
-export interface FinanceBackup
-    extends FinanceSnapshot {
-
+export interface FinanceBackup extends FinanceSnapshot {
     app: "MafiKO";
-
     formatVersion: typeof BACKUP_FORMAT_VERSION;
-
     exportedAt: string;
+    recordHistory: HistoryEntry[];
 }
 
-export async function createBackup(
-    db: IDBDatabase
-): Promise<FinanceBackup> {
-
-    const snapshot =
-        await readFinanceSnapshot(db);
-
+// Shared atomic snapshot boundary for backups and recovery.
+export function requestBackup(tx: IDBTransaction) {
+    const requests = BACKUP_STORES.map(name => tx.objectStore(name).getAll());
     return {
-
-        app: "MafiKO",
-
-        formatVersion: BACKUP_FORMAT_VERSION,
-
-        exportedAt: new Date().toISOString(),
-
-        ...snapshot,
+        last: requests[requests.length - 1],
+        read(): FinanceBackup {
+            const records = Object.fromEntries(BACKUP_STORES.map((name, i) => [name, requests[i].result]));
+            return {
+                app: "MafiKO", formatVersion: BACKUP_FORMAT_VERSION,
+                exportedAt: new Date().toISOString(), ...records,
+            } as FinanceBackup;
+        },
     };
+}
+
+export async function createBackup(db: IDBDatabase): Promise<FinanceBackup> {
+    return new Promise((resolve, reject) => {
+        const tx = db.transaction([...BACKUP_STORES], "readonly");
+        const request = requestBackup(tx);
+        tx.oncomplete = () => resolve(request.read());
+        tx.onabort = () => reject(tx.error ?? new Error("Không đọc được bản sao lưu."));
+    });
 }

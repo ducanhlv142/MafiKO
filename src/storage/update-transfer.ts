@@ -1,3 +1,4 @@
+import { HISTORY_STORE, addWithHistory, updateWithHistory, deleteWithHistory } from "./record-history.js";
 import { stampUpdatedRecord, sameRecordState } from "../domain/finance/record-metadata.js";
 import type { Transfer } from "../domain/finance/transfer";
 import type { Account } from "../domain/finance/account";
@@ -17,7 +18,7 @@ export function updateTransfer(
 ): Promise<void> {
     return new Promise((resolve, reject) => {
         const tx = db.transaction(
-            ["accounts", "transfers"],
+            ["accounts", "transfers", HISTORY_STORE],
             "readwrite"
         );
 
@@ -103,7 +104,7 @@ export function updateTransfer(
                     );
                 }
 
-                store.put(stampUpdatedRecord(transfer, {
+                updateWithHistory(tx, "transfers", transfer, stampUpdatedRecord(transfer, {
                     ...transfer,
                     amountMinor: changes.amountMinor,
                     date: changes.date,

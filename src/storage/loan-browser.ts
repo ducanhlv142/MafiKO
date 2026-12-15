@@ -515,7 +515,7 @@ async function start() {
 
                     "Số dư, dư nợ và báo cáo thu chi sẽ được tính lại.\n" +
 
-                    "Thao tác không thể hoàn tác."
+                    "Có thể khôi phục tại trang Lịch sử nếu dữ liệu liên quan vẫn hợp lệ."
                 );
 
                 if (!confirmed) return;
@@ -879,7 +879,7 @@ async function start() {
 
                     "Biến động tiền ban đầu sẽ bị loại khỏi số dư.\n" +
 
-                    "Thao tác không thể hoàn tác."
+                    "Có thể khôi phục tại trang Lịch sử nếu dữ liệu liên quan vẫn hợp lệ."
                 );
 
                 if (!confirmed) return;

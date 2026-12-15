@@ -1,8 +1,9 @@
+import { addWithHistory } from "./record-history.js";
 import { stampCreatedRecord } from "../domain/finance/record-metadata.js";
 import type { FinanceBackup } from "./backup";
 import type { ExcelImportRow } from "./import-excel";
 import {
-    FINANCE_STORES,
+    BACKUP_STORES,
     BACKUP_FORMAT_VERSION,
 } from "./backup.js";
 import { parseBackup } from "./restore.js";
@@ -18,7 +19,7 @@ export function commitExcelImport(
     const input = structuredClone(rows);
     return new Promise((resolve, reject) => {
         const tx = db.transaction(
-            [...FINANCE_STORES],
+            [...BACKUP_STORES],
             "readwrite"
         );
 
@@ -55,6 +56,7 @@ export function commitExcelImport(
             tx.objectStore("savingsMovements").getAll();
         const categoryRequest =
             tx.objectStore("categories").getAll();
+        const historyRequest = tx.objectStore("recordHistory").getAll();
         const transferRequest = transfers.getAll();
 
         transferRequest.onsuccess = () => {
@@ -63,6 +65,7 @@ export function commitExcelImport(
                     app: "MafiKO",
                     formatVersion: BACKUP_FORMAT_VERSION,
 
+                    recordHistory: historyRequest.result,
                     categories: categoryRequest.result,
                     savingsPlans: savingsPlanRequest.result,
                     savingsMovements: savingsMovementRequest.result,
@@ -104,9 +107,9 @@ export function commitExcelImport(
 
                 for (const row of input) {
                     if (row.type === "transaction") {
-                        transactions.add(stampCreatedRecord(row.data, new Date().toISOString()));
+                        addWithHistory(tx, "transactions", stampCreatedRecord(row.data, new Date().toISOString()));
                     } else {
-                        transfers.add(stampCreatedRecord(row.data, new Date().toISOString()));
+                        addWithHistory(tx, "transfers", stampCreatedRecord(row.data, new Date().toISOString()));
                     }
 
                     imported++;

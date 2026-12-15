@@ -524,7 +524,7 @@ describe("Atomic Category Mutations", () => {
             JSON.stringify(backup)
         );
 
-        expect(parsed.formatVersion).toBe(5);
+        expect(parsed.formatVersion).toBe(6);
 
         expect(parsed.categories)
             .toEqual(backup.categories);

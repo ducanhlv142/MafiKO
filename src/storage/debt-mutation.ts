@@ -1,3 +1,4 @@
+import { HISTORY_STORE, addWithHistory, updateWithHistory, deleteWithHistory } from "./record-history.js";
 import { stampUpdatedRecord, sameRecordState } from "../domain/finance/record-metadata.js";
 import type { Account } from "../domain/finance/account";
 
@@ -27,7 +28,7 @@ export function mutateDebt(
 ): Promise<void> {
     return new Promise((resolve, reject) => {
         const tx = db.transaction(
-            ["accounts", "loans", "loanPayments"],
+            ["accounts", "loans", "loanPayments", HISTORY_STORE],
             "readwrite"
         );
 
@@ -117,7 +118,7 @@ export function mutateDebt(
 
                         summarizeLoan(next, history);
 
-                        loans.put(stampUpdatedRecord(loan, next, new Date().toISOString()));
+                        updateWithHistory(tx, "loans", loan, stampUpdatedRecord(loan, next, new Date().toISOString()));
 
                         break;
                     }
@@ -129,7 +130,7 @@ export function mutateDebt(
                             );
                         }
 
-                        loans.delete(loan.id);
+                        deleteWithHistory(tx, "loans", loan);
 
                         break;
                     }
@@ -156,7 +157,7 @@ export function mutateDebt(
                         if (change.kind === "deletePayment") {
                             summarizeLoan(loan, remaining);
 
-                            payments.delete(current.id);
+                            deleteWithHistory(tx, "loanPayments", current);
 
                             break;
                         }
@@ -201,7 +202,7 @@ export function mutateDebt(
                             [...remaining, next]
                         );
 
-                        payments.put(stampUpdatedRecord(current, next, new Date().toISOString()));
+                        updateWithHistory(tx, "loanPayments", current, stampUpdatedRecord(current, next, new Date().toISOString()));
 
                         break;
                     }

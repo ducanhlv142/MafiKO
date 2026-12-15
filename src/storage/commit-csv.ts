@@ -1,3 +1,4 @@
+import { addWithHistory } from "./record-history.js";
 import { stampCreatedRecord } from "../domain/finance/record-metadata.js";
 import type { Account } from "../domain/finance/account";
 import type { Transaction } from "../domain/finance/transaction";
@@ -5,7 +6,7 @@ import type { Transfer } from "../domain/finance/transfer";
 import type { FinanceBackup } from "./backup";
 import type { ImportRow } from "./import-csv";
 import {
-    FINANCE_STORES,
+    BACKUP_STORES,
     BACKUP_FORMAT_VERSION,
 } from "./backup.js";
 import { prepareCsvImport } from "./import-csv.js";
@@ -23,7 +24,7 @@ export function commitCsvImport(
     const snapshot = expected === undefined ? undefined : structuredClone(expected);
     return new Promise((resolve, reject) => {
         const tx = db.transaction(
-            [...FINANCE_STORES],
+            [...BACKUP_STORES],
             "readwrite"
         );
 
@@ -60,6 +61,7 @@ export function commitCsvImport(
             tx.objectStore("savingsMovements").getAll();
         const categoryRequest =
             tx.objectStore("categories").getAll();
+        const historyRequest = tx.objectStore("recordHistory").getAll();
         const transferRequest = transfers.getAll();
 
         transferRequest.onsuccess = () => {
@@ -68,6 +70,7 @@ export function commitCsvImport(
                     app: "MafiKO",
                     formatVersion: BACKUP_FORMAT_VERSION,
 
+                    recordHistory: historyRequest.result,
                     categories: categoryRequest.result,
                     savingsPlans: savingsPlanRequest.result,
                     savingsMovements: savingsMovementRequest.result,
@@ -115,9 +118,9 @@ export function commitCsvImport(
 
                 for (const row of newRows) {
                     if (row.type === "transaction") {
-                        transactions.add(stampCreatedRecord(row.data, new Date().toISOString()));
+                        addWithHistory(tx, "transactions", stampCreatedRecord(row.data, new Date().toISOString()));
                     } else {
-                        transfers.add(stampCreatedRecord(row.data, new Date().toISOString()));
+                        addWithHistory(tx, "transfers", stampCreatedRecord(row.data, new Date().toISOString()));
                     }
 
                     imported++;

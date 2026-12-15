@@ -1,9 +1,9 @@
-import { BACKUP_FORMAT_VERSION, FINANCE_STORES } from "./backup.js";
+import { BACKUP_FORMAT_VERSION, BACKUP_STORES } from "./backup.js";
 import { createDefaultCategories } from "../domain/finance/category-catalog.js";
 import { DomainError } from "../domain/finance/errors.js";
 
-export type BackupVersion = 1 | 2 | 3 | 4 | typeof BACKUP_FORMAT_VERSION;
-type StoreName = typeof FINANCE_STORES[number];
+export type BackupVersion = 1 | 2 | 3 | 4 | 5 | typeof BACKUP_FORMAT_VERSION;
+type StoreName = typeof BACKUP_STORES[number];
 type RawBackup = Record<string, unknown>;
 
 export type CurrentBackupCandidate = {
@@ -30,11 +30,11 @@ const introducedIn: Record<StoreName, BackupVersion> = {
     budgets: 2,
     loans: 3, loanPayments: 3,
     savingsPlans: 4, savingsMovements: 4,
-    categories: 5,
+    categories: 5, recordHistory: 6,
 };
 
 function checkVersionShape(data: RawBackup, version: BackupVersion): void {
-    for (const name of FINANCE_STORES) {
+    for (const name of BACKUP_STORES) {
         const value = data[name];
         if (introducedIn[name] <= version) {
             if (!Array.isArray(value)) invalid("Bản sao thiếu hoặc sai danh sách " + name + ".");
@@ -50,6 +50,7 @@ function migrateOne(data: RawBackup, version: BackupVersion): RawBackup {
         case 2: return { ...data, formatVersion: 3, loans: [], loanPayments: [] };
         case 3: return { ...data, formatVersion: 4, savingsPlans: [], savingsMovements: [] };
         case 4: return { ...data, formatVersion: 5, categories: createDefaultCategories() };
+        case 5: return { ...data, formatVersion: 6, recordHistory: [] };
         default: return invalid("Không có migration cho phiên bản " + version + ".");
     }
 }
@@ -91,8 +92,8 @@ export function migrateBackup(input: unknown): {
         accounts: data.accounts, transactions: data.transactions, transfers: data.transfers,
         budgets: data.budgets, loans: data.loans, loanPayments: data.loanPayments,
         savingsPlans: data.savingsPlans, savingsMovements: data.savingsMovements,
-        categories: data.categories,
+        categories: data.categories, recordHistory: data.recordHistory,
     };
-    // All nine arrays were checked by checkVersionShape.
+    // All backup arrays were checked by checkVersionShape.
     return { sourceVersion, data: current as CurrentBackupCandidate };
 }

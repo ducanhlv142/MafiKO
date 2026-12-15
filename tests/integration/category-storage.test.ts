@@ -128,7 +128,7 @@ describe("Category Persistence", () => {
 
         db = await openDatabase();
 
-        expect(db.version).toBe(7);
+        expect(db.version).toBe(8);
 
         const current =
             await createBackup(db);
@@ -170,7 +170,7 @@ describe("Category Persistence", () => {
         );
 
         expect(migrated.formatVersion)
-            .toBe(5);
+            .toBe(6);
 
         expect(migrated.categories)
             .toHaveLength(11);
@@ -189,7 +189,7 @@ describe("Category Persistence", () => {
         }
     });
 
-    it("rejects version five backups missing system categories", () => {
+    it("rejects current backups missing system categories", () => {
 
         const fixture = makeFinanceFixture();
 

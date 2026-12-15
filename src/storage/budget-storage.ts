@@ -1,3 +1,4 @@
+import { HISTORY_STORE, addWithHistory, updateWithHistory, deleteWithHistory } from "./record-history.js";
 import { stampCreatedRecord, stampUpdatedRecord, sameRecordState } from "../domain/finance/record-metadata.js";
 import type { Budget } from
     "../domain/finance/budget";
@@ -23,7 +24,7 @@ function writeBudget(
     return new Promise((resolve, reject) => {
 
         const tx = db.transaction(
-            ["budgets", "categories"],
+            ["budgets", "categories", HISTORY_STORE],
             "readwrite"
         );
 
@@ -92,14 +93,14 @@ function writeBudget(
                     );
 
                     if (current) {
-                        store.put(stampUpdatedRecord(current, next, new Date().toISOString()));
+                        updateWithHistory(tx, "budgets", current, stampUpdatedRecord(current, next, new Date().toISOString()));
                     } else {
-                        store.add(stampCreatedRecord(next, new Date().toISOString()));
+                        addWithHistory(tx, "budgets", stampCreatedRecord(next, new Date().toISOString()));
                     }
 
                 } else {
 
-                    store.delete(id);
+                    if (current) deleteWithHistory(tx, "budgets", current);
                 }
 
             } catch (error) {
