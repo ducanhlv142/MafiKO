@@ -91,6 +91,6 @@ export function mountLedgerEditor(parent:HTMLElement,language:"vi"|"en",submit:(
             options(transaction,backup.transactions.filter(ordinary).map(t=>[t.id,t.date+" · "+(backup.accounts.find(a=>a.id===t.accountId)?.name??"")+" · "+t.kind+" · "+minorToDecimalString(t.amountMinor,backup.accounts.find(a=>a.id===t.accountId)!.currency)+" · "+t.note.slice(0,80)]));
             fill();
         },
-        busy(value:boolean){for(const el of form.querySelectorAll("input,select,button"))el.disabled=value;if(!value&&data)button.disabled=(!selectedAccount()&&["account.rename","account.delete","transaction.create"].includes(operation.value))||(!selectedTx()&&["transaction.update","transaction.delete"].includes(operation.value));}
+        busy(value:boolean){for(const el of form.querySelectorAll<HTMLInputElement|HTMLSelectElement|HTMLButtonElement>("input,select,button"))el.disabled=value;if(!value&&data)button.disabled=(!selectedAccount()&&["account.rename","account.delete","transaction.create"].includes(operation.value))||(!selectedTx()&&["transaction.update","transaction.delete"].includes(operation.value));}
     };
 }
