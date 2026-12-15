@@ -338,7 +338,7 @@ try{
     })()`);
     assert.equal(precache.names.length,1);
     for(const path of pages)assert.ok(precache.keys.includes("/"+path),path+" not precached");
-    assert.ok(precache.keys.includes("/node_modules/exceljs/dist/exceljs.min.js"));
+    assert.ok(precache.keys.includes("/dist-web/vendor/exceljs.min.js"));
     assert.ok(precache.keys.includes("/dist-web/storage/protected-backup.js"));
     assert.equal(precache.containsUserData,false);
     assert.equal(precache.manifest.display,"standalone");

@@ -1,4 +1,4 @@
-import {readFile,writeFile,readdir,mkdir,rm} from "node:fs/promises";
+import {readFile,writeFile,readdir,mkdir,rm,copyFile} from "node:fs/promises";
 import {createHash} from "node:crypto";
 import {deflateSync} from "node:zlib";
 import {resolve,dirname} from "node:path";
@@ -7,7 +7,7 @@ const root=resolve(dirname(fileURLToPath(import.meta.url)),"..");
 const dist=resolve(root,"dist-web");
 const pwa=resolve(dist,"pwa");
 const sha=bytes=>createHash("sha256").update(bytes).digest("hex");
-const fixed=["index.html","account-demo.html","transactions.html","budgets.html","loans.html","categories.html","savings.html","goals.html","recurring.html","adjustments.html","history.html","integrity.html","app-shell.css","dashboard.css","theme-init.js","app-bootstrap.js","pwa-client.js","manifest.webmanifest","assets/mafiko-mark.svg","assets/finance-orbit.svg","assets/flag-vn.svg","assets/flag-gb.svg","node_modules/exceljs/dist/exceljs.min.js"];
+const fixed=["index.html","account-demo.html","transactions.html","budgets.html","loans.html","categories.html","savings.html","goals.html","recurring.html","adjustments.html","history.html","integrity.html","app-shell.css","dashboard.css","theme-init.js","app-bootstrap.js","pwa-client.js","manifest.webmanifest","assets/mafiko-mark.svg","assets/finance-orbit.svg","assets/flag-vn.svg","assets/flag-gb.svg"];
 const crc32=bytes=>{let crc=0xffffffff;for(const b of bytes){crc^=b;for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);}return (crc^0xffffffff)>>>0;};
 function chunk(name,data){const type=Buffer.from(name),head=Buffer.alloc(4),tail=Buffer.alloc(4);head.writeUInt32BE(data.length);tail.writeUInt32BE(crc32(Buffer.concat([type,data])));return Buffer.concat([head,type,data,tail]);}
 // Rasterize the existing MafiKO mark geometry at installable icon sizes without a new dependency.
@@ -31,6 +31,8 @@ function icon(size,maskable=false){
 }
 async function files(dir,prefix){const out=[];for(const e of await readdir(dir,{withFileTypes:true})){if(e.name==="pwa")continue;const name=prefix+"/"+e.name;if(e.isDirectory())out.push(...await files(resolve(dir,e.name),name));else if(e.isFile()&&e.name.endsWith(".js"))out.push(name);}return out;}
 await rm(pwa,{recursive:true,force:true});await mkdir(pwa,{recursive:true});
+await mkdir(resolve(dist,"vendor"),{recursive:true});
+await copyFile(resolve(root,"node_modules/exceljs/dist/exceljs.min.js"),resolve(dist,"vendor/exceljs.min.js"));
 await writeFile(resolve(pwa,"icon-192.png"),icon(192));await writeFile(resolve(pwa,"icon-512.png"),icon(512));await writeFile(resolve(pwa,"icon-maskable.png"),icon(512,true));
 const paths=[...fixed,...await files(dist,"dist-web"),"dist-web/pwa/icon-192.png","dist-web/pwa/icon-512.png","dist-web/pwa/icon-maskable.png"].sort();
 const assets=Object.fromEntries(await Promise.all(paths.map(async path=>["/"+path,sha(await readFile(resolve(root,path)))])));

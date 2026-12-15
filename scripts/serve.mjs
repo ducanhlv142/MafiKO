@@ -8,7 +8,7 @@ import {fileURLToPath,pathToFileURL} from "node:url";
 const root=resolve(dirname(fileURLToPath(import.meta.url)),"..");
 const pages=new Set(["index.html","account-demo.html","transactions.html","budgets.html","loans.html","categories.html","savings.html","goals.html","recurring.html","adjustments.html","history.html","integrity.html","app-shell.css","dashboard.css","theme-init.js","app-bootstrap.js","pwa-client.js","manifest.webmanifest","sw.js","offline-repair.html","offline-repair.js"]);
 const types={".html":"text/html; charset=utf-8",".css":"text/css; charset=utf-8",".js":"text/javascript; charset=utf-8",".map":"application/json",".svg":"image/svg+xml",".png":"image/png",".webmanifest":"application/manifest+json"};
-const securityHeaders={
+export const securityHeaders={
     "Content-Security-Policy":"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-src 'none'; frame-ancestors 'none'; form-action 'self'; worker-src 'self' blob:",
     "X-Frame-Options":"DENY",
     "X-Content-Type-Options":"nosniff",
@@ -16,7 +16,8 @@ const securityHeaders={
     "Permissions-Policy":"camera=(), microphone=(), geolocation=(), payment=(), usb=()",
     "Cross-Origin-Resource-Policy":"same-origin",
 };
-export function createLocalServer(){
+export function createLocalServer({assetRoot=root,workerAtRoot=false}={}){
+    const root=resolve(assetRoot);
     return createServer(async(req,res)=>{
         for(const [key,value] of Object.entries(securityHeaders))res.setHeader(key,value);
         res.setHeader("Cache-Control","no-store");
@@ -33,8 +34,8 @@ export function createLocalServer(){
             }
             const url=new URL(req.url,"http://127.0.0.1");
             const name=decodeURIComponent(url.pathname==="/"?"/index.html":url.pathname).slice(1);
-            const path=resolve(root,name==="sw.js"?"dist-web/pwa/sw.js":name);
-            const allowed=pages.has(name)||/^assets\/(?:mafiko-mark|finance-orbit|flag-vn|flag-gb)\.svg$/.test(name)||/^dist-web\/[a-zA-Z0-9_/-]+\.(js|js\.map)$/.test(name)||/^dist-web\/pwa\/icon-(?:192|512|maskable)\.png$/.test(name)||name==="node_modules/exceljs/dist/exceljs.min.js";
+            const path=resolve(root,name==="sw.js"&&!workerAtRoot?"dist-web/pwa/sw.js":name);
+            const allowed=pages.has(name)||/^assets\/(?:mafiko-mark|finance-orbit|flag-vn|flag-gb)\.svg$/.test(name)||/^dist-web\/[a-zA-Z0-9_/-]+\.(js|js\.map)$/.test(name)||/^dist-web\/pwa\/icon-(?:192|512|maskable)\.png$/.test(name) ;
             if(!allowed||!path.startsWith(root+sep)){res.writeHead(404).end("Not found");return;}
             const actual=await realpath(path);
             const actualRoot=await realpath(root);
