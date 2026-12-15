@@ -216,7 +216,7 @@ async function start() {
 
             const label = row.record.archived
 
-                ? `${row.path} (Đã lưu trữ)`
+                ? uiText(`${row.path} (Đã lưu trữ)`, `${row.path} (Archived)`)
 
                 : row.path;
 
@@ -453,9 +453,9 @@ async function start() {
 
                     record.archived
 
-                        ? `Khôi phục danh mục "${record.name}"?`
+                        ? uiText(`Khôi phục danh mục "${record.name}"?`, `Restore category "${record.name}"?`)
 
-                        : `Lưu trữ danh mục "${record.name}"?\n\n` +
+                        : uiText(`Lưu trữ danh mục "${record.name}"?\n\n`, `Archive category "${record.name}"?\n\n`) +
                         uiText("Giao dịch và ngân sách cũ vẫn được giữ nguyên.","Existing transactions and budgets will be retained.")
                 );
 
@@ -473,7 +473,7 @@ async function start() {
 
                     record.archived
 
-                        ? "Đã khôi phục danh mục."
+                        ? uiText("Đã khôi phục danh mục.", "Category restored.")
 
                         : uiText("Đã lưu trữ danh mục.","Category archived.")
                 );
@@ -496,7 +496,7 @@ async function start() {
         }
 
         count.textContent =
-            `Hiển thị ${visible.length}/${records.length} danh mục.`;
+            uiText(`Hiển thị ${visible.length}/${records.length} danh mục.`, `Showing ${visible.length}/${records.length} categories.`);
     }
 
     // ====================================
@@ -717,7 +717,7 @@ async function start() {
         await refresh();
 
         showStatus(
-            `Đã tải ${records.length} danh mục.`
+            uiText(`Đã tải ${records.length} danh mục.`, `Loaded ${records.length} categories.`)
         );
 
     } catch (error) {
