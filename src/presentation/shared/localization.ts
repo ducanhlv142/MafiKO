@@ -11,7 +11,7 @@ const STORAGE_KEY = "mafiko.preferences.language";
 const catalogs = {
     vi: {
         home: "Trang chủ", accounts: "Tài khoản", transactions: "Thu chi",
-        budgets: "Ngân sách", loans: "Vay và cho vay", savings: "Tiết kiệm", goals: "Mục tiêu", categories: "Danh mục",
+        budgets: "Ngân sách", loans: "Vay và cho vay", savings: "Tiết kiệm", goals: "Mục tiêu", recurring: "Định kỳ", categories: "Danh mục",
         history: "Lịch sử / Thùng rác", recover: "Khôi phục", audit: "Lịch sử thay đổi",
         deleted: "Bản ghi có thể khôi phục", confirmRecover: "Khôi phục bản ghi này? Số dư và báo cáo có thể thay đổi.",
         recovered: "Đã khôi phục.", refresh: "Tải lại", empty: "Không có dữ liệu.",
@@ -26,7 +26,7 @@ const catalogs = {
     },
     en: {
         home: "Home", accounts: "Accounts", transactions: "Transactions",
-        budgets: "Budgets", loans: "Loans", savings: "Savings", goals: "Goals", categories: "Categories",
+        budgets: "Budgets", loans: "Loans", savings: "Savings", goals: "Goals", recurring: "Recurring", categories: "Categories",
         history: "History / Trash", recover: "Recover", audit: "Change history",
         deleted: "Recoverable records", confirmRecover: "Recover this record? Balances and reports may change.",
         recovered: "Recovered.", refresh: "Refresh", empty: "No records.",

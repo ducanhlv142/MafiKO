@@ -2,7 +2,7 @@ import { BACKUP_FORMAT_VERSION, BACKUP_STORES } from "./backup.js";
 import { createDefaultCategories } from "../domain/finance/category-catalog.js";
 import { DomainError } from "../domain/finance/errors.js";
 
-export type BackupVersion = 1 | 2 | 3 | 4 | 5 | 6 | typeof BACKUP_FORMAT_VERSION;
+export type BackupVersion = 1 | 2 | 3 | 4 | 5 | 6 | 7 | typeof BACKUP_FORMAT_VERSION;
 type StoreName = typeof BACKUP_STORES[number];
 type RawBackup = Record<string, unknown>;
 
@@ -30,7 +30,7 @@ const introducedIn: Record<StoreName, BackupVersion> = {
     budgets: 2,
     loans: 3, loanPayments: 3,
     savingsPlans: 4, savingsMovements: 4,
-    categories: 5, recordHistory: 6, goals: 7,
+    categories: 5, recordHistory: 6, goals: 7, recurringRules: 8,
 };
 
 function checkVersionShape(data: RawBackup, version: BackupVersion): void {
@@ -52,6 +52,7 @@ function migrateOne(data: RawBackup, version: BackupVersion): RawBackup {
         case 4: return { ...data, formatVersion: 5, categories: createDefaultCategories() };
         case 5: return { ...data, formatVersion: 6, recordHistory: [] };
         case 6: return { ...data, formatVersion: 7, goals: [] };
+        case 7: return { ...data, formatVersion: 8, recurringRules: [] };
         default: return invalid("Không có migration cho phiên bản " + version + ".");
     }
 }
@@ -93,7 +94,7 @@ export function migrateBackup(input: unknown): {
         accounts: data.accounts, transactions: data.transactions, transfers: data.transfers,
         budgets: data.budgets, loans: data.loans, loanPayments: data.loanPayments,
         savingsPlans: data.savingsPlans, savingsMovements: data.savingsMovements,
-        categories: data.categories, recordHistory: data.recordHistory, goals: data.goals,
+        categories: data.categories, recordHistory: data.recordHistory, goals: data.goals, recurringRules: data.recurringRules,
     };
     // All backup arrays were checked by checkVersionShape.
     return { sourceVersion, data: current as CurrentBackupCandidate };

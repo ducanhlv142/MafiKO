@@ -13,6 +13,7 @@ export function makeFinanceFixture(): FinanceBackup {
         formatVersion: BACKUP_FORMAT_VERSION,
         recordHistory: [],
         goals: [],
+        recurringRules: [],
 
         categories: createDefaultCategories().sort(
             (a, b) =>

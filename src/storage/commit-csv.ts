@@ -63,6 +63,7 @@ export function commitCsvImport(
             tx.objectStore("categories").getAll();
         const historyRequest = tx.objectStore("recordHistory").getAll();
         const goalRequest = tx.objectStore("goals").getAll();
+        const recurringRequest = tx.objectStore("recurringRules").getAll();
         const transferRequest = transfers.getAll();
 
         transferRequest.onsuccess = () => {
@@ -73,6 +74,7 @@ export function commitCsvImport(
 
                     recordHistory: historyRequest.result,
                     goals: goalRequest.result,
+                    recurringRules: recurringRequest.result,
                     categories: categoryRequest.result,
                     savingsPlans: savingsPlanRequest.result,
                     savingsMovements: savingsMovementRequest.result,

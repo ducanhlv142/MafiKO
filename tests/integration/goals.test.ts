@@ -92,13 +92,13 @@ describe("Financial goals",()=>{
         db.close();vi.stubGlobal("indexedDB",new IDBFactory());
         const old=await new Promise<IDBDatabase>((resolve,reject)=>{
             const req=indexedDB.open("mafiko",8);
-            req.onupgradeneeded=()=>{for(const name of BACKUP_STORES.filter(s=>s!=="goals")){
+            req.onupgradeneeded=()=>{for(const name of BACKUP_STORES.filter(s=>s!=="goals" && s!=="recurringRules")){
                 const store=req.result.createObjectStore(name,{keyPath:name==="recordHistory"?"sequence":"id"});
                 for(const row of makeFinanceFixture()[name])store.add(row);
             }};
             req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
         });old.close();db=await openDatabase();
-        expect(db.version).toBe(9);const backup=await createBackup(db);
+        expect(db.version).toBe(10);const backup=await createBackup(db);
         expect(backup.goals).toEqual([]);expect(backup.accounts).toEqual(makeFinanceFixture().accounts);
     });
     it("exports precision-safe USD goal amounts and percentage",async()=>{

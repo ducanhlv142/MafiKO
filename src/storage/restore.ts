@@ -1,3 +1,4 @@
+import { assertRecurringRules } from "../domain/finance/recurring.js";
 import { assertGoals } from "../domain/finance/goal.js";
 import type { FinanceSnapshot } from "../application/queries/finance-snapshot";
 import { assertValidHistory } from "./record-history.js";
@@ -371,6 +372,7 @@ function validateCurrentBackup(data: CurrentBackupCandidate): FinanceBackup {
         renewed.add(previous.id);
     }
     assertGoals(data.goals, data.accounts as FinanceSnapshot["accounts"], data.savingsPlans as FinanceSnapshot["savingsPlans"]);
+    assertRecurringRules(data.recurringRules, data.accounts as FinanceSnapshot["accounts"], data.categories as FinanceSnapshot["categories"]);
     assertValidHistory(data.recordHistory);
     return data as FinanceBackup;
 }

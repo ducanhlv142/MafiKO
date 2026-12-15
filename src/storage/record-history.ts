@@ -1,3 +1,4 @@
+import { isValidRecurringRule } from "../domain/finance/recurring.js";
 import { isValidFinancialGoal } from "../domain/finance/goal.js";
 import type { FINANCE_STORES } from "../infrastructure/indexeddb/finance-query.js";
 import { isUtcTimestamp } from "../domain/finance/record-metadata.js";
@@ -12,7 +13,7 @@ import { DomainError } from "../domain/finance/errors.js";
 import type { RecordMetadata } from "../domain/finance/record-metadata";
 
 export const HISTORY_STORE = "recordHistory" as const;
-export type FinanceStore = typeof FINANCE_STORES[number] | "goals";
+export type FinanceStore = typeof FINANCE_STORES[number] | "goals" | "recurringRules";
 export type HistoryOperation = "create" | "update" | "delete" | "recover";
 export type HistoricalRecord = RecordMetadata & { id: string };
 export interface HistoryEntry {
@@ -30,7 +31,7 @@ const validators: Record<FinanceStore, (value: unknown) => boolean> = {
     accounts: isValidAccount, transactions: isValidTransaction, transfers: isValidTransfer,
     budgets: isValidBudget, loans: isValidLoan, loanPayments: isValidLoanPayment,
     savingsPlans: isValidSavingsPlan, savingsMovements: isValidSavingsMovement,
-    categories: isValidCategoryRecord, goals: isValidFinancialGoal,
+    categories: isValidCategoryRecord, goals: isValidFinancialGoal, recurringRules: isValidRecurringRule,
 };
 
 export function isValidHistoryEntry(value: unknown): value is HistoryEntry {

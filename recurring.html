@@ -1,0 +1,17 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MafiKO · Định kỳ</title><link rel="stylesheet" href="./app-shell.css">
+<style>body{font-family:system-ui,sans-serif;max-width:1100px;margin:20px auto;padding:0 16px;color:#1f2937}fieldset{border:1px solid #cbd5e1;border-radius:8px;padding:16px}.fields,.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}label{display:block}input,select,button{font:inherit;padding:7px;box-sizing:border-box;max-width:100%}label input,label select{width:100%;display:block;margin-top:4px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.item{border:1px solid #cbd5e1;border-radius:8px;padding:16px;overflow-wrap:anywhere}small{color:#64748b}[hidden]{display:none!important}</style></head><body>
+<nav id="app-nav" aria-label="MafiKO"></nav><main><h1>Thu chi định kỳ</h1><p>Tạo lịch tiền lương, tiền thuê nhà, hóa đơn và đăng ký dịch vụ. Chỉ ghi vào sổ khi xác nhận từng kỳ.</p><p id="status" role="status"></p><button id="refresh" type="button">Tải lại</button>
+<h2>Kỳ đến hạn</h2><p id="due-summary"></p><div id="due" class="cards"></div>
+<form id="rule-form"><fieldset id="fields" disabled><legend id="form-title">Tạo lịch</legend><div class="fields">
+<label>Tên lịch<input name="name" required maxlength="100"></label>
+<label>Tài khoản<select name="account" required></select></label>
+<label>Loại<select name="kind"><option value="expense">Chi phí</option><option value="income">Thu nhập</option></select></label>
+<label>Danh mục<select name="category"></select></label>
+<label>Số tiền<input name="amount" inputmode="decimal" required autocomplete="off"></label>
+<label>Chu kỳ<select name="frequency"><option value="monthly">Hàng tháng</option><option value="weekly">Hàng tuần</option><option value="daily">Hàng ngày</option><option value="yearly">Hàng năm</option></select></label>
+<label>Kỳ đầu tiên<input name="start" type="date" required></label><label>Ngày kết thúc (tùy chọn)<input name="end" type="date"></label>
+<label>Ghi chú<input name="note" maxlength="300"></label></div>
+<p><small>Mốc bắt đầu và chu kỳ cố định sau khi tạo. Nếu muốn đổi lịch, hãy tạm dừng lịch cũ và tạo lịch mới. Khi chỉnh sửa số tiền, các kỳ chưa xử lý sẽ dùng số tiền mới.</small></p>
+<div class="actions"><button type="submit">Lưu lịch</button><button type="button" id="cancel">Hủy chỉnh sửa</button></div></fieldset></form>
+<h2>Tất cả lịch</h2><div id="rules" class="cards"></div></main>
+<script type="module" src="./dist-web/presentation/shared/app-shell.js"></script><script type="module" src="./dist-web/storage/recurring-browser.js"></script></body></html>

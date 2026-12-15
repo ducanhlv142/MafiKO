@@ -1,3 +1,4 @@
+import type { RecurringRule } from "../domain/finance/recurring";
 import type { FinancialGoal } from "../domain/finance/goal";
 import type { FinanceSnapshot } from "../application/queries/finance-snapshot";
 import { FINANCE_STORES } from "../infrastructure/indexeddb/finance-query.js";
@@ -5,8 +6,8 @@ import { HISTORY_STORE } from "./record-history.js";
 import type { HistoryEntry } from "./record-history";
 
 export { FINANCE_STORES };
-export const BACKUP_STORES = [...FINANCE_STORES, "goals", HISTORY_STORE] as const;
-export const BACKUP_FORMAT_VERSION = 7 as const;
+export const BACKUP_STORES = [...FINANCE_STORES, "goals", "recurringRules", HISTORY_STORE] as const;
+export const BACKUP_FORMAT_VERSION = 8 as const;
 
 export interface FinanceBackup extends FinanceSnapshot {
     app: "MafiKO";
@@ -14,6 +15,7 @@ export interface FinanceBackup extends FinanceSnapshot {
     exportedAt: string;
     recordHistory: HistoryEntry[];
     goals: FinancialGoal[];
+    recurringRules: RecurringRule[];
 }
 
 // Shared atomic snapshot boundary for backups and recovery.

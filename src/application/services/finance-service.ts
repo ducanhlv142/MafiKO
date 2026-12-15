@@ -1,3 +1,4 @@
+import type { RecurringRule } from "../../domain/finance/recurring";
 import type { FinancialGoal } from "../../domain/finance/goal";
 import type { SavingsPlan } from "../../domain/finance/savings";
 import type { SavingsChange, SavingsContext } from "../commands/savings-mutation";
@@ -245,6 +246,16 @@ export class FinanceService {
     }
     deleteGoal(expected: FinancialGoal): Promise<void> {
         return this.repository.mutate({ type: "goal.delete", expected });
+    }
+
+    saveRecurring(rule: RecurringRule, expected?: RecurringRule): Promise<void> {
+        return this.repository.mutate({ type: "recurring.save", rule, expected });
+    }
+    deleteRecurring(expected: RecurringRule): Promise<void> {
+        return this.repository.mutate({ type: "recurring.delete", expected });
+    }
+    resolveRecurring(expected: RecurringRule, date: string, action: "post" | "skip", maxDate: string): Promise<void> {
+        return this.repository.mutate({ type: "recurring.resolve", expected, date, action, maxDate });
     }
 
     getFinanceSnapshot(): Promise<FinanceSnapshot> {

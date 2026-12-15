@@ -77,6 +77,7 @@ describe("Finance Queries", () => {
             exportedAt,
             recordHistory,
             goals,
+            recurringRules,
             ...expected
         } = data;
 
@@ -243,12 +244,13 @@ describe("Finance Queries", () => {
             exportedAt,
             recordHistory,
             goals,
+            recurringRules,
             ...records
         } = backup;
 
         expect(app).toBe("MafiKO");
 
-        expect(formatVersion).toBe(7);
+        expect(formatVersion).toBe(8);
 
         expect(
             Number.isFinite(

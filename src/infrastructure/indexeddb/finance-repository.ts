@@ -1,3 +1,4 @@
+import { mutateRecurring } from "../../storage/recurring-storage.js";
 import { mutateGoal } from "../../storage/goal-storage.js";
 import { mutateSavings } from "../../storage/savings-storage.js";
 import { HISTORY_STORE, addWithHistory, updateWithHistory, deleteWithHistory } from "../../storage/record-history.js";
@@ -221,6 +222,11 @@ export class IndexedDbFinanceRepository
         command = structuredClone(command);
 
         switch (command.type) {
+            case "recurring.save":
+            case "recurring.delete":
+            case "recurring.resolve":
+                return mutateRecurring(this.db, command);
+
             case "goal.save":
             case "goal.delete":
                 return mutateGoal(this.db, command);

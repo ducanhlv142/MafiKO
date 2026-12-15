@@ -1,3 +1,4 @@
+import { nextOccurrence } from "../domain/finance/recurring.js";
 import { goalProgress } from "../domain/finance/goal.js";
 import { summarizeSavings } from "../domain/finance/savings.js";
 import { getSavingsMaturity } from "../domain/finance/savings-interest.js";
@@ -815,6 +816,24 @@ export async function createExcelWorkbook(
     }
     goalsSheet.getColumn("progress").numFmt = "0.0%";
     goalsSheet.autoFilter = "A1:L1";
+    const recurringSheet = workbook.addWorksheet("Recurring");
+    recurringSheet.columns = [
+        {header:"ID",key:"id",width:40},{header:"Tên lịch",key:"name",width:30},
+        {header:"Tài khoản",key:"account",width:30},{header:"Loại",key:"kind",width:14},
+        {header:"Tiền tệ",key:"currency",width:12},{header:"Số tiền",key:"amount",width:23},
+        {header:"Chu kỳ",key:"frequency",width:15},{header:"Bắt đầu",key:"start",width:16},
+        {header:"Kết thúc",key:"end",width:16},{header:"Kỳ tiếp theo",key:"next",width:16},
+        {header:"Đã xử lý",key:"cursor",width:15},{header:"Trạng thái",key:"status",width:18},
+        {header:"ID danh mục",key:"categoryId",width:36},{header:"Ghi chú",key:"note",width:35},
+    ];
+    for (const rule of backup.recurringRules) {
+        const next = nextOccurrence(rule);
+        recurringSheet.addRow({id:rule.id,name:rule.name,account:accountMap.get(rule.accountId)?.name ?? rule.accountId,
+            kind:rule.kind,currency:rule.currency,amount:rule.amountMinor,frequency:rule.frequency,start:rule.startDate,end:rule.endDate ?? "",
+            next:next ?? "",cursor:rule.cursor,status:!next?"completed":rule.paused?"paused":next<=exportDate?"due":"upcoming",
+            categoryId:rule.categoryId ?? "",note:rule.note});
+    }
+    recurringSheet.autoFilter = "A1:N1";
     const monetaryKeys = new Set([
         "balance", "net", "amount", "income", "expense",
         "limit", "spent", "remaining", "principal", "principalPaid",

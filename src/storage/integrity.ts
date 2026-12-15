@@ -15,7 +15,7 @@ export interface IntegrityIssue {
 }
 export interface IntegrityReport {
     ok: boolean;
-    counts: { store: typeof FINANCE_STORES[number] | "goals"; count: number }[];
+    counts: { store: typeof FINANCE_STORES[number] | "goals" | "recurringRules"; count: number }[];
     missingMetadata: number;
     issues: IntegrityIssue[];
 }
@@ -33,7 +33,7 @@ export function inspectFinanceIntegrity(backup: FinanceBackup): IntegrityReport 
     let validated: FinanceBackup;
     try {
         validated = parseBackup(JSON.stringify(backup));
-        for (const store of [...FINANCE_STORES, "goals"] as const) {
+        for (const store of [...FINANCE_STORES, "goals", "recurringRules"] as const) {
             report.counts.push({ store, count: validated[store].length });
             report.missingMetadata += validated[store].filter(record =>
                 record.createdAt === undefined || record.updatedAt === undefined || record.revision === undefined

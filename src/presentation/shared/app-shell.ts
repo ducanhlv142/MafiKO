@@ -3,7 +3,7 @@ import type { Language, MessageKey } from "./localization";
 
 const links: readonly [MessageKey, string][] = [
     ["home", "index.html"], ["accounts", "account-demo.html"], ["transactions", "transactions.html"],
-    ["budgets", "budgets.html"], ["loans", "loans.html"], ["savings", "savings.html"], ["goals", "goals.html"], ["categories", "categories.html"],
+    ["budgets", "budgets.html"], ["loans", "loans.html"], ["savings", "savings.html"], ["goals", "goals.html"], ["recurring", "recurring.html"], ["categories", "categories.html"],
     ["integrity", "integrity.html"], ["history", "history.html"],
 ];
 const language = currentLanguage();
