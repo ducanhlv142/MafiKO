@@ -1,6 +1,6 @@
 import { formatMoney } from "../../domain/finance/money.js";
 import type { CurrencyCode } from "../../domain/finance/currency";
-import { DomainError } from "../../domain/finance/errors.js";
+import { DomainError, domainErrorMessages } from "../../domain/finance/errors.js";
 import type { DomainErrorCode } from "../../domain/finance/errors";
 import { isISODate } from "../../domain/finance/validation.js";
 
@@ -104,8 +104,244 @@ const enErrors: Record<DomainErrorCode, string> = {
     CATEGORY_ARCHIVED: "Category is archived.", CATEGORY_PROTECTED: "Protected system category.",
 };
 
+const diagnosticEnglish = new Map<string,string>([
+  [
+    "Nghi trùng nội dung (file cũ không có ID)",
+    "Possible content duplicate (legacy file without an ID)"
+  ],
+  [
+    "ID thuộc bản ghi đã xóa. Hãy khôi phục từ lịch sử thay vì nhập lại.",
+    "ID belongs to a deleted record. Recover it from History instead of importing again."
+  ],
+  [
+    "Trùng ID gốc",
+    "Duplicate original ID"
+  ],
+  [
+    "Xung đột ID: nội dung giao dịch khác nhau.",
+    "ID conflict: transaction content differs."
+  ],
+  [
+    "Ngày giao dịch trước ngày mở tài khoản.",
+    "Transaction date precedes account opening."
+  ],
+  [
+    "CSV không đúng định dạng MafiKO.",
+    "CSV does not match the MafiKO format."
+  ],
+  [
+    "Ngày không hợp lệ, yêu cầu YYYY-MM-DD.",
+    "Invalid date; expected YYYY-MM-DD."
+  ],
+  [
+    "Tiền tệ không được hỗ trợ.",
+    "Unsupported currency."
+  ],
+  [
+    "Số tiền phải lớn hơn 0 và đúng định dạng.",
+    "Amount must be positive and correctly formatted."
+  ],
+  [
+    "CSV v3 thiếu ID giao dịch.",
+    "CSV v3 is missing a transaction ID."
+  ],
+  [
+    "Chuyển tiền không có hoàn tiền/phân bổ.",
+    "Transfers cannot have refunds or allocations."
+  ],
+  [
+    "Chuyển tiền không có danh mục.",
+    "Transfers cannot have categories."
+  ],
+  [
+    "CSV v3 thiếu ID tài khoản chuyển tiền.",
+    "CSV v3 is missing transfer account IDs."
+  ],
+  [
+    "Sai tài khoản nguồn hoặc đích.",
+    "Invalid source or destination account."
+  ],
+  [
+    "CSV v3 thiếu hoặc sai ID tài khoản nguồn/đích.",
+    "CSV v3 source/destination account IDs are missing or invalid."
+  ],
+  [
+    "Dữ liệu không hợp lệ.",
+    "Invalid data."
+  ],
+  [
+    "CSV có dấu ngoặc kép chưa đóng.",
+    "CSV contains an unclosed quoted field."
+  ],
+  [
+    "Excel phải có sheet Transactions và Transfers.",
+    "Excel must contain Transactions and Transfers sheets."
+  ],
+  [
+    "Excel v3 thiếu cột điều chỉnh.",
+    "Excel v3 is missing adjustment columns."
+  ],
+  [
+    "Cột điều chỉnh yêu cầu Excel v3.",
+    "Adjustment columns require Excel v3."
+  ],
+  [
+    "Excel v2 yêu cầu cột ID danh mục.",
+    "Excel v2 requires a category ID column."
+  ],
+  [
+    "Cột ID danh mục không hợp lệ.",
+    "Invalid category ID column."
+  ],
+  [
+    "Tiền tệ không khớp tài khoản.",
+    "Currency does not match the account."
+  ],
+  [
+    "Loại giao dịch không hợp lệ.",
+    "Invalid transaction type."
+  ],
+  [
+    "Excel v2 thiếu ID giao dịch.",
+    "Excel v2 is missing a transaction ID."
+  ],
+  [
+    "Excel v2 thiếu ID chuyển tiền.",
+    "Excel v2 is missing a transfer ID."
+  ],
+  [
+    "Giao dịch Excel không hợp lệ.",
+    "Invalid Excel transaction."
+  ],
+  [
+    "Quá trình nhập CSV đã bị hủy.",
+    "CSV import was aborted."
+  ],
+  [
+    "CSV có dữ liệu không hợp lệ.",
+    "CSV contains invalid data."
+  ],
+  [
+    "CSV có xung đột ID. Không ghi đè dữ liệu đã tồn tại.",
+    "CSV contains ID conflicts. Existing data will not be overwritten."
+  ],
+  [
+    "Dữ liệu sổ đã thay đổi. Hãy chọn lại file CSV.",
+    "Ledger data changed. Select the CSV file again."
+  ],
+  [
+    "Nhập Excel đã bị hủy.",
+    "Excel import was aborted."
+  ],
+  [
+    "Danh sách Excel đã thay đổi hoặc chứa giao dịch trùng. Hãy xem trước lại.",
+    "Excel rows changed or include duplicates. Preview again."
+  ],
+  [
+    "Phiên bản số tiền của Transactions và Transfers không hợp lệ hoặc không đồng nhất.",
+    "Transactions and Transfers amount versions are invalid or inconsistent."
+  ],
+  [
+    "Excel cũ yêu cầu số nguyên minor units.",
+    "Legacy Excel requires integer minor units."
+  ],
+  [
+    "Số tiền Excel phải là văn bản thập phân hoặc ô số an toàn.",
+    "Excel amounts must be decimal text or safe numeric cells."
+  ],
+  [
+    "Số tiền Excel không hợp lệ.",
+    "Invalid Excel amount."
+  ],
+  [
+    "Số tiền phải lớn hơn 0.",
+    "Amount must be greater than zero."
+  ],
+  [
+    "Ô số Excel vượt giới hạn bảo toàn 15 chữ số. Hãy dùng CSV v3 hoặc JSON backup; Excel v2 hỗ trợ số tiền dạng văn bản.",
+    "Excel numeric cell exceeds its 15-digit precision limit. Use CSV v3 or JSON backup; Excel v2 supports text amounts."
+  ],
+  [
+    "Danh sách tiết kiệm không hợp lệ.",
+    "Invalid savings list."
+  ],
+  [
+    "Danh sách khoản vay hoặc thanh toán không hợp lệ.",
+    "Invalid loan or payment list."
+  ],
+  [
+    "Danh sách ngân sách không hợp lệ.",
+    "Invalid budget list."
+  ],
+  [
+    "Bản sao chứa khoản vay không hợp lệ.",
+    "Backup contains an invalid loan."
+  ],
+  [
+    "Bản sao chứa khoản thanh toán không hợp lệ.",
+    "Backup contains an invalid payment."
+  ],
+  [
+    "Bản sao chứa sổ tiết kiệm không hợp lệ.",
+    "Backup contains an invalid savings plan."
+  ],
+  [
+    "Bản sao chứa biến động tiết kiệm không hợp lệ.",
+    "Backup contains an invalid savings movement."
+  ],
+  [
+    "Khôi phục đã bị hủy.",
+    "Restore was aborted."
+  ],
+  [
+    "Không đọc được bản sao lưu.",
+    "Could not read backup."
+  ],
+  [
+    "Không đọc được dữ liệu tài chính.",
+    "Could not read financial data."
+  ],
+  [
+    "Không đọc được dữ liệu khoản vay.",
+    "Could not read loan data."
+  ],
+  [
+    "Không đọc được danh mục.",
+    "Could not read categories."
+  ]
+]);
+for(const code of Object.keys(enErrors) as DomainErrorCode[]) diagnosticEnglish.set(domainErrorMessages[code],enErrors[code]);
+
+// Match authored diagnostics only; never translate arbitrary stored names or notes.
+export function localizedDiagnostic(message:string, language:Language=currentLanguage()):string {
+    if(language==="vi")return message==="Dashboard snapshot read failed."?"Không đọc được dữ liệu tổng quan.":message;
+    const known=diagnosticEnglish.get(message);
+    if(known!==undefined)return known;
+    const nested=/^(Transactions|Transfers) dòng (\d+): ([\s\S]*)$/.exec(message);
+    if(nested)return nested[1]+" row "+nested[2]+": "+localizedDiagnostic(nested[3],language);
+    const prefix=/^(?:Error|DomainError): ([\s\S]*)$/.exec(message);
+    if(prefix)return localizedDiagnostic(prefix[1],language);
+    const templates: [RegExp,(m:RegExpExecArray)=>string][]=[
+        [/^Không tìm thấy tài khoản "([\s\S]*)" \(([^()]*)\)\.$/,m=>'Account "'+m[1]+'" ('+m[2]+') not found.'],
+        [/^Có nhiều tài khoản trùng tên "([\s\S]*)"\.$/,m=>'Multiple accounts named "'+m[1]+'".'],
+        [/^Dòng dữ liệu phải có đủ (\d+) cột\.$/,m=>"Data row must contain exactly "+m[1]+" columns."],
+        [/^Loại giao dịch "([\s\S]*)" không hợp lệ\.$/,m=>'Invalid transaction type "'+m[1]+'".'],
+        [/^CSV không hợp lệ tại bản ghi (\d+)\.$/,m=>"Invalid CSV at record "+m[1]+"."],
+        [/^Dấu ngoặc kép không hợp lệ tại bản ghi (\d+)\.$/,m=>"Invalid quotation mark at record "+m[1]+"."],
+        [/^Cột (\d+) phải là văn bản\.$/,m=>"Column "+m[1]+" must contain text."],
+        [/^Sai cấu trúc sheet ([\s\S]*)\.$/,m=>"Invalid sheet structure: "+m[1]+"."],
+        [/^Không tìm thấy tài khoản ([\s\S]*)\.$/,m=>"Account not found: "+m[1]+"."],
+        [/^Khoản vay ([\s\S]*) có tài khoản không hợp lệ\.$/,m=>"Loan "+m[1]+" has an invalid account."],
+        [/^Khoản thanh toán ([\s\S]*) không hợp lệ\.$/,m=>"Invalid payment "+m[1]+"."],
+        [/^Sổ tiết kiệm ([\s\S]*) có tài khoản không hợp lệ\.$/,m=>"Savings plan "+m[1]+" has an invalid account."],
+        [/^Biến động tiết kiệm ([\s\S]*) không hợp lệ\.$/,m=>"Invalid savings movement "+m[1]+"."],
+    ];
+    for(const [pattern,format] of templates){const match=pattern.exec(message);if(match)return format(match);}
+    return message;
+}
+
 export function localizedError(error: unknown, language: Language = currentLanguage()): string {
     if (error instanceof DomainError) return language === "en" ? enErrors[error.code] : error.message;
     // Existing detailed errors remain available; do not hide failure reasons.
-    return error instanceof Error ? error.message : translate("error", language);
+    return error instanceof Error ? localizedDiagnostic(error.message, language) : translate("error", language);
 }

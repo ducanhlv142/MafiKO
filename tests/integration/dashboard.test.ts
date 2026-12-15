@@ -17,7 +17,8 @@ describe("Read-only dashboard snapshot",()=>{
         const spy=vi.spyOn(db,"transaction");
         try {
             const data=await readDashboardSnapshot(db);
-            expect(spy).toHaveBeenCalledExactlyOnceWith([...DASHBOARD_STORES],"readonly");
+            expect(spy).toHaveBeenCalledTimes(1);
+            expect(spy).toHaveBeenCalledWith([...DASHBOARD_STORES],"readonly");
             expect(data).not.toHaveProperty("recordHistory");
             expect(data).not.toHaveProperty("exportedAt");
             const opts={currency:"JPY" as const,asOf:TEST_DATE,month:"2026-11",trendMonths:12 as const};

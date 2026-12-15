@@ -1,4 +1,4 @@
-import { localizedError } from "../presentation/shared/localization.js";
+import { localizedError, localizedDiagnostic } from "../presentation/shared/localization.js";
 import { uiText } from "../presentation/shared/workspace-localization.js";
 import { createLedgerView } from "../domain/finance/ledger-view.js";
 import { uiIcon } from "../presentation/shared/ui-icons.js";
@@ -307,7 +307,7 @@ async function start() {
           result.duplicates.get(row.rowNumber);
 
         const statusText =
-          conflict ?? duplicate ?? uiText("Giao dịch mới","New transaction");
+          conflict !== undefined || duplicate !== undefined ? localizedDiagnostic(conflict ?? duplicate ?? "") : uiText("Giao dịch mới","New transaction");
 
         const values = [
           row.location,
@@ -508,7 +508,7 @@ async function start() {
         const duplicate = duplicates.get(row.rowNumber);
         const conflict = conflicts.get(row.rowNumber);
         const statusCell = tr.insertCell();
-        statusCell.textContent = conflict ?? duplicate ?? uiText("Giao dịch mới","New transaction");
+        statusCell.textContent = conflict !== undefined || duplicate !== undefined ? localizedDiagnostic(conflict ?? duplicate ?? "") : uiText("Giao dịch mới","New transaction");
         statusCell.style.color = conflict ? "var(--negative)" : duplicate ? "var(--warning)" : "var(--positive)";
 
       }
@@ -517,7 +517,7 @@ async function start() {
         const li = document.createElement("li");
 
         li.textContent =
-          uiText(`Dòng ${error.rowNumber}: ${error.message}`, `Row ${error.rowNumber}: ${error.message}`);
+          uiText(`Dòng ${error.rowNumber}: ${error.message}`, `Row ${error.rowNumber}: ${localizedDiagnostic(error.message,"en")}`);
 
         csvImportErrors.append(li);
       }
@@ -751,5 +751,5 @@ async function start() {
 }
 
 start().catch((error) => {
-  status.textContent = uiText(`Không mở được database: ${error.message}`, `Could not open database: ${error.message}`);
+  status.textContent = uiText(`Không mở được database: ${error.message}`, `Could not open database: ${localizedDiagnostic(error.message,"en")}`);
 });
