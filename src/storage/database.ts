@@ -3,7 +3,7 @@ import {
 } from "../domain/finance/category-catalog.js";
 
 const DATABASE_NAME = "mafiko";
-const DATABASE_VERSION = 8;
+const DATABASE_VERSION = 9;
 
 export function openDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -180,6 +180,10 @@ export function openDatabase(): Promise<IDBDatabase> {
         });
         history.createIndex("byId", "id", { unique: true });
         history.createIndex("byRecord", ["store", "recordId"]);
+      }
+      if (event.oldVersion < 9) {
+        const goals = db.createObjectStore("goals", { keyPath: "id" });
+        goals.createIndex("byCurrency", "currency");
       }
     };
 

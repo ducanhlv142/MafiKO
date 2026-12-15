@@ -21,18 +21,19 @@ function legacy(version: number) {
         ...(version >= 4 ? { savingsPlans: fixture.savingsPlans, savingsMovements: fixture.savingsMovements } : {}),
         ...(version >= 5 ? { categories: fixture.categories } : {}),
         ...(version >= 6 ? { recordHistory: fixture.recordHistory } : {}),
+        ...(version >= 7 ? { goals: fixture.goals } : {}),
     };
 }
 
 describe("Versioned backup migration", () => {
-    it.each([1, 2, 3, 4, 5, 6])("migrates v%i without changing input or existing records", version => {
+    it.each([1, 2, 3, 4, 5, 6, 7])("migrates v%i without changing input or existing records", version => {
         const input = legacy(version);
         const before = JSON.stringify(input);
         const migrated = migrateBackup(input);
         const parsed = parseBackupWithMetadata(before);
         expect(migrated.sourceVersion).toBe(version);
         expect(parsed.sourceVersion).toBe(version);
-        expect(parsed.backup.formatVersion).toBe(6);
+        expect(parsed.backup.formatVersion).toBe(7);
         expect(JSON.stringify(input)).toBe(before);
         for (const name of FINANCE_STORES) {
             const original = input[name as keyof typeof input];
@@ -43,12 +44,12 @@ describe("Versioned backup migration", () => {
     });
 
     it("accepts UTF-8 BOM and rejects malformed JSON", () => {
-        expect(parseBackup("\uFEFF" + JSON.stringify(legacy(1))).formatVersion).toBe(6);
+        expect(parseBackup("\uFEFF" + JSON.stringify(legacy(1))).formatVersion).toBe(7);
         expect(() => parseBackup("{")).toThrow();
     });
 
     it("rejects future or malformed format versions", () => {
-        for (const version of [0, 7, 1.5, "6", null, undefined]) {
+        for (const version of [0, 8, 1.5, "7", null, undefined]) {
             expect(() => parseBackup(JSON.stringify({ ...legacy(5), formatVersion: version }))).toThrow();
         }
     });

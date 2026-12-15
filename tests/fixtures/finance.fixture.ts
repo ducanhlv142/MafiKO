@@ -12,6 +12,7 @@ export function makeFinanceFixture(): FinanceBackup {
         app: "MafiKO",
         formatVersion: BACKUP_FORMAT_VERSION,
         recordHistory: [],
+        goals: [],
 
         categories: createDefaultCategories().sort(
             (a, b) =>

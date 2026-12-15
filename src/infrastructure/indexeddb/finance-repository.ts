@@ -1,3 +1,4 @@
+import { mutateGoal } from "../../storage/goal-storage.js";
 import { mutateSavings } from "../../storage/savings-storage.js";
 import { HISTORY_STORE, addWithHistory, updateWithHistory, deleteWithHistory } from "../../storage/record-history.js";
 import { stampCreatedRecord } from "../../domain/finance/record-metadata.js";
@@ -220,6 +221,10 @@ export class IndexedDbFinanceRepository
         command = structuredClone(command);
 
         switch (command.type) {
+            case "goal.save":
+            case "goal.delete":
+                return mutateGoal(this.db, command);
+
             case "savings.create":
             case "savings.mutate":
                 return mutateSavings(this.db, command);

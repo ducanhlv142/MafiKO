@@ -1,3 +1,5 @@
+import { assertGoals } from "../domain/finance/goal.js";
+import type { FinanceSnapshot } from "../application/queries/finance-snapshot";
 import { assertValidHistory } from "./record-history.js";
 import { sameRecordSet } from "../domain/finance/record-metadata.js";
 import type { FinanceBackup } from "./backup";
@@ -368,6 +370,7 @@ function validateCurrentBackup(data: CurrentBackupCandidate): FinanceBackup {
         }
         renewed.add(previous.id);
     }
+    assertGoals(data.goals, data.accounts as FinanceSnapshot["accounts"], data.savingsPlans as FinanceSnapshot["savingsPlans"]);
     assertValidHistory(data.recordHistory);
     return data as FinanceBackup;
 }

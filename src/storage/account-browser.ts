@@ -627,7 +627,7 @@ async function start() {
         `${backup.loanPayments.length} lần thanh toán · ` +
         `${backup.savingsPlans.length} sổ tiết kiệm · ` +
         `${backup.savingsMovements.length} biến động tiết kiệm · ` +
-        `${backup.categories.length} danh mục · ${backup.recordHistory.length} sự kiện lịch sử.`;
+        `${backup.categories.length} danh mục · ${backup.goals.length} mục tiêu · ${backup.recordHistory.length} sự kiện lịch sử.`;
       restoreButton.disabled = false;
     } catch (error) {
       if (backupFile.files?.[0] !== file) return;

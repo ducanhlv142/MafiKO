@@ -128,7 +128,7 @@ describe("Category Persistence", () => {
 
         db = await openDatabase();
 
-        expect(db.version).toBe(8);
+        expect(db.version).toBe(9);
 
         const current =
             await createBackup(db);
@@ -170,7 +170,7 @@ describe("Category Persistence", () => {
         );
 
         expect(migrated.formatVersion)
-            .toBe(6);
+            .toBe(7);
 
         expect(migrated.categories)
             .toHaveLength(11);

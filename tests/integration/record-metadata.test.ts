@@ -49,8 +49,8 @@ describe("Metadata persistence compatibility", () => {
             expect(backup[name]).toEqual(sorted);
         }
         expect(buildFinanceOverview(backup).currencyTotals).toEqual(buildFinanceOverview(original).currencyTotals);
-        expect(backup.formatVersion).toBe(6);
-        expect(db.version).toBe(8);
+        expect(backup.formatVersion).toBe(7);
+        expect(db.version).toBe(9);
     });
 
     it("does not invent metadata when restoring older backups", async () => {

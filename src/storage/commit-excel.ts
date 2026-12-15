@@ -57,6 +57,7 @@ export function commitExcelImport(
         const categoryRequest =
             tx.objectStore("categories").getAll();
         const historyRequest = tx.objectStore("recordHistory").getAll();
+        const goalRequest = tx.objectStore("goals").getAll();
         const transferRequest = transfers.getAll();
 
         transferRequest.onsuccess = () => {
@@ -66,6 +67,7 @@ export function commitExcelImport(
                     formatVersion: BACKUP_FORMAT_VERSION,
 
                     recordHistory: historyRequest.result,
+                    goals: goalRequest.result,
                     categories: categoryRequest.result,
                     savingsPlans: savingsPlanRequest.result,
                     savingsMovements: savingsMovementRequest.result,

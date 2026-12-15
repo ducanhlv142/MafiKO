@@ -32,7 +32,7 @@ describe("Atomic history and recoverable deletion", () => {
         });
         old.close();
         db = await openDatabase();
-        expect(db.version).toBe(8);
+        expect(db.version).toBe(9);
         const backup = await createBackup(db);
         expect(backup.recordHistory).toEqual([]);
         expect(backup.accounts).toEqual(makeFinanceFixture().accounts);

@@ -1,3 +1,4 @@
+import { goalProgress } from "../domain/finance/goal.js";
 import { summarizeSavings } from "../domain/finance/savings.js";
 import { getSavingsMaturity } from "../domain/finance/savings-interest.js";
 import { isKnownCurrency } from "../domain/finance/currency.js";
@@ -797,11 +798,28 @@ export async function createExcelWorkbook(
     }
     savingsMovementsSheet.autoFilter = "A1:I1";
 
+    const goalsSheet = workbook.addWorksheet("Goals");
+    goalsSheet.columns = [
+        { header: "ID", key: "id", width: 40 }, { header: "Mục tiêu", key: "name", width: 28 },
+        { header: "Tiền tệ", key: "currency", width: 12 }, { header: "Số tiền mục tiêu", key: "target", width: 23 },
+        { header: "Đã tích lũy", key: "saved", width: 23 }, { header: "Còn thiếu", key: "remaining", width: 23 },
+        { header: "Tiến độ", key: "progress", width: 16 }, { header: "Hạn", key: "deadline", width: 16 },
+        { header: "Trạng thái", key: "status", width: 18 }, { header: "Nguồn", key: "source", width: 16 },
+        { header: "ID nguồn", key: "sourceId", width: 40 }, { header: "Ghi chú", key: "note", width: 35 },
+    ];
+    for (const goal of backup.goals) {
+        const progress = goalProgress(goal, overview, exportDate);
+        goalsSheet.addRow({ id: goal.id, name: goal.name, currency: goal.currency, target: goal.targetMinor,
+            saved: progress.savedMinor, remaining: progress.remainingMinor, progress: progress.percent / 100,
+            deadline: goal.deadline ?? "", status: progress.status, source: goal.sourceKind, sourceId: goal.sourceId ?? "", note: goal.note });
+    }
+    goalsSheet.getColumn("progress").numFmt = "0.0%";
+    goalsSheet.autoFilter = "A1:L1";
     const monetaryKeys = new Set([
         "balance", "net", "amount", "income", "expense",
         "limit", "spent", "remaining", "principal", "principalPaid",
         "interest", "interestPaid", "fee", "feePaid", "totalPaid",
-        "estimatedInterest", "unpaidInterest", "deposited", "withdrawn", "interestCash", "interestCapitalized",
+        "estimatedInterest", "unpaidInterest", "deposited", "withdrawn", "interestCash", "interestCapitalized", "target", "saved",
     ]);
     const exactTextSheets = new Set(["Accounts", "Transactions", "Transfers"]);
 

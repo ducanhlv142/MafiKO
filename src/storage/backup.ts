@@ -1,17 +1,19 @@
+import type { FinancialGoal } from "../domain/finance/goal";
 import type { FinanceSnapshot } from "../application/queries/finance-snapshot";
 import { FINANCE_STORES } from "../infrastructure/indexeddb/finance-query.js";
 import { HISTORY_STORE } from "./record-history.js";
 import type { HistoryEntry } from "./record-history";
 
 export { FINANCE_STORES };
-export const BACKUP_STORES = [...FINANCE_STORES, HISTORY_STORE] as const;
-export const BACKUP_FORMAT_VERSION = 6 as const;
+export const BACKUP_STORES = [...FINANCE_STORES, "goals", HISTORY_STORE] as const;
+export const BACKUP_FORMAT_VERSION = 7 as const;
 
 export interface FinanceBackup extends FinanceSnapshot {
     app: "MafiKO";
     formatVersion: typeof BACKUP_FORMAT_VERSION;
     exportedAt: string;
     recordHistory: HistoryEntry[];
+    goals: FinancialGoal[];
 }
 
 // Shared atomic snapshot boundary for backups and recovery.

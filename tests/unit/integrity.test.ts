@@ -8,7 +8,7 @@ describe("Read-only ledger integrity", () => {
         const before = JSON.stringify(fixture);
         const result = inspectFinanceIntegrity(fixture);
         expect(result.ok).toBe(true);
-        expect(result.counts).toHaveLength(9);
+        expect(result.counts).toHaveLength(10);
         expect(result.missingMetadata).toBeGreaterThan(0);
         expect(JSON.stringify(fixture)).toBe(before);
     });

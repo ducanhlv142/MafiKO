@@ -1,3 +1,4 @@
+import type { FinancialGoal } from "../../domain/finance/goal";
 import type { SavingsPlan } from "../../domain/finance/savings";
 import type { SavingsChange, SavingsContext } from "../commands/savings-mutation";
 import type { Account } from
@@ -237,6 +238,13 @@ export class FinanceService {
 
     mutateSavings(expected: SavingsContext, change: SavingsChange, maxDate: string): Promise<void> {
         return this.repository.mutate({ type: "savings.mutate", expected, change, maxDate });
+    }
+
+    saveGoal(goal: FinancialGoal, expected?: FinancialGoal): Promise<void> {
+        return this.repository.mutate({ type: "goal.save", goal, expected });
+    }
+    deleteGoal(expected: FinancialGoal): Promise<void> {
+        return this.repository.mutate({ type: "goal.delete", expected });
     }
 
     getFinanceSnapshot(): Promise<FinanceSnapshot> {
