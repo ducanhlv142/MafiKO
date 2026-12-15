@@ -213,8 +213,9 @@ describe("Transfer Mutations", () => {
             TEST_DATE
         );
 
+        const persisted = (await createBackup(db)).transfers.find(t => t.id === transfer.id)!;
         await finance.updateTransfer(
-            transfer,
+            persisted,
             {
                 amountMinor: 2000,
                 date: TEST_DATE,
