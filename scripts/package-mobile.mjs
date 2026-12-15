@@ -12,7 +12,7 @@ const build=/^const BUILD = "([a-f0-9]{32})";$/m.exec(worker)?.[1];
 const match=/^const ASSETS = (\{.+\});$/m.exec(worker);
 if(!build||!match)throw Error("Build the PWA first.");
 const assets=JSON.parse(match[1]);
-const allowed=/^\/(?:[a-z-]+\.html|app-shell\.css|dashboard\.css|theme-init\.js|app-bootstrap\.js|pwa-client\.js|manifest\.webmanifest|assets\/[a-z-]+\.svg|dist-web\/[a-zA-Z0-9_/-]+\.js|dist-web\/pwa\/icon-(?:192|512|maskable)\.png)$/;
+const allowed=/^\/(?:[a-z-]+\.html|app-shell\.css|dashboard\.css|theme-init\.js|app-bootstrap\.js|pwa-client\.js|runtime-client\.js|manifest\.webmanifest|assets\/[a-z-]+\.svg|dist-web\/[a-zA-Z0-9_/-]+\.js|dist-web\/pwa\/icon-(?:192|512|maskable)\.png)$/;
 const hash=bytes=>createHash("sha256").update(bytes).digest("hex");
 await rm(target,{recursive:true,force:true});await mkdir(publicDir,{recursive:true});
 let bytesTotal=0;

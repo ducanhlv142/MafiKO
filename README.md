@@ -144,3 +144,6 @@ After the local server prepares the complete app shell, reopen the same origin a
 
 ### Mobile PWA package
 Run `npm run package:mobile` to generate a verified static-only mobile app package in `dist/mobile-deploy/`. The separate preview command is `npm run preview:mobile`. For a phone, publish only the static shell to a dedicated HTTPS origin and install from the browser. No desktop server exposure, hosted financial database or auto-sync. See [Module 23 mobile installation and transfer guide](docs/MODULE-23-MOBILE.md).
+
+### Local backend (Module 26)
+The Overview panel can check the versioned loopback API and provider readiness. The ledger stays in IndexedDB, and ChatGPT/local rules are disabled until their own modules. The mobile package has no API. See [local backend contract](docs/MODULE-26-LOCAL-BACKEND.md).

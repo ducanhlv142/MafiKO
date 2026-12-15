@@ -116,6 +116,11 @@ try{
     await navigate("index.html");
     await until(()=>js("!document.querySelector('#welcome').hidden"),"Empty dashboard welcome not shown");
     await until(()=>js("document.querySelector('.welcome-visual img').naturalWidth>0"),"Welcome image did not load");
+    await until(()=>js("!!document.querySelector('#runtime-check')"),"Runtime panel not rendered");
+    assert.equal(await js("document.querySelector('#runtime-status').dataset.state"),"idle");
+    await click("#runtime-check");
+    await until(()=>js("document.querySelector('#runtime-status').dataset.state==='ready'"),"Local runtime diagnostic failed");
+    assert.equal(await js("document.querySelectorAll('#runtime-providers li').length"),3);
     await screenshot("dashboard-empty");
     await navigate("account-demo.html");
     await until(()=>js("!document.querySelector('#save').disabled"),"Account form not ready");
@@ -365,6 +370,9 @@ try{
     await navigate("index.html");
     await until(()=>js("!document.querySelector('#result').hidden"),"Offline dashboard not ready");
     assert.match(await js("document.querySelector('#worth').textContent"),/900[.,\s]000/);
+    await until(()=>js("!!document.querySelector('#runtime-check')"),"Offline runtime panel not rendered");
+    await click("#runtime-check");
+    await until(()=>js("document.querySelector('#runtime-status').dataset.state==='unavailable'"),"Runtime did not fail closed offline");
     await navigate("transactions.html");
     await until(()=>js("!document.querySelector('#save').disabled"),"Offline transaction form not ready");
     await change("#entry-category","food");await change("#entry [name=amount]","10000");await change("#entry [name=note]","Offline smoke expense");
@@ -477,6 +485,9 @@ try{
     await js("localStorage.setItem('mafiko.preferences.language','en')");
     await navigate("index.html",mobileOrigin);
     await until(()=>js("!document.querySelector('#welcome').hidden"),"Separate mobile origin should begin with an empty ledger");
+    await until(()=>js("!!document.querySelector('#runtime-check')"),"Mobile runtime panel not rendered");
+    await click("#runtime-check");
+    await until(()=>js("document.querySelector('#runtime-status').dataset.state==='unavailable'"),"Static package must not expose a backend");
     await until(()=>js("(async()=>!!(await navigator.serviceWorker.getRegistration('/'))?.active)()"),"Static package PWA install failed",30000);
     for(const path of pages){
         await navigate(path,mobileOrigin);

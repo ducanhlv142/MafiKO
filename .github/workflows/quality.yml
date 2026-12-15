@@ -24,6 +24,8 @@ jobs:
         run: npm run audit:deps
       - name: Build static mobile package
         run: node scripts/package-mobile.mjs
+      - name: Local backend contract smoke
+        run: npm run check:runtime
       - name: Real browser smoke test
         run: node scripts/browser-smoke.mjs
       - name: Upload UI previews (synthetic test data)
