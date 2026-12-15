@@ -8,7 +8,7 @@ export function initAccountPanel(language:"vi"|"en",options:{sharedWorkspace?:bo
     const say=(vi:string,en:string)=>language==="en"?en:vi;
     const panel=document.createElement("section");panel.className="pwa-panel";panel.id="identity-panel";
     const heading=document.createElement("h2");heading.textContent=say("Tài khoản MafiKO","MafiKO account");
-    const notice=document.createElement("p");notice.textContent=say("Sổ chung SQLite có thể chỉnh sửa trong khung riêng và được gắn với tài khoản. Các trang nghiệp vụ cũ vẫn sử dụng sổ riêng từng trình duyệt. Đăng xuất không khóa sổ IndexedDB cũ. Không tự tải dữ liệu lên cloud.","The editable shared SQLite workspace is account-bound. Existing finance pages still use browser-specific ledgers. Signing out does not lock the legacy IndexedDB ledger. No automatic cloud upload.");
+    const notice=document.createElement("p");notice.textContent=options.sharedWorkspace?say("Các trang trong chế độ sổ chung chỉ đọc SQLite theo tài khoản. Đăng nhập để truy cập; chưa hỗ trợ đồng bộ cloud. Sổ riêng IndexedDB không bị thay đổi.","Shared workspace pages use the account-bound SQLite ledger only. Sign in to access it; cloud sync is not enabled. The browser ledger is unchanged."):say("Sổ chung SQLite có thể chỉnh sửa trong khung riêng và được gắn với tài khoản. Các trang nghiệp vụ cũ vẫn sử dụng sổ riêng từng trình duyệt. Đăng xuất không khóa sổ IndexedDB cũ. Không tự tải dữ liệu lên cloud.","The editable shared SQLite workspace is account-bound. Existing finance pages still use browser-specific ledgers. Signing out does not lock the legacy IndexedDB ledger. No automatic cloud upload.");
     const status=document.createElement("p");status.id="identity-status";status.setAttribute("role","status");
     const form=document.createElement("form");form.autocomplete="on";form.hidden=true;
     const field=(id:string,label:string,type:string,auto:string)=>{const wrap=document.createElement("label");wrap.textContent=label;const input=document.createElement("input");input.id=id;input.type=type;input.setAttribute("autocomplete",auto);input.required=true;wrap.append(input);form.append(wrap);return input;};
@@ -98,6 +98,7 @@ export function initAccountPanel(language:"vi"|"en",options:{sharedWorkspace?:bo
         const data=await api("cloud/google",{});
         const url=new URL(data.authorizationUrl??"");
         if(url.protocol!=="https:"||! /^[a-z0-9]{20}\.supabase\.co$/.test(url.hostname)||url.port||url.username||url.password||url.pathname!=="/auth/v1/authorize")throw Error("UNAVAILABLE");
+        if(options.sharedWorkspace)sessionStorage.setItem("mafiko.oauth.workspace","shared");else sessionStorage.removeItem("mafiko.oauth.workspace");
         location.assign(url.href);
     });
     email.onclick=()=>{if(enabled.email&&!current.active)cloudForm.hidden=!cloudForm.hidden;};

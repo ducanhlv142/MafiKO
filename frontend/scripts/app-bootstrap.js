@@ -20,13 +20,19 @@ if(english&&notice){
     if(copy)copy.textContent="If this message remains, run npm run build or npm start in the project folder, then reload. Do not clear browser data.";
 }
 try {
+    // A Google OAuth round-trip returns to index.html. Preserve the explicit
+    // workspace selection in this tab without retaining any identity or token.
+    const callback=new URL(location.href);
+    if(callback.searchParams.has("account")){
+        try{if(sessionStorage.getItem("mafiko.oauth.workspace")==="shared"){callback.searchParams.set("workspace","shared");history.replaceState(history.state,"",callback);}sessionStorage.removeItem("mafiko.oauth.workspace");}catch{}
+    }
     if(!controller || !/^\.\/dist-web\/storage\/[a-z-]+-browser\.js$/.test(controller)) throw new Error("Missing page controller");
     await import("./dist-web/presentation/shared/app-shell.js");
     const mode=await import("./dist-web/presentation/shared/workspace-mode.js");
     const shared=mode.isSharedWorkspace(location.search);
     if(shared){
         // Do not initialize any legacy finance controller in account mode, including offline.
-        document.querySelector("main")?.replaceChildren();
+        document.querySelector("main")?.replaceChildren(...(notice?[notice]:[]));
         document.body.dataset.workspace="shared";
         const account=await import("./dist-web/presentation/shared/account-panel.js");
         account.initAccountPanel(bootLang,{sharedWorkspace:true});
