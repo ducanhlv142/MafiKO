@@ -250,7 +250,7 @@ try{
     await change("#shared-command-kind","expense");await change("#shared-command-category","food");
     await change("#shared-command-amount","10000");await change("#shared-command-note","SQLite-only expense");
     await js("window.confirm=()=>true;document.querySelector('#shared-command-submit').click()");
-    await until(()=>js("document.querySelector('#shared-ledger-status').textContent.includes('revision 2')"),"Shared SQLite write failed");
+    await until(()=>js("document.querySelector('#shared-ledger-status').dataset.revision==='2'"),"Shared SQLite write failed");
     assert.match(await js("document.querySelector('#shared-ledger-summary').textContent"),/890000 VND/);
     assert.match(await js("document.querySelector('#worth').textContent"),/900[.,\s]000/);
     await screenshot("account-shared-ledger");

@@ -25,7 +25,7 @@ export function mountSharedLedger(parent:HTMLElement,language:"vi"|"en",getSessi
     const commit=button("shared-ledger-initialize",say("Xác nhận khởi tạo sổ chung","Confirm shared ledger initialization"));commit.hidden=true;
     let pending:FinanceBackup|undefined,busy=false,generation=0,revision=0;
     const editor=mountLedgerEditor(section,language,command=>submit(command));
-    function clear(){generation++;pending=undefined;revision=0;editor.clear();summary.replaceChildren();status.textContent="";status.dataset.state="idle";prepare.hidden=commit.hidden=true;}
+    function clear(){generation++;pending=undefined;revision=0;delete status.dataset.revision;editor.clear();summary.replaceChildren();status.textContent="";status.dataset.state="idle";prepare.hidden=commit.hidden=true;}
     function reset(){clear();section.hidden=!getSession().active;}
     function renderTotals(totals:CurrencyNetWorth[],counts:{store:string;count:number}[]){
         summary.replaceChildren();
@@ -45,7 +45,7 @@ export function mountSharedLedger(parent:HTMLElement,language:"vi"|"en",getSessi
         pending=undefined;commit.hidden=true;prepare.hidden=ledger.initialized;summary.replaceChildren();
         status.dataset.state=ledger.initialized?"ready":"empty";
         status.textContent=ledger.initialized?say("Đã đọc sổ chung · phiên bản ","Shared ledger loaded · revision ")+ledger.revision:say("Tài khoản chưa có sổ chung. Có thể tạo bản sao một lần từ sổ trình duyệt hiện tại.","No shared ledger for this account. You can create a one-time copy of this browser ledger.");
-        revision=ledger.revision;editor.clear();
+        revision=ledger.revision;status.dataset.revision=String(revision);editor.clear();
         if(ledger.initialized){renderTotals(ledger.currencyTotals,ledger.counts);if(ledger.backup)editor.render(ledger.backup);}
     }
     async function run(fn:(s:Session,valid:()=>boolean)=>Promise<void>){
