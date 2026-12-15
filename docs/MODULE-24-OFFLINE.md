@@ -21,3 +21,5 @@ CI verifies manifest MIME type, worker scope/header, existing runtime security, 
 
 ## Boundaries
 No database schema changes, remote listener, external service or new npm dependency. An installed desktop PWA is not a mobile deployment. The phone's loopback is not the PC's loopback; secure installation/distribution on real mobile devices belongs to Module 23. Actual OS-level installation and cross-device manual acceptance remain separate from automated browser emulation.
+
+Additional controls: persistent storage can be requested with a user action; browser denial is supported and backups are still necessary. The build deletes only generated dist-web files before compilation, avoiding stale modules. Stop the old server before rebuilding. CI also attempts a deliberately invalid precache digest, changes CSS between two synthetic worker versions, exercises offline Excel export, and repairs a damaged cache while preserving IndexedDB and unrelated caches.

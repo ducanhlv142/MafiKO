@@ -9,8 +9,11 @@ export function initPwa(language){
     const install=button("pwa-install",say("Cài đặt ứng dụng","Install app"));install.hidden=true;
     const check=button("pwa-check",say("Kiểm tra cập nhật","Check for updates"));check.disabled=true;
     const repair=button("pwa-repair",say("Sửa bộ nhớ đệm","Repair app cache"));repair.disabled=true;
+    const persist=button("pwa-persist",say("Bảo vệ lưu trữ local","Request persistent storage"));
+    persist.hidden=!navigator.storage?.persist;
+    const persistence=document.createElement("p");persistence.id="pwa-persistence";persistence.setAttribute("role","status");
     const hint=document.createElement("small");hint.textContent=say("Cài đặt qua menu trình duyệt nếu có hỗ trợ. Dữ liệu vẫn nằm trên thiết bị này; không có đồng bộ đám mây.","Install from the browser menu when supported. Data remains on this device; no cloud sync.");
-    panel.append(title,status,actions,hint);document.querySelector("main")?.append(panel);
+    panel.append(title,status,actions,persistence,hint);document.querySelector("main")?.append(panel);
     let deferred,registration,failed=false;
     const supported=isSecureContext&&"serviceWorker" in navigator;
     function render(){
@@ -21,12 +24,18 @@ export function initPwa(language){
         else if(registration?.active){state="reload";text=say("Đã tải bộ ứng dụng. Mở lại trang để bật chế độ ngoại tuyến.","App shell downloaded. Reopen the page to enable offline use.");}
         else if(failed){state="error";text=say("Chưa chuẩn bị được chế độ ngoại tuyến. Kết nối server rồi thử lại.","Offline setup failed. Connect to the server and retry.");}
         else{state="preparing";text=say("Đang chuẩn bị bộ ứng dụng ngoại tuyến…","Preparing offline app shell…");}
-        status.dataset.state=state;status.textContent=text;
+        status.dataset.state=state;status.textContent=text+(failed&&state==="ready"&&navigator.onLine?say(" Chưa kiểm tra được bản mới; hãy bật server."," Could not check for updates; start the local server."):"");
         check.disabled=!supported;repair.disabled=!registration;
     }
     window.addEventListener("beforeinstallprompt",event=>{event.preventDefault();deferred=event;install.hidden=false;});
     window.addEventListener("appinstalled",()=>{deferred=undefined;install.hidden=true;});
     install.onclick=async()=>{const prompt=deferred;if(!prompt)return;deferred=undefined;install.hidden=true;try{await prompt.prompt();}catch{/* Browser menu remains available. */}};
+    function showPersistence(granted){
+        persistence.textContent=granted?say("Trình duyệt đã cấp lưu trữ bền vững; vẫn cần backup.","Browser granted persistent storage; backups are still necessary."):say("Chưa có bảo đảm lưu trữ bền vững. Hãy tạo backup.","Persistent storage is not granted. Keep a backup.");
+        if(granted)persist.hidden=true;
+    }
+    if(navigator.storage?.persisted)void navigator.storage.persisted().then(showPersistence).catch(()=>{});
+    persist.onclick=async()=>{persist.disabled=true;try{showPersistence(await navigator.storage.persist());}catch{persistence.textContent=say("Không thể yêu cầu lưu trữ bền vững.","Could not request persistent storage.");}finally{persist.disabled=false;}};
     if(!supported){render();return;}
     function watch(reg){
         registration=reg;

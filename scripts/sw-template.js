@@ -14,12 +14,14 @@ self.addEventListener("install",event=>{
             // A partially updated server or failed network must leave the old worker intact.
             const paths=Object.keys(ASSETS);
             for(let i=0;i<paths.length;i+=8){
-                await Promise.all(paths.slice(i,i+8).map(async path=>{
+                const results=await Promise.allSettled(paths.slice(i,i+8).map(async path=>{
                     const response=await fetch(key(path),{cache:"reload",credentials:"same-origin",redirect:"error"});
                     if(!response.ok||response.type!=="basic"||hex(await crypto.subtle.digest("SHA-256",await response.clone().arrayBuffer()))!==ASSETS[path])
                         throw new Error("Invalid shell asset: "+path);
                     await cache.put(key(path),response);
                 }));
+                const failure=results.find(result=>result.status==="rejected");
+                if(failure)throw failure.reason;
             }
         }catch(error){await caches.delete(CACHE);throw error;}
         // Intentionally no skipWaiting. All old windows must close before an update activates.
