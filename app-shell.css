@@ -177,3 +177,5 @@ dialog h2{margin-top:0}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 
 .app-nav .nav-link span{min-width:0}.form-surface input,.form-surface select{max-width:100%}.palette-link span{min-width:0}.app-nav{scrollbar-width:thin}.table-frame:focus-within,.table-scroll:focus-within{border-color:var(--strong-border)}
+
+.fallback-nav{display:flex;flex-wrap:wrap;gap:10px 18px;padding:16px 22px;background:var(--surface);border-bottom:1px solid var(--border)}.boot-notice{border:1px solid var(--border);background:var(--surface);padding:15px 18px;border-radius:12px;overflow-wrap:anywhere}.boot-notice code{font-size:12px}.mafiko[data-boot="failed"] .boot-notice{border-color:var(--warning)}

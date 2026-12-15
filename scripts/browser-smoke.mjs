@@ -1,20 +1,13 @@
 // Real browser smoke tests. Uses the Chromium installation on CI, no npm dependency.
 import assert from "node:assert/strict";
 import {spawn} from "node:child_process";
-import {createServer} from "node:http";
+import {createLocalServer} from "./serve.mjs";
 import {mkdtemp,readFile,writeFile,mkdir,rm} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {resolve,extname,sep,join} from "node:path";
 import {once} from "node:events";
-const root=process.cwd(),profile=await mkdtemp(join(tmpdir(),"mafiko-ui-"));
-const types={".html":"text/html; charset=utf-8",".css":"text/css; charset=utf-8",".js":"text/javascript; charset=utf-8",".svg":"image/svg+xml"};
-const server=createServer(async(req,res)=>{
-    try{
-        const url=new URL(req.url,"http://localhost"),path=resolve(root,"."+decodeURIComponent(url.pathname==="/"?"/index.html":url.pathname));
-        if(!path.startsWith(root+sep)){res.writeHead(403).end();return;}
-        const body=await readFile(path);res.writeHead(200,{"Content-Type":types[extname(path)]??"application/octet-stream"}).end(body);
-    }catch{res.writeHead(404).end();}
-});
+const profile=await mkdtemp(join(tmpdir(),"mafiko-ui-"));
+const server=createLocalServer();
 server.listen(0,"127.0.0.1");await once(server,"listening");
 const origin="http://127.0.0.1:"+server.address().port;
 const chrome=spawn(process.env.CHROME_BIN||"google-chrome",["--headless=new","--no-sandbox","--disable-dev-shm-usage","--disable-background-networking","--no-first-run","--user-data-dir="+profile,"--remote-debugging-port=0","about:blank"],{stdio:"ignore"});
@@ -47,7 +40,7 @@ try{
     const viewport=async(width,height,mobile=false)=>cdp("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile});
     const navigate=async(path)=>{
         await cdp("Page.navigate",{url:origin+"/"+path});
-        await until(()=>js("location.pathname.endsWith("+JSON.stringify("/"+path)+") && document.readyState==='complete' && document.body.classList.contains('shell-ready')"),"Page did not initialize: "+path);
+        await until(()=>js("location.pathname.endsWith("+JSON.stringify("/"+path)+") && document.readyState==='complete' && document.body.classList.contains('shell-ready') && document.body.dataset.boot==='ready'"),"Page did not initialize: "+path);
         await delay(200);
         assert.equal(await js("document.querySelectorAll('#app-nav a[aria-current=page]').length"),1,path+" active navigation");
         assert.equal(await js("document.querySelectorAll('#app-nav .nav-link').length"),12,path+" nav entries");
@@ -62,6 +55,19 @@ try{
     }
     const pages=["index.html","account-demo.html","transactions.html","budgets.html","loans.html","savings.html","goals.html","recurring.html","adjustments.html","categories.html","integrity.html","history.html"];
     await viewport(1440,900);
+    // Regression: missing compiled shell must not leave a blank, unnavigable page.
+    await cdp("Network.enable");
+    await cdp("Network.setCacheDisabled",{cacheDisabled:true});
+    await cdp("Network.setBlockedURLs",{urls:["*dist-web/presentation/shared/app-shell.js*"]});
+    await cdp("Page.navigate",{url:origin+"/index.html"});
+    await until(()=>js("document.body?.dataset.boot==='failed'"),"Missing-build warning not shown");
+    assert.equal(await js("document.querySelector('#boot-status').hidden"),false);
+    assert.equal(await js("document.querySelectorAll('#app-nav a').length"),12);
+    await screenshot("missing-build-recovery");
+    await cdp("Network.setBlockedURLs",{urls:[]});
+    await navigate("index.html");
+    await until(()=>js("!document.querySelector('#welcome').hidden"),"Empty dashboard welcome not shown");
+    await screenshot("dashboard-empty");
     await navigate("account-demo.html");
     await until(()=>js("!document.querySelector('#save').disabled"),"Account form not ready");
     await change("#app-language","vi");

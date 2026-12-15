@@ -16,12 +16,13 @@
 <body class="mafiko" data-page="categories">
 <a class="skip-link" href="#page-content">Skip to content</a>
 <header id="app-header"></header>
-<nav id="app-nav" aria-label="MafiKO"></nav>
+<nav id="app-nav" aria-label="MafiKO" class="fallback-nav"><a href="./index.html">Tổng quan</a> <a href="./account-demo.html">Tài khoản</a> <a href="./transactions.html">Thu chi</a> <a href="./budgets.html">Ngân sách</a> <a href="./loans.html">Vay và cho vay</a> <a href="./categories.html">Danh mục</a> <a href="./savings.html">Tiết kiệm</a> <a href="./goals.html">Mục tiêu</a> <a href="./recurring.html">Định kỳ</a> <a href="./adjustments.html">Điều chỉnh</a> <a href="./history.html">Lịch sử</a> <a href="./integrity.html">Kiểm tra dữ liệu</a></nav>
 
 
     
 
     <main id="page-content">
+<section id="boot-status" class="boot-notice" role="status"><strong>Đang khởi động MafiKO…</strong><p>Nếu thông báo này không biến mất, hãy chạy <code>npm run build</code> hoặc <code>npm start</code> trong thư mục dự án rồi tải lại trang. Không cần xóa dữ liệu trình duyệt.</p></section>
 
         <h1>Quản lý danh mục</h1>
 
@@ -170,10 +171,10 @@
 
     </main>
 
-    <script type="module" src="./dist-web/storage/category-browser.js">
-    </script>
+    
 
-    <script type="module" src="./dist-web/presentation/shared/app-shell.js"></script>
+    
+<script type="module" src="./app-bootstrap.js" data-controller="./dist-web/storage/category-browser.js"></script>
 </body>
 
 </html>

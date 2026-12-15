@@ -32,6 +32,8 @@ function selectControl(id:string,title:string,options:readonly (readonly [string
 }
 if(nav&&header&&page){
     document.body.classList.add("shell-ready");
+    nav.replaceChildren();
+    nav.classList.remove("fallback-nav");
     nav.classList.add("app-nav");
     const brand=element("a","brand");brand.href="./index.html";brand.append(element("span","brand-mark","M"),element("span","brand-name","MafiKO"));
     nav.append(brand);

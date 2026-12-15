@@ -153,14 +153,21 @@ function render(){
 }
 function safeRender(){try{render();status.textContent="";}catch(e){result.hidden=true;status.textContent=localizedError(e,lang);}}
 async function refresh(){
-    if(busy)return;busy=true;filters.disabled=true;refreshButton.disabled=true;result.hidden=true;status.textContent=tr("loading");
+    if(busy)return;busy=true;filters.disabled=true;refreshButton.disabled=true;result.hidden=true;el("welcome").hidden=true;status.textContent=tr("loading");
     try{
         db??=await openDatabase();const next=await createBackup(db);snapshot=next;
         const previous=currency.value,codes=dashboardCurrencies(next);
         currency.replaceChildren(...codes.map(c=>new Option(c,c)));
         if(isValidCurrency(previous)&&codes.includes(previous))currency.value=previous;else if(codes.includes("VND"))currency.value="VND";
         month.max=today().slice(0,7);if(!month.value||month.value>month.max)month.value=month.max;
-        if(!codes.length){status.textContent=tr("noCurrency")+" ";const link=document.createElement("a");link.href="./account-demo.html";link.textContent=tr("openAccounts");status.append(link);}
+        if(!codes.length){
+            status.textContent="";
+            el("welcome-title").textContent=lang==="en"?"Start managing your money":"Bắt đầu quản lý tài chính";
+            el("welcome-copy").textContent=lang==="en"?"Add your first account or restore a backup to see your actual financial overview.":"Thêm tài khoản đầu tiên hoặc khôi phục bản sao để xem tổng quan tài chính thực tế.";
+            el("welcome-account").textContent=lang==="en"?"Add account":"Thêm tài khoản";
+            el("welcome-restore").textContent=lang==="en"?"Restore backup":"Khôi phục bản sao";
+            el("welcome").hidden=false;
+        }
         else safeRender();
     }catch(e){snapshot=undefined;status.textContent=localizedError(e,lang);}
     finally{busy=false;filters.disabled=!snapshot||!currency.value;refreshButton.disabled=false;}
