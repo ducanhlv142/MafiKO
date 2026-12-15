@@ -1,3 +1,4 @@
+import type { SavingsMutationCommand } from "./savings-mutation";
 import type { Transaction } from
     "../../domain/finance/transaction";
 
@@ -51,6 +52,7 @@ export type DebtChange =
 
 export type FinanceMutationCommand =
     | CategoryMutationCommand
+    | SavingsMutationCommand
 
     | {
         type: "transaction.update";

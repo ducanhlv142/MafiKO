@@ -40,6 +40,7 @@ export interface SavingsPlan extends RecordMetadata {
 
     startDate: string;
     maturityDate?: string;
+    renewedFromId?: string;
 
     annualRateBps: number;
     interestMethod: SavingsInterestMethod;
@@ -112,6 +113,7 @@ export function isValidSavingsPlan(
                 : plan.maturityDate === undefined
         ) &&
 
+        (plan.renewedFromId === undefined || (validText(plan.renewedFromId) && plan.renewedFromId !== plan.id && plan.kind === "fixed")) &&
         validMoney(plan.annualRateBps) &&
 
         (

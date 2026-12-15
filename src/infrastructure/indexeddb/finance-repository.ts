@@ -1,3 +1,4 @@
+import { mutateSavings } from "../../storage/savings-storage.js";
 import { HISTORY_STORE, addWithHistory, updateWithHistory, deleteWithHistory } from "../../storage/record-history.js";
 import { stampCreatedRecord } from "../../domain/finance/record-metadata.js";
 import type { Account } from
@@ -219,6 +220,10 @@ export class IndexedDbFinanceRepository
         command = structuredClone(command);
 
         switch (command.type) {
+            case "savings.create":
+            case "savings.mutate":
+                return mutateSavings(this.db, command);
+
             case "category.create":
 
             case "category.update":

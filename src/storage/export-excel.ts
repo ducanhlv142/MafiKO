@@ -1,3 +1,5 @@
+import { summarizeSavings } from "../domain/finance/savings.js";
+import { getSavingsMaturity } from "../domain/finance/savings-interest.js";
 import { isKnownCurrency } from "../domain/finance/currency.js";
 import type { CurrencyCode } from "../domain/finance/currency";
 import { safeAddMinor, safeSubtractMinor } from "../domain/finance/money.js";
@@ -741,11 +743,65 @@ export async function createExcelWorkbook(
 
     paymentsSheet.autoFilter = "A1:M1";
 
+    const savingsSheet = workbook.addWorksheet("Savings");
+    savingsSheet.columns = [
+        { header: "ID", key: "id", width: 40 },
+        { header: "Tên sổ", key: "name", width: 28 },
+        { header: "Loại", key: "kind", width: 15 },
+        { header: "Tài khoản", key: "account", width: 30 },
+        { header: "Tiền tệ", key: "currency", width: 12 },
+        { header: "Gốc ban đầu", key: "principal", width: 23 },
+        { header: "Gửi thêm", key: "deposited", width: 23 },
+        { header: "Đã rút", key: "withdrawn", width: 23 },
+        { header: "Lãi nhận", key: "interestCash", width: 23 },
+        { header: "Lãi nhập gốc", key: "interestCapitalized", width: 23 },
+        { header: "Số dư sổ", key: "balance", width: 23 },
+        { header: "Lãi suất năm", key: "rate", width: 17 },
+        { header: "Phương thức", key: "method", width: 21 },
+        { header: "Ngày mở", key: "start", width: 16 },
+        { header: "Đáo hạn", key: "maturity", width: 16 },
+        { header: "Trạng thái", key: "status", width: 18 },
+        { header: "Tái tục từ ID", key: "renewed", width: 40 },
+        { header: "Ghi chú", key: "note", width: 35 },
+    ];
+    const exportDate = backup.exportedAt.slice(0, 10);
+    const savingsMap = new Map(backup.savingsPlans.map(p => [p.id, p]));
+    for (const plan of backup.savingsPlans) {
+        const summary = summarizeSavings(plan, backup.savingsMovements);
+        savingsSheet.addRow({
+            id: plan.id, name: plan.name, kind: plan.kind,
+            account: accountMap.get(plan.accountId)?.name ?? plan.accountId, currency: plan.currency,
+            principal: plan.initialMinor, deposited: summary.depositedMinor, withdrawn: summary.withdrawnMinor,
+            interestCash: summary.interestCashMinor, interestCapitalized: summary.interestCapitalizedMinor,
+            balance: summary.balanceMinor, rate: plan.annualRateBps / 10000, method: plan.interestMethod,
+            start: plan.startDate, maturity: plan.maturityDate ?? "", status: getSavingsMaturity(plan, backup.savingsMovements, exportDate).status,
+            renewed: plan.renewedFromId ?? "", note: plan.note,
+        });
+    }
+    savingsSheet.getColumn("rate").numFmt = "0.00%";
+    savingsSheet.autoFilter = "A1:R1";
+    const savingsMovementsSheet = workbook.addWorksheet("Savings Movements");
+    savingsMovementsSheet.columns = [
+        { header: "ID", key: "id", width: 40 }, { header: "ID sổ", key: "savingsId", width: 40 },
+        { header: "Tên sổ", key: "name", width: 28 }, { header: "Ngày", key: "date", width: 16 },
+        { header: "Loại", key: "kind", width: 24 }, { header: "Tài khoản", key: "account", width: 30 },
+        { header: "Tiền tệ", key: "currency", width: 12 }, { header: "Số tiền", key: "amount", width: 23 },
+        { header: "Ghi chú", key: "note", width: 35 },
+    ];
+    for (const movement of backup.savingsMovements) {
+        const plan = savingsMap.get(movement.savingsId);
+        if (!plan) throw new Error("Thiếu sổ tiết kiệm.");
+        savingsMovementsSheet.addRow({ id: movement.id, savingsId: plan.id, name: plan.name, date: movement.date,
+            kind: movement.kind, account: accountMap.get(movement.accountId)?.name ?? movement.accountId,
+            currency: plan.currency, amount: movement.amountMinor, note: movement.note });
+    }
+    savingsMovementsSheet.autoFilter = "A1:I1";
+
     const monetaryKeys = new Set([
         "balance", "net", "amount", "income", "expense",
         "limit", "spent", "remaining", "principal", "principalPaid",
         "interest", "interestPaid", "fee", "feePaid", "totalPaid",
-        "estimatedInterest", "unpaidInterest",
+        "estimatedInterest", "unpaidInterest", "deposited", "withdrawn", "interestCash", "interestCapitalized",
     ]);
     const exactTextSheets = new Set(["Accounts", "Transactions", "Transfers"]);
 

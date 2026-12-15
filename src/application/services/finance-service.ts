@@ -1,3 +1,5 @@
+import type { SavingsPlan } from "../../domain/finance/savings";
+import type { SavingsChange, SavingsContext } from "../commands/savings-mutation";
 import type { Account } from
     "../../domain/finance/account";
 
@@ -227,6 +229,14 @@ export class FinanceService {
             change,
             maxDate,
         });
+    }
+
+    createSavings(plan: SavingsPlan, maxDate: string): Promise<void> {
+        return this.repository.mutate({ type: "savings.create", plan, maxDate });
+    }
+
+    mutateSavings(expected: SavingsContext, change: SavingsChange, maxDate: string): Promise<void> {
+        return this.repository.mutate({ type: "savings.mutate", expected, change, maxDate });
     }
 
     getFinanceSnapshot(): Promise<FinanceSnapshot> {

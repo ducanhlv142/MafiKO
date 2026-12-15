@@ -56,3 +56,8 @@ Every new interactive or CSV/Excel-inserted financial record is stamped at the p
 - [ ] Switch Vietnamese/English navigation and verify exact monetary values and calendar dates.
 
 All checks above remain pending until observed results are available. Do not treat the presence of test files as a passing gate.
+
+
+## Module 17 — Savings management
+
+Open `savings.html` from the common navigation. Create flexible/fixed plans, record deposits, withdrawals, cash interest or capitalized interest, edit/delete with revision and full movement-history checks, and recover eligible deletions from History. Credit-card funding is rejected. Fixed plans require a full withdrawal; actual early-settlement interest must be entered by the user. Renewal settles a matured fixed plan and opens a linked successor in one transaction; recorded interest is never forecast-posted. The successor uses the same account receiving the withdrawal, same currency and amount. Existing terms cannot be changed after movements or renewal; name and note remain editable. A forward-only forecast uses current posted balance, Actual/365, monthly capitalization anchored to forecast start if selected, and no future cash flows. Fixed forecasts stop at maturity. Excel now includes Savings and Savings Movements reporting sheets; Excel import still only imports transactions/transfers. JSON v6 is the full backup. No DB or backup version bump. No new dependency.

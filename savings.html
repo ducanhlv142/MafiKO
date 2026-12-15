@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MafiKO · Tiết kiệm</title><link rel="stylesheet" href="./app-shell.css">
+<style>
+body{font-family:system-ui,sans-serif;max-width:1120px;margin:20px auto;padding:0 16px;color:#1f2937}
+fieldset{border:1px solid #cbd5e1;border-radius:8px;padding:16px;margin:12px 0;min-width:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(205px,1fr));gap:12px}
+label{display:block}input,select,button{font:inherit;padding:7px;max-width:100%;box-sizing:border-box}
+.grid input,.grid select{display:block;width:100%;margin-top:4px}
+button{cursor:pointer} button:disabled{cursor:default}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{border-bottom:1px solid #dbe2ea;padding:8px;text-align:left;vertical-align:top}
+.scroll{overflow:auto} #saving-summary{white-space:pre-line} [hidden]{display:none!important}
+small{color:#64748b}#status{white-space:pre-wrap}
+</style></head><body>
+<nav id="app-nav" aria-label="MafiKO"></nav><main>
+<h1>Quản lý tiết kiệm</h1><p>Ghi nhận số tiền thực tế. Lãi dự báo chỉ để tham khảo, không tự hạch toán.</p>
+<p id="status" role="status"></p><button id="refresh" type="button">Tải lại</button>
+<form id="plan-form"><fieldset id="plan-fields" disabled><legend id="plan-title">Mở sổ tiết kiệm</legend>
+<div class="grid">
+<label>Tên sổ<input name="name" required maxlength="100"></label>
+<label>Tài khoản nguồn<select name="account" required></select></label>
+<label>Loại<select name="kind"><option value="flexible">Không kỳ hạn</option><option value="fixed">Có kỳ hạn</option></select></label>
+<label>Gốc ban đầu<input name="amount" inputmode="decimal" required autocomplete="off"></label>
+<label>Ngày mở<input type="date" name="start" required></label>
+<label>Đáo hạn<input type="date" name="maturity"></label>
+<label>Lãi suất năm (%)<input name="rate" inputmode="decimal" value="0" required></label>
+<label>Phương thức<select name="method"><option value="simple">Lãi đơn</option><option value="monthlyCompound">Lãi kép theo tháng</option></select></label>
+<label>Ghi chú<input name="note" maxlength="200"></label></div>
+<div class="actions"><button type="submit">Lưu sổ</button><button type="button" id="cancel-plan">Hủy chỉnh sửa</button></div>
+</fieldset></form>
+<h2>Danh sách sổ</h2><div id="totals"></div><div class="scroll"><table><thead><tr><th>Tên sổ</th><th>Loại</th><th>Số dư</th><th>Lãi đã nhận / nhập gốc</th><th>Đáo hạn</th><th>Thao tác</th></tr></thead><tbody id="plans"></tbody></table></div>
+<section id="detail" hidden><h2 id="detail-title"></h2><p id="saving-summary"></p>
+<form id="movement-form"><fieldset id="movement-fields"><legend id="movement-title">Ghi nhận biến động</legend><div class="grid">
+<label>Loại<select name="kind"><option value="deposit">Gửi thêm</option><option value="withdrawal">Rút / tất toán</option><option value="interestCash">Lãi nhận vào tài khoản</option><option value="interestCapitalized">Lãi nhập gốc</option></select></label>
+<label>Tài khoản<select name="account" required></select></label><label>Số tiền<input name="amount" inputmode="decimal" required autocomplete="off"></label>
+<label>Ngày<input name="date" type="date" required></label><label>Ghi chú<input name="note" maxlength="200"></label></div>
+<div class="actions"><button type="submit">Lưu biến động</button><button type="button" id="cancel-movement">Hủy chỉnh sửa</button></div></fieldset></form>
+<h3>Lịch sử biến động</h3><div class="scroll"><table><thead><tr><th>Ngày</th><th>Loại</th><th>Tài khoản</th><th>Số tiền</th><th>Ghi chú</th><th>Thao tác</th></tr></thead><tbody id="movements"></tbody></table></div>
+<form id="forecast-form"><fieldset><legend>Dự báo lãi từ hôm nay</legend><label>Đến ngày<input name="target" type="date" required></label><button type="submit">Tính dự báo</button><p id="forecast-result" role="status"></p><small>Giả định không nạp/rút thêm, lãi đơn Actual/365 hoặc nhập lãi giả định mỗi tháng. Sổ kỳ hạn dừng dự báo tại ngày đáo hạn.</small></fieldset></form>
+<form id="renew-form" hidden><fieldset id="renew-fields"><legend>Tái tục toàn bộ số dư</legend><p>Ghi lãi thực tế trước khi tái tục. Tất toán và mở sổ mới cùng ngày, không tự cộng lãi.</p><div class="grid">
+<label>Tên sổ mới<input name="name" required maxlength="100"></label><label>Ngày tái tục<input name="start" type="date" required></label>
+<label>Đáo hạn mới<input name="maturity" type="date" required></label><label>Lãi suất năm (%)<input name="rate" inputmode="decimal" required></label>
+<label>Phương thức<select name="method"><option value="simple">Lãi đơn</option><option value="monthlyCompound">Lãi kép theo tháng</option></select></label></div><button type="submit">Tái tục</button></fieldset></form>
+</section></main>
+<script type="module" src="./dist-web/presentation/shared/app-shell.js"></script>
+<script type="module" src="./dist-web/storage/savings-browser.js"></script></body></html>

@@ -126,6 +126,7 @@ function validateCurrentBackup(data: CurrentBackupCandidate): FinanceBackup {
         {
             currency: string;
             start: string;
+            kind: FinanceBackup["accounts"][number]["kind"];
         }
     >();
 
@@ -138,6 +139,7 @@ function validateCurrentBackup(data: CurrentBackupCandidate): FinanceBackup {
         accounts.set(account.id, {
             currency: account.currency,
             start: account.openingBalanceDate,
+            kind: account.kind,
         });
     }
 
@@ -292,6 +294,7 @@ function validateCurrentBackup(data: CurrentBackupCandidate): FinanceBackup {
         if (
             !account ||
             account.currency !== plan.currency ||
+            account.kind === "credit_card" ||
             plan.startDate < account.start
         ) {
             throw new Error(
@@ -325,6 +328,7 @@ function validateCurrentBackup(data: CurrentBackupCandidate): FinanceBackup {
             !plan ||
             !account ||
             account.currency !== plan.currency ||
+            account.kind === "credit_card" ||
             movement.date < plan.startDate ||
             movement.date < account.start
         ) {
@@ -352,6 +356,18 @@ function validateCurrentBackup(data: CurrentBackupCandidate): FinanceBackup {
         );
     }
 
+    const renewed = new Set<string>();
+    for (const plan of savingsPlans.values()) {
+        if (plan.renewedFromId === undefined) continue;
+        const previous = savingsPlans.get(plan.renewedFromId);
+        if (!previous || previous.kind !== "fixed" || !previous.maturityDate ||
+            previous.currency !== plan.currency || plan.startDate < previous.maturityDate ||
+            plan.startDate <= previous.startDate || renewed.has(previous.id) ||
+            summarizeSavings(previous, (movementsBySavings.get(previous.id) ?? []).filter(m => m.date <= plan.startDate)).status !== "closed") {
+            throw new DomainError("INVALID_SAVINGS", "Liên kết tái tục không hợp lệ.");
+        }
+        renewed.add(previous.id);
+    }
     assertValidHistory(data.recordHistory);
     return data as FinanceBackup;
 }
