@@ -1,3 +1,4 @@
+import {historical} from "../fixtures/legacy-database.fixture.js";
 import {afterEach,beforeEach,describe,expect,it,vi} from "vitest";
 import {IDBFactory,IDBObjectStore} from "fake-indexeddb";
 import ExcelJS from "exceljs";
@@ -102,14 +103,8 @@ describe("Recurring schedules",()=>{
     });
     it("upgrades v9 without rewriting existing stores",async()=>{
         db.close();vi.stubGlobal("indexedDB",new IDBFactory());
-        const old=await new Promise<IDBDatabase>((resolve,reject)=>{
-            const req=indexedDB.open("mafiko",9);
-            req.onupgradeneeded=()=>{for(const name of BACKUP_STORES.filter(s=>s!=="recurringRules")){
-                const store=req.result.createObjectStore(name,{keyPath:name==="recordHistory"?"sequence":"id"});
-                for(const row of makeFinanceFixture()[name])store.add(row);
-            }};
-            req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
-        });old.close();db=await openDatabase();
+        const old = await historical(9);
+        old.close();db=await openDatabase();
         expect(db.version).toBe(11);const b=await createBackup(db);expect(b.recurringRules).toEqual([]);expect(b.accounts).toEqual(makeFinanceFixture().accounts);
     });
     it("exports recurring amounts in the correct currency units",async()=>{

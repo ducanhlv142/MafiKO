@@ -1,3 +1,4 @@
+import { DatabaseError } from "../../storage/database-schema.js";
 import { formatMoney } from "../../domain/finance/money.js";
 import type { CurrencyCode } from "../../domain/finance/currency";
 import { DomainError, domainErrorMessages } from "../../domain/finance/errors.js";
@@ -356,6 +357,16 @@ export function localizeLoanMaturity(maturity: import("../../domain/finance/loan
 }
 
 export function localizedError(error: unknown, language: Language = currentLanguage()): string {
+    if(error instanceof DatabaseError){
+        const messages={
+            DATABASE_BLOCKED:["Cơ sở dữ liệu đang bị cửa sổ khác giữ. Đóng tất cả cửa sổ MafiKO rồi thử lại; không xóa dữ liệu.","Database is blocked by another window. Close all MafiKO windows and retry; do not clear data."],
+            DATABASE_NEWER_VERSION:["Cơ sở dữ liệu thuộc phiên bản MafiKO mới hơn. Hãy dùng bản ứng dụng mới nhất; không hạ cấp hoặc xóa dữ liệu.","Database belongs to a newer MafiKO version. Use the latest app; do not downgrade or clear data."],
+            DATABASE_SCHEMA_MISMATCH:["Cấu trúc cơ sở dữ liệu không khớp. Không tự sửa hoặc xóa dữ liệu. Kiểm tra phiên bản và bản sao lưu.","Database schema does not match. Do not repair by deleting data. Check the app version and backups."],
+            DATABASE_OPEN_FAILED:["Không mở được cơ sở dữ liệu. Kiểm tra quyền lưu trữ và thử lại.","Could not open database. Check storage permissions and retry."],
+            DATABASE_UPGRADE_FAILED:["Nâng cấp cơ sở dữ liệu thất bại. Không xóa dữ liệu; hãy kiểm tra phiên bản và thử lại.","Database upgrade failed. Do not clear data; check the version and retry."]
+        };
+        return messages[error.code][language==="en"?1:0];
+    }
     if (error instanceof DomainError) return language === "en" ? enErrors[error.code] : error.message;
     // Existing detailed errors remain available; do not hide failure reasons.
     return error instanceof Error ? localizedDiagnostic(error.message, language) : translate("error", language);

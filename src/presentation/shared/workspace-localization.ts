@@ -19,6 +19,7 @@ const english: Readonly<Record<string,string>> = {
     "Ngày bắt đầu": "Start date",
     "Sao lưu & xuất dữ liệu": "Backup & export",
     "JSON lưu toàn bộ sổ. CSV và Excel dùng để trao đổi giao dịch và xem báo cáo.": "JSON backs up the full ledger. CSV and Excel exchange transactions and reports.",
+    "Trạng thái lưu trữ local": "Local storage health",
     "Tải bản sao lưu JSON": "Download JSON backup",
     "JSON, CSV và Excel thường không được mã hóa. Chỉ chia sẻ khi thực sự cần thiết.":"Plain JSON, CSV and Excel are not encrypted. Share only when necessary.",
     "Bản sao lưu mã hóa":"Encrypted backup",

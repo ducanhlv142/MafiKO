@@ -313,6 +313,10 @@ try{
     await until(()=>js("document.querySelector('#goals').textContent.includes('Smoke Goal')"),"Goal creation failed");
     await navigate("integrity.html");await click("#inspect");
     await until(()=>js("document.querySelector('#integrity-status').textContent.includes('No problems found')"),"Integrity check failed after browser writes");
+    assert.match(await js("document.querySelector('#database-health').textContent"),/Database version: 11 \/ 11/);
+    assert.match(await js("document.querySelector('#database-health').textContent"),/Schema: valid · 12 stores/);
+    assert.match(await js("document.querySelector('#database-health').textContent"),/History records: [1-9]/);
+    await screenshot("database-health");
     await navigate("index.html");
     await change("#app-theme","system");assert.equal(await js("document.documentElement.hasAttribute('data-theme')"),false);
     await cdp("Emulation.setEmulatedMedia",{features:[{name:"prefers-color-scheme",value:"dark"},{name:"prefers-reduced-motion",value:"reduce"}]});
@@ -435,6 +439,9 @@ try{
         })()`);
         assert.equal(rejected,"redundant","Corrupted shell update should be rejected");
         assert.equal(await js("(async()=>!!(await navigator.serviceWorker.getRegistration('/'))?.waiting)()"),false);
+        // Redundant may be observable before a concurrent browser update check
+        // finishes its install cleanup. Require actual cleanup before proceeding.
+        await until(()=>js("(async()=>{const names=await caches.keys();return names.includes("+JSON.stringify(precache.names[0])+")&&!names.includes("+JSON.stringify(badCache)+")})()"),"Rejected update cache was not cleaned while preserving the active cache",30000);
         const afterFailure=await js("caches.keys()");
         assert.ok(afterFailure.includes(precache.names[0]));assert.ok(!afterFailure.includes(badCache));
         await writeFile(cssPath,nextCss);

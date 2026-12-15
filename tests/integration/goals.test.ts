@@ -1,3 +1,4 @@
+import {historical} from "../fixtures/legacy-database.fixture.js";
 import { afterEach,beforeEach,describe,expect,it,vi } from "vitest";
 import { IDBFactory, IDBObjectStore } from "fake-indexeddb";
 import ExcelJS from "exceljs";
@@ -90,14 +91,8 @@ describe("Financial goals",()=>{
     });
     it("upgrades v8 in place without changing existing records",async()=>{
         db.close();vi.stubGlobal("indexedDB",new IDBFactory());
-        const old=await new Promise<IDBDatabase>((resolve,reject)=>{
-            const req=indexedDB.open("mafiko",8);
-            req.onupgradeneeded=()=>{for(const name of BACKUP_STORES.filter(s=>s!=="goals" && s!=="recurringRules")){
-                const store=req.result.createObjectStore(name,{keyPath:name==="recordHistory"?"sequence":"id"});
-                for(const row of makeFinanceFixture()[name])store.add(row);
-            }};
-            req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
-        });old.close();db=await openDatabase();
+        const old = await historical(8);
+        old.close();db=await openDatabase();
         expect(db.version).toBe(11);const backup=await createBackup(db);
         expect(backup.goals).toEqual([]);expect(backup.accounts).toEqual(makeFinanceFixture().accounts);
     });

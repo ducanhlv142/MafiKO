@@ -1,3 +1,4 @@
+import {historical} from "../fixtures/legacy-database.fixture.js";
 import {
     describe,
     it,
@@ -87,43 +88,7 @@ describe("Category Persistence", () => {
 
         const fixture = makeFinanceFixture();
 
-        const oldStores = FINANCE_STORES.filter(
-            name => name !== "categories"
-        );
-
-        const oldDb = await new Promise<IDBDatabase>(
-            (resolve, reject) => {
-
-                const request =
-                    indexedDB.open("mafiko", 6);
-
-                request.onupgradeneeded = () => {
-
-                    const database = request.result;
-
-                    for (const name of oldStores) {
-
-                        const store =
-                            database.createObjectStore(
-                                name,
-                                { keyPath: "id" }
-                            );
-
-                        for (const record of fixture[name]) {
-
-                            store.add(record);
-                        }
-                    }
-                };
-
-                request.onsuccess = () =>
-                    resolve(request.result);
-
-                request.onerror = () =>
-                    reject(request.error);
-            }
-        );
-
+        const oldDb = await historical(6);
         oldDb.close();
 
         db = await openDatabase();
