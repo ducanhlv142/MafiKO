@@ -142,6 +142,19 @@
     <button id="unlock-backup" type="button" disabled>Giải mã và xem trước</button>
   </div>
   <p id="restore-preview" role="status"></p>
+  <section id="restore-comparison" hidden>
+    <h3>So sánh trước khi thay thế</h3>
+    <p id="restore-integrity" role="status"></p>
+    <p id="restore-totals"></p>
+    <div class="table-frame"><table><thead><tr><th>Nhóm dữ liệu</th><th>Thêm</th><th>Thay đổi</th><th>Mất khi thay thế</th><th>Giữ nguyên</th></tr></thead><tbody id="restore-differences"></tbody></table></div>
+    <fieldset id="restore-checkpoint" hidden><legend>Bản sao an toàn trước khôi phục</legend>
+    <p class="muted">Sổ hiện tại có dữ liệu khác bản nhập. Tạo bản sao mã hóa, lưu mật khẩu riêng, rồi chọn lại chính file đã tải để xác minh trước khi thay thế. Không tải file lên máy chủ.</p>
+    <label>Mật khẩu bản sao<input id="checkpoint-password" type="password" autocomplete="new-password" minlength="12" maxlength="1024"></label>
+    <label>Nhập lại mật khẩu<input id="checkpoint-confirm" type="password" autocomplete="new-password" minlength="12" maxlength="1024"></label>
+    <button id="checkpoint-export" type="button" disabled>Tạo bản sao an toàn</button>
+    <label>Chọn lại file bản sao an toàn<input id="checkpoint-file" type="file" accept=".json,application/json" disabled></label>
+    <p id="checkpoint-status" role="status"></p></fieldset>
+  </section>
   <button id="restore-backup" type="button" disabled>Khôi phục và thay thế sổ</button></section>
   
 </main>
