@@ -1,11 +1,10 @@
 import { uiIcon } from "../presentation/shared/ui-icons.js";
 import { buildDashboard, dashboardCurrencies } from "../application/queries/dashboard.js";
-import type { DashboardDue } from "../application/queries/dashboard";
-import type { FinanceBackup } from "./backup";
+import type { DashboardDue, DashboardSnapshot } from "../application/queries/dashboard";
 import { isValidCurrency } from "../domain/finance/currency.js";
 import { currentLanguage, formatDisplayMoney, formatBusinessDate, localizedError } from "../presentation/shared/localization.js";
 import { openDatabase } from "./database.js";
-import { createBackup } from "./backup.js";
+import { readDashboardSnapshot } from "../infrastructure/indexeddb/finance-query.js";
 
 const vi={
     title:"Tổng quan tài chính",subtitle:"Tài sản theo sổ, từng loại tiền tệ.",refresh:"Tải lại",filters:"Bộ lọc",currency:"Tiền tệ",month:"Tháng báo cáo",trend:"Xu hướng",six:"6 tháng",twelve:"12 tháng",
@@ -45,7 +44,7 @@ for(const node of document.querySelectorAll<HTMLElement>("[data-panel-icon]")){c
 const el=<T extends HTMLElement>(id:string)=>document.getElementById(id) as T;
 const filters=el<HTMLFieldSetElement>("filters"),currency=el<HTMLSelectElement>("currency"),month=el<HTMLInputElement>("month"),trend=el<HTMLSelectElement>("trend"),result=el("result"),status=el("status"),refreshButton=el<HTMLButtonElement>("refresh");
 refreshButton.classList.add("refresh-control");refreshButton.setAttribute("aria-label",tr("refresh"));refreshButton.title=tr("refresh");const refreshLabel=document.createElement("span");refreshLabel.textContent=tr("refresh");refreshButton.replaceChildren(uiIcon("refresh"),refreshLabel);
-let db:IDBDatabase|undefined,snapshot:FinanceBackup|undefined,busy=false;
+let db:IDBDatabase|undefined,snapshot:DashboardSnapshot|undefined,busy=false;
 const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");};
 function append(parent:HTMLElement,tag:string,text:string,cls?:string){const node=document.createElement(tag);node.textContent=text;if(cls)node.className=cls;parent.append(node);return node;}
 function metric(parent:HTMLElement,label:string,value:string,cls?:string){const card=document.createElement("div");card.className="metric";const top=document.createElement("div");top.className="metric-top";const symbol=document.createElement("span");symbol.className="metric-icon";const key=label===tr("worth")?"dashboard":label===tr("assets")?"wallet":label===tr("liabilities")?"loan":label===tr("income")?"income":label===tr("expense")?"expense":label===tr("savings")?"saving":label===tr("overdue")?"calendar":"chart";symbol.append(uiIcon(key));top.append(symbol);append(top,"span",label);card.append(top);append(card,"strong",value,cls);parent.append(card);}
@@ -161,7 +160,7 @@ function safeRender(){try{render();status.textContent="";}catch(e){result.hidden
 async function refresh(){
     if(busy)return;busy=true;filters.disabled=true;refreshButton.disabled=true;result.hidden=true;el("welcome").hidden=true;status.textContent=tr("loading");
     try{
-        db??=await openDatabase();const next=await createBackup(db);snapshot=next;
+        db??=await openDatabase();const next=await readDashboardSnapshot(db);snapshot=next;
         const previous=currency.value,codes=dashboardCurrencies(next);
         currency.replaceChildren(...codes.map(c=>new Option(c,c)));
         if(isValidCurrency(previous)&&codes.includes(previous))currency.value=previous;else if(codes.includes("VND"))currency.value="VND";

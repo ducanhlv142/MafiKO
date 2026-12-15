@@ -1,4 +1,5 @@
 import {spawn} from "node:child_process";
+import {createHash} from "node:crypto";
 import {createServer} from "node:http";
 import {readFile,access} from "node:fs/promises";
 import {resolve,extname,sep,dirname} from "node:path";
@@ -17,7 +18,18 @@ export function createLocalServer(){
             const allowed=pages.has(name)||/^assets\/(?:mafiko-mark|finance-orbit|flag-vn|flag-gb)\.svg$/.test(name)||/^dist-web\/[a-zA-Z0-9_/-]+\.(js|js\.map)$/.test(name)||name==="node_modules/exceljs/dist/exceljs.min.js";
             if(!allowed||!path.startsWith(root+sep)){res.writeHead(404).end("Not found");return;}
             const content=await readFile(path);
-            res.writeHead(200,{"Content-Type":types[extname(path)]??"application/octet-stream","Cache-Control":"no-store","X-Content-Type-Options":"nosniff"});
+            // All served files are allowlisted static app assets, never financial records.
+            // Revalidate bytes on every request so a rebuild cannot leave stale JS in cache.
+            const cacheable=extname(path)!==".html";
+            const headers={"Content-Type":types[extname(path)]??"application/octet-stream","Cache-Control":cacheable?"private, no-cache":"no-store","X-Content-Type-Options":"nosniff"};
+            if(cacheable){
+                const etag='"'+createHash("sha256").update(content).digest("hex")+'"';
+                headers.ETag=etag;
+                if(req.headers["if-none-match"]?.split(",").map(value=>value.trim()).some(value=>value==="*"||value===etag||value==="W/"+etag)){
+                    res.writeHead(304,headers).end();return;
+                }
+            }
+            res.writeHead(200,headers);
             res.end(req.method==="HEAD"?undefined:content);
         }catch{res.writeHead(404).end("Not found");}
     });

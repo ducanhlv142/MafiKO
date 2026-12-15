@@ -1024,15 +1024,25 @@ start().catch(() => {
 const historySearch=document.querySelector<HTMLInputElement>("#history-search");
 const historyFilterStatus=document.querySelector<HTMLElement>("#history-filter-status");
 if(historySearch&&historyFilterStatus){
+    const normalize=(value:string)=>value.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase().replace(/đ/g,"d");
+    let searchable: {item:HTMLLIElement;value:string}[]=[];
     const filter=()=>{
-        const needle=historySearch.value.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase().replace(/đ/g,"d").trim();
+        const needle=normalize(historySearch.value).trim();
         let shown=0;
-        for(const item of historyList.querySelectorAll<HTMLLIElement>(":scope > li")){
-            const value=(item.querySelector(".ledger-row-text")?.textContent??item.textContent??"").normalize("NFD").replace(/\p{M}/gu,"").toLowerCase().replace(/đ/g,"d");
-            item.hidden=!value.includes(needle);if(!item.hidden)shown++;
+        for(const {item,value} of searchable){
+            const hidden=!value.includes(needle);
+            if(item.hidden!==hidden)item.hidden=hidden;
+            if(!hidden)shown++;
         }
         historyFilterStatus.textContent=needle?uiText(`${shown} giao dịch phù hợp`, `${shown} matching transaction${shown===1?"":"s"}`):"";
     };
+    const rebuild=()=>{
+        searchable=Array.from(historyList.querySelectorAll<HTMLLIElement>(":scope > li"),item=>({
+            item,value:normalize(item.querySelector(".ledger-row-text")?.textContent??item.textContent??"")
+        }));
+        filter();
+    };
     historySearch.addEventListener("input",filter);
-    new MutationObserver(filter).observe(historyList,{childList:true});
+    new MutationObserver(rebuild).observe(historyList,{childList:true});
+    rebuild();
 }
