@@ -65,3 +65,35 @@
 @media(min-width:1151px){.panels{grid-template-columns:minmax(0,1.12fr) minmax(0,1fr)}}
 @media(max-width:1150px){#worth{grid-template-columns:repeat(2,minmax(0,1fr))}#worth .metric:first-child{grid-column:1/-1;min-height:155px}#worth .metric:first-child::after{width:42%}}
 @media(max-width:600px){#worth .metric:first-child{min-height:136px}#worth .metric:first-child::after{width:38%;opacity:.75}#worth .metric:first-child strong{font-size:24px}#worth .metric:first-child .metric-top,#worth .metric:first-child strong{max-width:72%}.metric-top{flex-wrap:wrap;gap:6px}.metric .metric-icon{width:30px;height:30px;flex-basis:30px}.welcome-visual{display:block;max-width:250px;margin:0 auto}}
+
+/* Screenshot review: remove empty-grid gaps and put the first charts higher. */
+#dashboard{gap:14px}
+#dashboard>#status:empty{display:none}
+#dashboard .dash-header{gap:8px;padding-top:0;flex-wrap:nowrap}
+#dashboard .dash-header>div{min-width:0}
+#dashboard .dash-header h1{font-size:clamp(25px,2.6vw,36px);margin:2px 0}
+#dashboard .dash-header .eyebrow{margin:0 0 4px}
+#dashboard .dash-header .muted{margin:4px 0}
+.refresh-control{display:inline-flex;align-items:center;gap:7px;flex:0 0 auto}
+.refresh-control .ui-icon{width:17px;height:17px;flex-basis:17px}
+#dashboard #filters{padding:9px 14px 12px;gap:10px}
+#dashboard #filters label{max-width:unset}
+#dashboard #filters legend{font-size:12px;font-weight:650;color:var(--muted)}
+#dashboard #filters select,#dashboard #filters input{min-height:36px;padding:6px 10px}
+#dashboard #result{gap:14px}
+#dashboard .section-heading{margin-bottom:2px}
+#dashboard .section-heading h2{margin-bottom:7px;font-size:16px}
+#dashboard #worth .metric:first-child{min-height:150px}
+#dashboard #period .metric{padding:13px 16px}
+#dashboard #period .metric strong{margin-top:6px}
+#dashboard .metric .metric-top{min-height:32px}
+#dashboard .panel{padding:16px}
+@media(max-width:600px){
+  #dashboard .dash-header{align-items:flex-start}
+  #dashboard .dash-header h1{font-size:25px}
+  #dashboard .refresh-control span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
+  #dashboard .refresh-control{padding:9px;margin-top:8px}
+  #dashboard #filters label{min-width:min(100%,135px)}
+  #dashboard #worth .metric:first-child{min-height:132px}
+  #dashboard #period .metric{padding:12px}
+}

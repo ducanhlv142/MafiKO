@@ -50,6 +50,7 @@ try{
     const change=(selector,value)=>js("(()=>{const e=document.querySelector("+JSON.stringify(selector)+");e.value="+JSON.stringify(value)+";e.dispatchEvent(new Event('change',{bubbles:true}));})()");
     const click=selector=>js("document.querySelector("+JSON.stringify(selector)+").click()");
     async function screenshot(name){
+        await delay(350); // capture settled theme, modal and page animations
         const r=await cdp("Page.captureScreenshot",{format:"png",captureBeyondViewport:false});
         await mkdir("ui-smoke",{recursive:true});await writeFile("ui-smoke/"+name+".png",Buffer.from(r.data,"base64"));
     }
@@ -100,6 +101,7 @@ try{
     await screenshot("dashboard-light-desktop");
     await change("#app-theme","dark");assert.equal(await js("document.documentElement.dataset.theme"),"dark");
     await screenshot("dashboard-dark-desktop");
+    assert.equal(await js("getComputedStyle(document.querySelector('#status')).display"),"none");
     await click("#app-search");
     assert.equal(await js("document.querySelector('#app-palette').open"),true);
     await js("(()=>{const e=document.querySelector('#app-palette input');e.value='tiet kiem';e.dispatchEvent(new Event('input'));})()");
@@ -121,6 +123,7 @@ try{
     }
     await navigate("index.html");await until(()=>js("!document.querySelector('#result').hidden"),"Mobile dashboard unavailable");
     await screenshot("dashboard-dark-mobile");
+    assert.equal(await js("document.querySelector('#refresh').getAttribute('aria-label')"),"Tải lại");
     await click("#nav-toggle");await until(()=>js("getComputedStyle(document.querySelector('#app-nav')).visibility==='visible'"),"Mobile navigation did not open");
     assert.equal(await js("document.querySelector('#nav-toggle').getAttribute('aria-expanded')"),"true");
     await screenshot("mobile-navigation");

@@ -233,3 +233,8 @@ dialog h2{margin-top:0}
 }
 @media(max-width:900px){:root{--topbar:62px}.app-nav{padding:18px 14px}}
 @media(max-width:520px){.language-code,.language-trigger>.ui-icon{display:none}.language-trigger{padding:7px}.language-trigger .language-flag{width:23px;height:16px}.page-title-icon{width:36px;height:36px}}
+
+/* Stable theme contrast: avoid animating semantic colors across light/dark. */
+html[data-theme] .nav-link,html[data-theme] button,html[data-theme] .quick-create{transition-property:transform,box-shadow}
+.nav-link{color:var(--muted)}
+.nav-link[aria-current="page"]{background:var(--accent-soft);color:var(--accent)}

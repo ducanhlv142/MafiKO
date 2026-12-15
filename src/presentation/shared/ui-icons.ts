@@ -19,6 +19,7 @@ const shapes:Record<string,readonly string[]>={
     globe:["M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20","M2 12h20","M12 2c-5 5-5 15 0 20M12 2c5 5 5 15 0 20"],
     down:["m6 9 6 6 6-6"],check:["m5 12 4 4L19 6"],
     income:["M7 17 17 7M7 7v10h10"],expense:["M7 17 17 7M7 7h10v10"],
+    refresh:["M20 7v5h-5","M4 17v-5h5","M6 8a7 7 0 0 1 12-2l2 6","M18 16a7 7 0 0 1-12 2l-2-6"],
     calendar:["M4 6h16v15H4z","M8 3v6M16 3v6M4 11h16"],
     lock:["M6 11h12v10H6z","M8 11V7a4 4 0 1 1 8 0v4"],
 };

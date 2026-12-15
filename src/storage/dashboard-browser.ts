@@ -44,6 +44,7 @@ for(const node of document.querySelectorAll<HTMLElement>("[data-dash]"))node.tex
 for(const node of document.querySelectorAll<HTMLElement>("[data-panel-icon]")){const marker=document.createElement("span");marker.className="panel-icon";marker.append(uiIcon(node.dataset.panelIcon!));node.prepend(marker);}
 const el=<T extends HTMLElement>(id:string)=>document.getElementById(id) as T;
 const filters=el<HTMLFieldSetElement>("filters"),currency=el<HTMLSelectElement>("currency"),month=el<HTMLInputElement>("month"),trend=el<HTMLSelectElement>("trend"),result=el("result"),status=el("status"),refreshButton=el<HTMLButtonElement>("refresh");
+refreshButton.classList.add("refresh-control");refreshButton.setAttribute("aria-label",tr("refresh"));refreshButton.title=tr("refresh");const refreshLabel=document.createElement("span");refreshLabel.textContent=tr("refresh");refreshButton.replaceChildren(uiIcon("refresh"),refreshLabel);
 let db:IDBDatabase|undefined,snapshot:FinanceBackup|undefined,busy=false;
 const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");};
 function append(parent:HTMLElement,tag:string,text:string,cls?:string){const node=document.createElement(tag);node.textContent=text;if(cls)node.className=cls;parent.append(node);return node;}
