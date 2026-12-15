@@ -1,23 +1,45 @@
 import {spawn} from "node:child_process";
 import {createHash} from "node:crypto";
 import {createServer} from "node:http";
-import {readFile,access} from "node:fs/promises";
+import {readFile,access,realpath} from "node:fs/promises";
 import {resolve,extname,sep,dirname} from "node:path";
 import {fileURLToPath,pathToFileURL} from "node:url";
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)),"..");
 const pages=new Set(["index.html","account-demo.html","transactions.html","budgets.html","loans.html","categories.html","savings.html","goals.html","recurring.html","adjustments.html","history.html","integrity.html","app-shell.css","dashboard.css","theme-init.js","app-bootstrap.js"]);
 const types={".html":"text/html; charset=utf-8",".css":"text/css; charset=utf-8",".js":"text/javascript; charset=utf-8",".map":"application/json",".svg":"image/svg+xml"};
+const securityHeaders={
+    "Content-Security-Policy":"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-src 'none'; frame-ancestors 'none'; form-action 'self'; worker-src 'self' blob:",
+    "X-Frame-Options":"DENY",
+    "X-Content-Type-Options":"nosniff",
+    "Referrer-Policy":"no-referrer",
+    "Permissions-Policy":"camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+    "Cross-Origin-Resource-Policy":"same-origin",
+};
 export function createLocalServer(){
     return createServer(async(req,res)=>{
+        for(const [key,value] of Object.entries(securityHeaders))res.setHeader(key,value);
+        res.setHeader("Cache-Control","no-store");
         try{
-            if(req.method!=="GET"&&req.method!=="HEAD"){res.writeHead(405).end();return;}
+            // Canonical loopback origin only; reject DNS rebinding and cross-origin requests.
+            const canonical="127.0.0.1:"+req.socket.localPort;
+            if(req.headers.host!==canonical||req.headers["sec-fetch-site"]==="cross-site"||
+                (req.headers.origin!==undefined&&req.headers.origin!=="http://"+canonical)){
+                res.writeHead(403).end("Forbidden");return;
+            }
+            if(req.method!=="GET"&&req.method!=="HEAD"){res.writeHead(405,{Allow:"GET, HEAD"}).end();return;}
+            if(!req.url?.startsWith("/")||req.url.startsWith("//")||req.url.includes("\\")||/%(?:2e|2f|5c|00)/i.test(req.url.split("?")[0])){
+                res.writeHead(404).end("Not found");return;
+            }
             const url=new URL(req.url,"http://127.0.0.1");
             const name=decodeURIComponent(url.pathname==="/"?"/index.html":url.pathname).slice(1);
             const path=resolve(root,name);
             const allowed=pages.has(name)||/^assets\/(?:mafiko-mark|finance-orbit|flag-vn|flag-gb)\.svg$/.test(name)||/^dist-web\/[a-zA-Z0-9_/-]+\.(js|js\.map)$/.test(name)||name==="node_modules/exceljs/dist/exceljs.min.js";
             if(!allowed||!path.startsWith(root+sep)){res.writeHead(404).end("Not found");return;}
-            const content=await readFile(path);
+            const actual=await realpath(path);
+            const actualRoot=await realpath(root);
+            if(!actual.startsWith(actualRoot+sep)){res.writeHead(404).end("Not found");return;}
+            const content=await readFile(actual);
             // All served files are allowlisted static app assets, never financial records.
             // Revalidate bytes on every request so a rebuild cannot leave stale JS in cache.
             const cacheable=extname(path)!==".html";
