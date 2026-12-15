@@ -1,0 +1,31 @@
+import assert from "node:assert/strict";
+import {generateKeyPairSync,sign,createHash} from "node:crypto";
+import {createAttempt,validateCallback,validateIdentity,requirePlan,exchangeCode,getModels,runSyntheticProbe,readCompletedResponse} from "../runtime/chatgpt-plan.mjs";
+const host="urn:uuid:12345678-1234-4234-8234-123456789abc",redirect="http://127.0.0.1:1455/auth/callback",attempt=createAttempt(host,redirect);
+const url=new URL(attempt.url);assert.equal(url.hostname,"auth.openai.com");assert.equal(url.searchParams.get("code_challenge"),createHash("sha256").update(attempt.verifier).digest("base64url"));
+const callback=new URL(redirect+"?state="+attempt.state+"&code=synthetic&client_id=oaiapp_mock");
+const selected=validateCallback(attempt,callback);assert.equal(selected.clientId,"oaiapp_mock");
+assert.throws(()=>validateCallback(attempt,new URL(callback+"&state=other")));
+assert.throws(()=>validateCallback(attempt,new URL(redirect+"?state=wrong")));
+const {publicKey,privateKey}=generateKeyPairSync("rsa",{modulusLength:2048});
+const jwk={...publicKey.export({format:"jwk"}),kid:"mock",alg:"RS256"};
+const now=Date.now()/1000,claims={iss:"https://auth.openai.com",aud:"oaiapp_mock",sub:"mock-user",nonce:attempt.nonce,iat:now,exp:now+300};
+const jwt=c=>{const data=Buffer.from(JSON.stringify({alg:"RS256",kid:"mock"})).toString("base64url")+"."+Buffer.from(JSON.stringify(c)).toString("base64url");return data+"."+sign("RSA-SHA256",Buffer.from(data),privateKey).toString("base64url");};
+assert.match(validateIdentity(jwt(claims),[jwk],{clientId:selected.clientId,nonce:attempt.nonce}).subjectHash,/^[a-f0-9]{64}$/);
+for(const invalid of [{...claims,nonce:"wrong"},{...claims,aud:"other"},{...claims,exp:now-1},{...claims,iss:"other"}])assert.throws(()=>validateIdentity(jwt(invalid),[jwk],{clientId:selected.clientId,nonce:attempt.nonce}));
+const tokens={scope:"resource.invoke chatgpt.tokens.use.direct",access_token:"mock",token_type:"Bearer",expires_in:300};
+assert.throws(()=>requirePlan({...tokens,scope:"openid"}));
+const fake=async(url,opts)=>{
+    assert.equal(opts.redirect,"error");
+    if(url.endsWith("/oauth/token")){assert.equal(opts.body.get("client_id"),selected.clientId);assert.equal(opts.body.get("code_verifier"),attempt.verifier);return Response.json(tokens);}
+    assert.equal(opts.headers.Authorization,"Bearer mock");
+    if(url.endsWith("/models"))return Response.json({models:[{visibility:"list",slug:"mock",display_name:"Mock"},{visibility:"hidden",slug:"hidden",display_name:"Hidden"}]});
+    assert.equal(url,"https://api.openai.com/v1/responses");const b=JSON.parse(opts.body);assert.equal(b.store,false);assert.equal(b.stream,true);assert.equal(b.model,"mock");
+    return new Response('data: {"type":"response.output_text.delta","delta":"OK"}\n\ndata: {"type":"response.completed"}\n\n',{headers:{"Content-Type":"text/event-stream"}});
+};
+assert.deepEqual(await exchangeCode(fake,attempt,selected),tokens);
+const models=await getModels(fake,tokens);assert.equal(models.length,1);assert.equal(await runSyntheticProbe(fake,tokens,"mock",models),"OK");
+await assert.rejects(runSyntheticProbe(fake,tokens,"hidden",models));
+await assert.rejects(readCompletedResponse(new Response('data: {"type":"response.output_text.delta","delta":"partial"}\n\n').body));
+await assert.rejects(readCompletedResponse(new Response('data: {"type":"response.failed"}\n\n').body));
+console.log("ChatGPT plan contract smoke PASS (synthetic mocked responses only; no live credentials or requests).");

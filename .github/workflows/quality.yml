@@ -28,6 +28,8 @@ jobs:
         run: npm run check:runtime
       - name: Local session security smoke
         run: npm run check:session
+      - name: ChatGPT plan contract (mock only)
+        run: npm run check:ai
       - name: Real browser smoke test
         run: node scripts/browser-smoke.mjs
       - name: Upload UI previews (synthetic test data)
