@@ -53,16 +53,16 @@ export async function handleLocalApi(req,res,url,canonical,sessions,ai,accounts,
             if(path.startsWith("/api/v1/account/cloud/")){
                 if(!cloud)rejectRequest(req,404,"CLOUD_DISABLED");
                 if(accounts.status(id).active)rejectRequest(req,409,"SIGN_OUT_FIRST");
-                if(path.endsWith("/google")&&Object.keys(input).length===0){
+                if(path==="/api/v1/account/cloud/google"&&Object.keys(input).length===0){
                     const attempt=cloud.startGoogle(canonical,flowCookie(req.headers.cookie));
                     res.setHeader("Set-Cookie",setFlowCookie(attempt.id));
                     return reply(res,200,{apiVersion:API_VERSION,session:{active:false},authorizationUrl:attempt.url});
                 }
-                if(path.endsWith("/email/send")&&Object.keys(input).length===1&&typeof input.email==="string"){
+                if(path==="/api/v1/account/cloud/email/send"&&Object.keys(input).length===1&&typeof input.email==="string"){
                     await cloud.sendEmail(input.email);
                     return reply(res,200,{apiVersion:API_VERSION,session:{active:false}});
                 }
-                if(path.endsWith("/email/verify")&&Object.keys(input).length===2&&typeof input.email==="string"&&typeof input.code==="string"){
+                if(path==="/api/v1/account/cloud/email/verify"&&Object.keys(input).length===2&&typeof input.email==="string"&&typeof input.code==="string"){
                     const created=accounts.acceptVerified(await cloud.verifyEmail(input.email,input.code),id);
                     cloud.cancel(flowCookie(req.headers.cookie));
                     res.setHeader("Set-Cookie",[setAccountCookie(created.id),setFlowCookie()]);

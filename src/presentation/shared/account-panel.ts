@@ -1,6 +1,6 @@
-type Profile={id:string;handle:string;createdAt:number;provider:"local"};
+type Profile={id:string;handle:string;createdAt:number;provider:"local"|"google"|"email";issuer?:string};
 type AccountSession={active:false}|{active:true;user:Profile;csrf:string;expiresAt:number};
-type ResponseData={apiVersion:1;session:AccountSession;error?:string};
+type ResponseData={apiVersion:1;session:AccountSession;error?:string;providers?:{local:boolean;google:boolean;email:boolean};authorizationUrl?:string};
 export function initAccountPanel(language:"vi"|"en"){
     const main=document.querySelector("main");if(!main)return;
     const say=(vi:string,en:string)=>language==="en"?en:vi;
@@ -20,10 +20,25 @@ export function initAccountPanel(language:"vi"|"en"){
     const logout=button("identity-logout",say("Đăng xuất","Sign out"));logout.hidden=true;
     const google=button("identity-google",say("Google — chưa cấu hình","Google — not configured"));google.disabled=true;
     const email=button("identity-email",say("Email — chưa cấu hình","Email — not configured"));email.disabled=true;
+    const cloudForm=document.createElement("form");cloudForm.hidden=true;
+    const cloudEmail=document.createElement("input");cloudEmail.type="email";cloudEmail.required=true;cloudEmail.maxLength=254;cloudEmail.setAttribute("autocomplete","email");cloudEmail.setAttribute("aria-label",say("Email đăng nhập","Sign-in email"));
+    const cloudCode=document.createElement("input");cloudCode.type="text";cloudCode.inputMode="numeric";cloudCode.maxLength=10;cloudCode.setAttribute("autocomplete","one-time-code");cloudCode.setAttribute("aria-label",say("Mã xác thực","Verification code"));cloudCode.placeholder=say("Mã xác thực email","Email verification code");
+    cloudForm.append(cloudEmail,cloudCode);
+    const sendCode=button("identity-send-code",say("Gửi mã email","Send email code"),cloudForm);
+    const verifyCode=button("identity-verify-code",say("Xác minh mã","Verify code"),cloudForm);
+    cloudEmail.id="identity-cloud-email";cloudCode.id="identity-cloud-code";
+    let enabled={google:false,email:false};
     let current:AccountSession={active:false},busy=false;
-    function render(session:AccountSession){current=session;form.hidden=session.active;logout.hidden=!session.active;status.dataset.state=session.active?"active":"inactive";status.textContent=session.active?say("Đã đăng nhập local: ","Local account: ")+session.user.handle:say("Chưa đăng nhập. Có thể tiếp tục dùng sổ ngoại tuyến.","Not signed in. You can still use the offline ledger.");}
+    function controls(){
+        google.disabled=busy||current.active||!enabled.google;email.disabled=busy||current.active||!enabled.email;
+        google.textContent=enabled.google?say("Tiếp tục với Google","Continue with Google"):say("Google — chưa cấu hình","Google — not configured");
+        email.textContent=enabled.email?say("Tiếp tục với Email","Continue with Email"):say("Email — chưa cấu hình","Email — not configured");
+        if(current.active||!enabled.email)cloudForm.hidden=true;
+        for(const item of [cloudEmail,cloudCode,sendCode,verifyCode])item.disabled=busy;
+    }
+    function render(session:AccountSession){current=session;form.hidden=session.active;logout.hidden=!session.active;status.dataset.state=session.active?"active":"inactive";controls();status.textContent=session.active?say("Đã đăng nhập: ","Signed in: ")+session.user.handle+" ("+session.user.provider+")":say("Chưa đăng nhập. Có thể tiếp tục dùng sổ ngoại tuyến.","Not signed in. You can still use the offline ledger.");}
     async function api(path:string,input?:object,csrf?:string):Promise<ResponseData>{
-        const res=await fetch("/api/v1/account/"+path,{method:input?"POST":"GET",headers:{"X-MafiKO-Client":"1",...(input?{"Content-Type":"application/json"}:{}),...(csrf?{"X-MafiKO-Account-CSRF":csrf}:{})},credentials:"same-origin",cache:"no-store",redirect:"error",signal:AbortSignal.timeout(10000),...(input?{body:JSON.stringify(input)}:{})});
+        const res=await fetch("/api/v1/account/"+path,{method:input?"POST":"GET",headers:{"X-MafiKO-Client":"1",...(input?{"Content-Type":"application/json"}:{}),...(csrf?{"X-MafiKO-Account-CSRF":csrf}:{})},credentials:"same-origin",cache:"no-store",redirect:"error",signal:AbortSignal.timeout(30000),...(input?{body:JSON.stringify(input)}:{})});
         if(!res.headers.get("content-type")?.startsWith("application/json"))throw Error("UNAVAILABLE");
         const data=await res.json();
         if(!res.ok)throw Error(data.error||"UNAVAILABLE");
@@ -31,14 +46,28 @@ export function initAccountPanel(language:"vi"|"en"){
         return data;
     }
     async function run(fn:()=>Promise<void>){
-        if(busy)return;busy=true;for(const item of [login,register,check,logout,handle,password])item.disabled=true;
+        if(busy)return;busy=true;for(const item of [login,register,check,logout,handle,password])item.disabled=true;controls();
         try{await fn();}catch(error){
             const code=error instanceof Error?error.message:"UNAVAILABLE";
             const messages:Record<string,string>={LOGIN_FAILED:say("Tên đăng nhập hoặc mật khẩu không đúng.","Incorrect username or password."),HANDLE_UNAVAILABLE:say("Tên này đã được sử dụng.","Username unavailable."),INVALID_CREDENTIALS:say("Kiểm tra tên đăng nhập và mật khẩu.","Check username and password."),TRY_LATER:say("Quá nhiều lần thử, thử lại sau một phút.","Too many attempts, retry in a minute."),ACCOUNT_DISABLED:say("Backend tài khoản chưa bật trên bản này.","Account backend is not enabled in this build.")};
-            status.dataset.state="error";status.textContent=messages[code]??say("Không truy cập được backend tài khoản. Sổ hiện tại không bị thay đổi.","Account backend unavailable. Existing ledger is unchanged.");
-        }finally{password.value="";busy=false;for(const item of [login,register,check,logout,handle,password])item.disabled=false;}
+            cloudCode.value="";status.dataset.state="error";status.textContent=messages[code]??say("Không truy cập được backend tài khoản. Sổ hiện tại không bị thay đổi.","Account backend unavailable. Existing ledger is unchanged.");
+        }finally{password.value="";busy=false;for(const item of [login,register,check,logout,handle,password])item.disabled=false;controls();}
     }
-    check.onclick=()=>void run(async()=>render((await api("status")).session));
+    async function refresh(){const data=await api("status");enabled=data.providers??{google:false,email:false};render(data.session);}
+    check.onclick=()=>void run(refresh);
+    google.onclick=()=>void run(async()=>{
+        if(!enabled.google||current.active)return;
+        const data=await api("cloud/google",{});
+        const url=new URL(data.authorizationUrl??"");
+        if(url.protocol!=="https:"||! /^[a-z0-9]{20}\\.supabase\\.co$/.test(url.hostname)||url.port||url.username||url.password||url.pathname!=="/auth/v1/authorize")throw Error("UNAVAILABLE");
+        location.assign(url.href);
+    });
+    email.onclick=()=>{if(enabled.email&&!current.active)cloudForm.hidden=!cloudForm.hidden;};
+    cloudForm.onsubmit=event=>event.preventDefault();
+    sendCode.onclick=()=>{if(!cloudEmail.reportValidity()||!enabled.email||current.active)return;void run(async()=>{
+        await api("cloud/email/send",{email:cloudEmail.value});status.textContent=say("Đã yêu cầu mã. Kiểm tra email của bạn.","Code requested. Check your email.");
+    });};
+    verifyCode.onclick=()=>{if(!cloudEmail.reportValidity()||!enabled.email||current.active||!/^\\d{6,10}$/.test(cloudCode.value))return;const input={email:cloudEmail.value,code:cloudCode.value};cloudCode.value="";void run(async()=>render((await api("cloud/email/verify",input)).session));};
     function authenticate(operation:"register"|"login"){
         if(!form.reportValidity())return;
         if(operation==="register"&&!window.confirm(say("Tạo tài khoản local riêng? Chưa chuyển hoặc gắn dữ liệu tài chính.","Create a local account? This does not move or bind your ledger.")))return;
@@ -48,7 +77,7 @@ export function initAccountPanel(language:"vi"|"en"){
     form.onsubmit=event=>{event.preventDefault();authenticate("login");};
     register.onclick=()=>authenticate("register");
     logout.onclick=()=>void run(async()=>{if(!current.active){render((await api("status")).session);return;}render((await api("logout",{},current.csrf)).session);});
-    panel.append(heading,notice,status,form,actions);main.prepend(panel);
-    if(location.protocol==="http:"&&location.hostname==="127.0.0.1"){status.textContent=say("Kiểm tra backend tài khoản local để bắt đầu.","Check the local account backend to begin.");}
+    panel.append(heading,notice,status,form,actions,cloudForm);main.prepend(panel);
+    if(location.protocol==="http:"&&location.hostname==="127.0.0.1"){status.textContent=say("Kiểm tra backend tài khoản local để bắt đầu.","Check the local account backend to begin.");const url=new URL(location.href);const result=url.searchParams.get("account");if(result==="connected"||result==="failed"){url.searchParams.delete("account");history.replaceState(history.state,"",url);void run(async()=>{await refresh();if(result==="failed"&&!current.active)status.textContent=say("Không xác thực được Google. Hãy thử lại.","Google authentication failed. Try again.");});}}
     else{check.disabled=true;status.textContent=say("Bản web tĩnh chưa có backend tài khoản. Sổ ngoại tuyến vẫn dùng được.","Static build has no account backend yet. Offline ledger remains usable.");}
 }
