@@ -73,11 +73,14 @@ if(nav&&header&&page){
     languageDialog.addEventListener("close",()=>{languageButton.setAttribute("aria-expanded","false");languageButton.focus();});
     header.append(mobile,crumb,search,quick,languageButton,
         selectControl("app-theme",say("Giao diện","Appearance"),[["system",say("Tự động","System")],["light",say("Sáng","Light")],["dark",say("Tối","Dark")]],readTheme(),v=>saveTheme(normalizeTheme(v))));
+    const shade=element("button","nav-shade");shade.type="button";shade.tabIndex=-1;shade.setAttribute("aria-label",say("Đóng điều hướng","Close navigation"));shade.hidden=true;document.body.append(shade);
     function setNav(open:boolean,restore=false){
+        shade.hidden=!open;
         document.body.classList.toggle("nav-open",open);mobile.setAttribute("aria-expanded",String(open));
         if(!open&&restore)mobile.focus();
     }
     mobile.onclick=()=>setNav(!document.body.classList.contains("nav-open"));
+    shade.onclick=()=>setNav(false,true);
     nav.addEventListener("click",e=>{if((e.target as Element).closest("a"))setNav(false);});
     const mobileMedia=matchMedia("(max-width: 900px)");
     mobileMedia.addEventListener("change",()=>setNav(false));

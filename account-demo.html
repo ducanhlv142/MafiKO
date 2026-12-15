@@ -19,6 +19,8 @@
 <section id="boot-status" class="boot-notice" role="status"><strong>Đang khởi động MafiKO…</strong><p>Nếu thông báo này không biến mất, hãy chạy <code>npm run build</code> hoặc <code>npm start</code> trong thư mục dự án rồi tải lại trang. Không cần xóa dữ liệu trình duyệt.</p></section>
 
   <h1>Tài khoản của tôi</h1>
+  <p class="workspace-intro">Quản lý ví tiền, ngân hàng và thẻ tín dụng tại một nơi.</p>
+  <div class="workspace-columns account-workspace"><section class="workspace-panel"><h2>Tài khoản hiện có</h2><p class="muted">Số dư theo sổ, không cộng gộp ngoại tệ.</p><ul id="accounts" class="wallet-grid"></ul></section><section class="workspace-panel"><h2>Thêm tài khoản</h2>
 
 
   <form id="account-form" class="legacy-form">
@@ -56,14 +58,14 @@
   </form>
 
   <p id="status" role="status"></p>
-  <h2>Danh sách tài khoản</h2>
-  <ul id="accounts"></ul>
+  </section></div>
+  <section class="workspace-panel exchange-panel"><h2>Sao lưu &amp; xuất dữ liệu</h2><p class="muted">JSON lưu toàn bộ sổ. CSV và Excel dùng để trao đổi giao dịch và xem báo cáo.</p><div class="exchange-actions">
   <button id="export-backup" type="button" disabled>Tải bản sao lưu JSON</button>
   <button id="export-csv" type="button" disabled>Xuất CSV</button>
   <p id="csv-status" role="status"></p>
   <button id="export-excel" type="button" disabled>Xuất Excel</button>
-  <p id="excel-status" role="status"></p>
-  <hr>
+  <p id="excel-status" role="status"></p></div></section>
+  <div class="exchange-grid"><section class="workspace-panel">
 
   <h2>Nhập giao dịch từ Excel</h2>
 
@@ -91,9 +93,7 @@
     </button>
   </p>
 
-  <hr>
-  <hr>
-
+  </section><section class="workspace-panel">
   <h2>Nhập giao dịch từ CSV</h2>
 
   <input id="csv-file" type="file" accept=".csv,text/csv">
@@ -123,15 +123,15 @@
     Xác nhận nhập CSV
   </button>
 
-  <hr>
-  <p id="backup-status" role="status"></p>
+  </section></div>
+  <section class="workspace-panel restore-panel"><h2>Khôi phục toàn bộ sổ</h2><p class="muted">Thao tác này thay thế dữ liệu hiện tại. Hãy xuất JSON riêng trước khi khôi phục.</p><p id="backup-status" role="status"></p>
   <p>
     <label>Chọn bản sao để khôi phục
       <input id="backup-file" type="file" accept=".json,application/json">
     </label>
   </p>
   <p id="restore-preview" role="status"></p>
-  <button id="restore-backup" type="button" disabled>Khôi phục và thay thế sổ</button>
+  <button id="restore-backup" type="button" disabled>Khôi phục và thay thế sổ</button></section>
   
 </main>
 <script src="./node_modules/exceljs/dist/exceljs.min.js"></script>

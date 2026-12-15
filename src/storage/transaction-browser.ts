@@ -748,7 +748,10 @@ async function start() {
 
         for (const row of rows) {
             const li = document.createElement("li");
-            li.textContent = `${row.date} · ${row.text}`;
+            const detail=document.createElement("div");detail.className="ledger-row-text";
+            const day=document.createElement("small");day.textContent=row.date;
+            const content=document.createElement("strong");content.textContent=row.text;
+            detail.append(day,content);li.append(detail);
             const entry = row.entry;
 
             if (entry) {
@@ -1026,3 +1029,20 @@ async function start() {
 start().catch(() => {
     status.textContent = "Không mở được dữ liệu. Hãy tải lại trang.";
 });
+
+// Read-only local search; never changes or sends financial records.
+const historySearch=document.querySelector<HTMLInputElement>("#history-search");
+const historyFilterStatus=document.querySelector<HTMLElement>("#history-filter-status");
+if(historySearch&&historyFilterStatus){
+    const filter=()=>{
+        const needle=historySearch.value.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase().replace(/đ/g,"d").trim();
+        let shown=0;
+        for(const item of historyList.querySelectorAll<HTMLLIElement>(":scope > li")){
+            const value=(item.querySelector(".ledger-row-text")?.textContent??item.textContent??"").normalize("NFD").replace(/\p{M}/gu,"").toLowerCase().replace(/đ/g,"d");
+            item.hidden=!value.includes(needle);if(!item.hidden)shown++;
+        }
+        historyFilterStatus.textContent=needle?shown+" giao dịch phù hợp":"";
+    };
+    historySearch.addEventListener("input",filter);
+    new MutationObserver(filter).observe(historyList,{childList:true});
+}

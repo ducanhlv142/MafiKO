@@ -6,21 +6,60 @@ import {mkdtemp,readFile,writeFile,mkdir,rm} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {resolve,extname,sep,join} from "node:path";
 import {once} from "node:events";
-const profile=await mkdtemp(join(tmpdir(),"mafiko-ui-"));
 const server=createLocalServer();
 server.listen(0,"127.0.0.1");await once(server,"listening");
 const origin="http://127.0.0.1:"+server.address().port;
-const chrome=spawn(process.env.CHROME_BIN||"google-chrome",["--headless=new","--no-sandbox","--disable-dev-shm-usage","--disable-background-networking","--no-first-run","--user-data-dir="+profile,"--remote-debugging-port=0","about:blank"],{stdio:"ignore"});
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 async function until(fn,message,ms=12000){
     const start=Date.now();let error;
     while(Date.now()-start<ms){try{const result=await fn();if(result)return result;}catch(e){error=e;}await delay(80);}
     throw new Error(message+(error?": "+error.message:""));
 }
+async function stopChrome(instance){
+    if(!instance)return;
+    const {child,profile}=instance;
+    if(child.exitCode===null&&child.signalCode===null&&child.pid){
+        const done=once(child,"exit").catch(()=>{});
+        child.kill();
+        await Promise.race([done,delay(2000)]);
+        if(child.exitCode===null&&child.signalCode===null){child.kill("SIGKILL");await Promise.race([done,delay(2000)]);}
+    }
+    await rm(profile,{recursive:true,force:true,maxRetries:3,retryDelay:100}).catch(e=>console.warn("Chrome profile cleanup:",e.message));
+}
+async function launchChrome(){
+    // Retry only process startup, never a failed assertion. Fresh profile per attempt.
+    for(let attempt=1;attempt<=2;attempt++){
+        const profile=await mkdtemp(join(tmpdir(),"mafiko-ui-"));
+        const child=spawn(process.env.CHROME_BIN||"google-chrome",["--headless=new","--no-sandbox","--disable-dev-shm-usage","--disable-background-networking","--no-first-run","--no-default-browser-check","--user-data-dir="+profile,"--remote-debugging-port=0","about:blank"],{stdio:["ignore","ignore","pipe"]});
+        let stderr="",spawnError;
+        child.stderr.on("data",chunk=>{stderr=(stderr+chunk.toString()).slice(-16000);});
+        child.on("error",e=>{spawnError=e;});
+        try{
+            const deadline=Date.now()+30000;
+            let port;
+            while(Date.now()<deadline){
+                if(spawnError)throw spawnError;
+                if(child.exitCode!==null||child.signalCode!==null)throw new Error("Chrome exited: "+child.exitCode+" / "+child.signalCode);
+                try{port=Number((await readFile(join(profile,"DevToolsActivePort"),"utf8")).split("\n")[0]);}catch{}
+                if(Number.isInteger(port)&&port>0)break;
+                await delay(100);
+            }
+            if(!port)throw new Error("Chrome did not create DevToolsActivePort in 30s");
+            const target=await until(async()=>(await (await fetch("http://127.0.0.1:"+port+"/json/list",{signal:AbortSignal.timeout(2000)})).json()).find(t=>t.type==="page"),"No Chrome page");
+            console.log("Chrome ready on attempt "+attempt);
+            return {child,profile,target};
+        }catch(e){
+            console.warn("Chrome startup attempt "+attempt+" failed:",e.message,"\nChrome stderr:\n"+stderr);
+            await stopChrome({child,profile});
+            if(attempt===2)throw e;
+        }
+    }
+}
+let instance;
 let ws,seq=0;const pending=new Map(),exceptions=[];
 try{
-    const port=await until(async()=>Number((await readFile(join(profile,"DevToolsActivePort"),"utf8")).split("\n")[0]),"Chrome did not start");
-    const target=await until(async()=>(await (await fetch("http://127.0.0.1:"+port+"/json/list")).json()).find(t=>t.type==="page"),"No Chrome page");
+    instance=await launchChrome();
+    const {target}=instance;
     ws=new WebSocket(target.webSocketDebuggerUrl);
     await new Promise((ok,fail)=>{ws.addEventListener("open",ok,{once:true});ws.addEventListener("error",fail,{once:true});});
     ws.addEventListener("message",e=>{
@@ -92,6 +131,16 @@ try{
     await change("#entry-category","food");await change("#entry [name=amount]","100000");await change("#entry [name=note]","Smoke lunch");
     await click("#save");
     await until(()=>js("document.querySelector('#history').textContent.includes('Smoke lunch')"),"Transaction save failed");
+    await js("(()=>{const e=document.querySelector('#history-search');e.value='no-match';e.dispatchEvent(new Event('input'));})()");
+    assert.equal(await js("document.querySelectorAll('#history li:not([hidden])').length"),0);
+    await js("(()=>{const e=document.querySelector('#history-search');e.value='Smoke lunch';e.dispatchEvent(new Event('input'));})()");
+    assert.equal(await js("document.querySelectorAll('#history li:not([hidden])').length"),1);
+    await screenshot("transactions-desktop");
+    await navigate("account-demo.html");
+    await until(()=>js("document.querySelector('.wallet-value')?.textContent?.includes('900')"),"Wallet balance not updated");
+    assert.match(await js("document.querySelector('.wallet-value').textContent"),/900[.,\s]000/);
+    await screenshot("accounts-desktop");
+    await navigate("budgets.html");await screenshot("budgets-desktop");
     await navigate("index.html");
     await until(()=>js("!document.querySelector('#result').hidden"),"Dashboard did not read ledger");
     assert.equal(await js("document.querySelector('#currency').value"),"VND");
@@ -127,13 +176,16 @@ try{
     await click("#nav-toggle");await until(()=>js("getComputedStyle(document.querySelector('#app-nav')).visibility==='visible'"),"Mobile navigation did not open");
     assert.equal(await js("document.querySelector('#nav-toggle').getAttribute('aria-expanded')"),"true");
     await screenshot("mobile-navigation");
-    await click("#nav-toggle");await until(()=>js("getComputedStyle(document.querySelector('#app-nav')).visibility==='hidden'"),"Mobile navigation did not close");
+    await click(".nav-shade");await until(()=>js("getComputedStyle(document.querySelector('#app-nav')).visibility==='hidden'"),"Mobile navigation did not close");
+    assert.equal(await js("document.querySelector('.nav-shade').hidden"),true);
+    await navigate("account-demo.html");await until(()=>js("!!document.querySelector('.wallet-value')"),"Mobile wallet not ready");await screenshot("accounts-mobile");
+    await navigate("transactions.html");await until(()=>js("!document.querySelector('#save').disabled"),"Mobile transactions not ready");await screenshot("transactions-mobile");
+    await navigate("index.html");
     await change("#app-theme","system");assert.equal(await js("document.documentElement.hasAttribute('data-theme')"),false);
     await cdp("Emulation.setEmulatedMedia",{features:[{name:"prefers-color-scheme",value:"dark"},{name:"prefers-reduced-motion",value:"reduce"}]});
     assert.equal(await js("getComputedStyle(document.documentElement).colorScheme"),"dark");
     assert.deepEqual(exceptions,[],"Uncaught browser exceptions");
     console.log("Browser smoke PASS: 12 pages at desktop and mobile, real account/expense, dashboard, navigation, search, themes and reduced motion.");
 }finally{
-    ws?.close();chrome.kill();server.close();await Promise.race([once(chrome,"exit").catch(()=>{}),delay(2000)]);
-    await rm(profile,{recursive:true,force:true,maxRetries:3,retryDelay:100}).catch(()=>{});
+    ws?.close();await stopChrome(instance);server.close();
 }

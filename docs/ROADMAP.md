@@ -50,3 +50,7 @@ The V1 design is a local AI adapter behind the Node/desktop runtime, not browser
 - [ChatGPT and API billing](https://help.openai.com/en/articles/9039756-managing-billing-for-chatgpt-and-the-api-platform)
 - [Apple developer membership](https://developer.apple.com/help/account/membership/programs-overview/)
 - [Google Play developer registration](https://support.google.com/googleplay/android-developer/answer/6112435)
+
+### Account ownership clarification
+
+Each person connects their own eligible OpenAI/ChatGPT account through the official authorization flow. Do not embed the project owner's credentials or share tokens between users. Finance-only mode never requires sign-in. Separate local AI profiles, explicit account switching and revocation are required. Being signed into ChatGPT in the browser may simplify the authorization screen but does not grant MafiKO access automatically.

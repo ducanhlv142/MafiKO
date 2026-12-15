@@ -1,3 +1,6 @@
+import { createLedgerView } from "../domain/finance/ledger-view.js";
+import { uiIcon } from "../presentation/shared/ui-icons.js";
+import { currentLanguage } from "../presentation/shared/localization.js";
 import { minorToDecimalString } from "../domain/finance/money.js";
 import { formatDisplayMoney as formatMoney } from "../presentation/shared/localization.js";
 import { parseMoneyInput } from "../presentation/shared/money-input.js";
@@ -53,8 +56,9 @@ async function showAccounts(
 
   try {
 
-    const accounts =
-      await finance.listAccounts();
+    const snapshot = await finance.getFinanceSnapshot();
+    const accounts = snapshot.accounts;
+    const view = createLedgerView(snapshot);
 
     if (
       version !== accountsRenderVersion
@@ -64,24 +68,21 @@ async function showAccounts(
 
     list.replaceChildren();
 
+    const english=currentLanguage()==="en";
+    const labels=english?{cash:"Cash",bank:"Bank",e_wallet:"E-wallet",credit_card:"Credit card"}:{cash:"Tiền mặt",bank:"Ngân hàng",e_wallet:"Ví điện tử",credit_card:"Thẻ tín dụng"};
     for (const account of accounts) {
-
-      const item =
-        document.createElement("li");
-
-      const amount =
-        formatMoney(account.openingBalanceMinor, account.currency);
-
-      const label =
-        account.kind === "credit_card"
-          ? "Dư nợ đầu kỳ"
-          : "Số dư đầu kỳ";
-
-      item.textContent =
-        `${account.name} · ` +
-        `${label}: ${amount}`;
-
-      list.append(item);
+      const item=document.createElement("li");item.className="wallet-card";item.dataset.kind=account.kind;
+      const header=document.createElement("div");header.className="wallet-heading";
+      const symbol=document.createElement("span");symbol.className="wallet-icon";symbol.append(uiIcon(account.kind==="bank"?"loan":account.kind==="credit_card"?"adjust":"wallet"));
+      const title=document.createElement("div"),name=document.createElement("strong"),kind=document.createElement("small");
+      name.textContent=account.name;kind.textContent=labels[account.kind]+" · "+account.currency;title.append(name,kind);header.append(symbol,title);
+      const label=document.createElement("small");label.textContent=account.kind==="credit_card"?(english?"Recorded debt":"Dư nợ theo sổ"):(english?"Recorded balance":"Số dư theo sổ");
+      const amount=document.createElement("strong");amount.className="wallet-value";amount.textContent=formatMoney(view.getAccountBalance(account.id),account.currency);
+      const opening=document.createElement("small");opening.textContent=(english?"Opening: ":"Đầu kỳ: ")+formatMoney(account.openingBalanceMinor,account.currency)+" · "+account.openingBalanceDate;
+      item.append(header,label,amount,opening);list.append(item);
+    }
+    if(!accounts.length){
+      const empty=document.createElement("li");empty.className="workspace-empty";empty.append(uiIcon("wallet"),document.createTextNode(english?"No accounts yet. Create your first account.":"Chưa có tài khoản. Hãy thêm tài khoản đầu tiên."));list.append(empty);
     }
 
   } catch {

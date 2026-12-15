@@ -19,10 +19,12 @@
 <section id="boot-status" class="boot-notice" role="status"><strong>Đang khởi động MafiKO…</strong><p>Nếu thông báo này không biến mất, hãy chạy <code>npm run build</code> hoặc <code>npm start</code> trong thư mục dự án rồi tải lại trang. Không cần xóa dữ liệu trình duyệt.</p></section>
 
 
-    <h1>Sổ thu chi</h1>
+    <h1>Sổ thu chi</h1><p class="workspace-intro">Ghi lại giao dịch và theo dõi dòng tiền theo từng tài khoản.</p>
+    <section class="workspace-panel balance-panel">
 
     <label>Tài khoản <select id="account"></select></label>
-    <p><strong id="balance"></strong></p>
+    <p><strong id="balance"></strong></p></section>
+    <div class="workspace-columns"><section class="workspace-panel"><h2>Ghi giao dịch</h2>
 
     <form id="entry" class="legacy-form">
         <p><label>Loại
@@ -42,7 +44,7 @@
         <p><label>Nội dung <input name="note" maxlength="120" placeholder="Tiền cơm trưa" required></label></p>
         <button id="save" disabled>Lưu giao dịch</button>
     </form>
-    <h2>Chuyển từ tài khoản đang chọn</h2>
+    </section><section class="workspace-panel"><h2>Chuyển giữa tài khoản</h2>
 
     <form id="transfer-form" class="legacy-form">
         <p><label>Đến tài khoản
@@ -59,7 +61,7 @@
             </label></p>
         <button id="transfer-save" disabled>Chuyển tiền</button>
     </form>
-    <p id="status" role="status"></p>
+    </section></div><p id="status" role="status"></p>
     <section>
         <h2>Báo cáo tháng</h2>
         <label>Tháng <input id="report-month" type="month"></label>
@@ -75,8 +77,7 @@
             <tbody id="report-categories"></tbody>
         </table>
     </section>
-    <h2>Lịch sử của tài khoản</h2>
-    <ul id="history"></ul>
+    <section class="workspace-panel"><div class="workspace-heading"><h2>Lịch sử của tài khoản</h2><label class="history-search">Tìm giao dịch<input id="history-search" type="search" placeholder="Ngày, nội dung, danh mục..." autocomplete="off"></label></div><p id="history-filter-status" class="muted" aria-live="polite"></p><ul id="history"></ul></section>
     <dialog id="edit-dialog">
         <h2>Chỉnh sửa giao dịch</h2>
 
