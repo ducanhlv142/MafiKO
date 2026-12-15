@@ -1,203 +1,37 @@
-import {
-  createDefaultCategories,
-} from "../domain/finance/category-catalog.js";
+import {createDefaultCategories} from "../domain/finance/category-catalog.js";
+import {DATABASE_NAME,DATABASE_VERSION,DATABASE_STORES,DatabaseError,assertDatabaseSchema,upgradeDatabase} from "./database-schema.js";
+export {DATABASE_NAME,DATABASE_VERSION,DatabaseError} from "./database-schema.js";
 
-const DATABASE_NAME = "mafiko";
-const DATABASE_VERSION = 11;
-
-export function openDatabase(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.open(
-      DATABASE_NAME,
-      DATABASE_VERSION
-    );
-
-    request.onupgradeneeded = (event) => {
-      const db = request.result;
-
-      if (event.oldVersion < 1) {
-        db.createObjectStore("accounts", {
-          keyPath: "id"
-        });
-      }
-
-      if (event.oldVersion < 2) {
-        const store = db.createObjectStore(
-          "transactions",
-          { keyPath: "id" }
-        );
-
-        store.createIndex("byAccount", "accountId");
-      }
-
-      if (event.oldVersion < 3) {
-        const store = db.createObjectStore(
-          "transfers",
-          { keyPath: "id" }
-        );
-
-        store.createIndex("bySource", "fromAccountId");
-        store.createIndex("byDestination", "toAccountId");
-      }
-
-      if (event.oldVersion < 4) {
-        const store = db.createObjectStore(
-          "budgets",
-          { keyPath: "id" }
-        );
-
-        store.createIndex(
-          "byMonthCurrency",
-          ["month", "currency"]
-        );
-      }
-
-      if (event.oldVersion < 5) {
-        const loans = db.createObjectStore(
-          "loans",
-          { keyPath: "id" }
-        );
-
-        loans.createIndex(
-          "byAccount",
-          "accountId"
-        );
-
-        loans.createIndex(
-          "byDirection",
-          "direction"
-        );
-
-        loans.createIndex(
-          "byCurrency",
-          "currency"
-        );
-
-        loans.createIndex(
-          "byDueDate",
-          "dueDate"
-        );
-
-        const payments = db.createObjectStore(
-          "loanPayments",
-          { keyPath: "id" }
-        );
-
-        payments.createIndex(
-          "byLoan",
-          "loanId"
-        );
-
-        payments.createIndex(
-          "byAccount",
-          "accountId"
-        );
-
-        payments.createIndex(
-          "byDate",
-          "date"
-        );
-      }
-      if (event.oldVersion < 6) {
-        const savings = db.createObjectStore(
-          "savingsPlans",
-          { keyPath: "id" }
-        );
-
-        savings.createIndex(
-          "byAccount",
-          "accountId"
-        );
-
-        savings.createIndex(
-          "byCurrency",
-          "currency"
-        );
-
-        savings.createIndex(
-          "byKind",
-          "kind"
-        );
-
-        savings.createIndex(
-          "byMaturityDate",
-          "maturityDate"
-        );
-
-        const movements = db.createObjectStore(
-          "savingsMovements",
-          { keyPath: "id" }
-        );
-
-        movements.createIndex(
-          "bySavings",
-          "savingsId"
-        );
-
-        movements.createIndex(
-          "byAccount",
-          "accountId"
-        );
-
-        movements.createIndex(
-          "byDate",
-          "date"
-        );
-
-        movements.createIndex(
-          "byKind",
-          "kind"
-        );
-      }
-      if (event.oldVersion < 7) {
-
-        const categoryStore = db.createObjectStore(
-          "categories",
-          {
-            keyPath: "id",
-          }
-        );
-
-        categoryStore.createIndex(
-          "byKind",
-          "kind"
-        );
-
-        categoryStore.createIndex(
-          "byParent",
-          "parentId"
-        );
-
-        for (const category of
-          createDefaultCategories()) {
-
-          categoryStore.add(category);
-        }
-      }
-      if (event.oldVersion < 8) {
-        const history = db.createObjectStore("recordHistory", {
-          keyPath: "sequence", autoIncrement: true,
-        });
-        history.createIndex("byId", "id", { unique: true });
-        history.createIndex("byRecord", ["store", "recordId"]);
-      }
-      if (event.oldVersion < 9) {
-        const goals = db.createObjectStore("goals", { keyPath: "id" });
-        goals.createIndex("byCurrency", "currency");
-      }
-      if (event.oldVersion < 10) {
-        db.createObjectStore("recurringRules", { keyPath: "id" });
-      }
-    };
-
-    request.onsuccess = () => {
-      const db = request.result;
-
-      db.onversionchange = () => db.close();
-
-      resolve(db);
-    };
-
-    request.onerror = () => reject(request.error);
-  });
+// Reject blocked opens rather than leaving the UI waiting indefinitely. IndexedDB
+// has no cancel-open API, so abort a late upgrade and close a late connection.
+export function openDatabase():Promise<IDBDatabase>{
+    return new Promise((resolve,reject)=>{
+        let request:IDBOpenDBRequest;
+        let settled=false,upgradeFailure:unknown;
+        function fail(error:unknown){if(!settled){settled=true;reject(error);}}
+        try{request=indexedDB.open(DATABASE_NAME,DATABASE_VERSION);}
+        catch{fail(new DatabaseError("DATABASE_OPEN_FAILED"));return;}
+        request.onblocked=()=>fail(new DatabaseError("DATABASE_BLOCKED"));
+        request.onupgradeneeded=event=>{
+            const tx=request.transaction!;
+            if(settled){tx.abort();return;}
+            try{upgradeDatabase(request.result,tx,event.oldVersion,createDefaultCategories);}
+            catch(error){upgradeFailure=error;tx.abort();}
+        };
+        request.onerror=()=>fail(upgradeFailure??new DatabaseError(request.error?.name==="VersionError"?"DATABASE_NEWER_VERSION":request.error?.name==="AbortError"?"DATABASE_UPGRADE_FAILED":"DATABASE_OPEN_FAILED"));
+        request.onsuccess=()=>{
+            const db=request.result;
+            if(settled){db.close();return;}
+            db.onversionchange=()=>db.close();
+            try{
+                // An existing database already at v11 does not run onupgradeneeded.
+                // Validate its schema read-only before handing a connection to callers.
+                if(Array.from(db.objectStoreNames).length!==DATABASE_STORES.length)throw new DatabaseError("DATABASE_SCHEMA_MISMATCH","store-list");
+                const tx=db.transaction(Array.from(db.objectStoreNames),"readonly");
+                assertDatabaseSchema(db,tx);
+                tx.oncomplete=()=>{if(settled){db.close();return;}settled=true;resolve(db);};
+                tx.onabort=()=>{db.close();fail(new DatabaseError("DATABASE_OPEN_FAILED"));};
+            }catch(error){db.close();fail(error instanceof DatabaseError?error:new DatabaseError("DATABASE_SCHEMA_MISMATCH"));}
+        };
+    });
 }
