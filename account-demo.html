@@ -61,6 +61,13 @@
   </section></div>
   <section class="workspace-panel exchange-panel"><h2>Sao lưu &amp; xuất dữ liệu</h2><p class="muted">JSON lưu toàn bộ sổ. CSV và Excel dùng để trao đổi giao dịch và xem báo cáo.</p><div class="exchange-actions">
   <button id="export-backup" type="button" disabled>Tải bản sao lưu JSON</button>
+  <p class="muted">JSON, CSV và Excel thường không được mã hóa. Chỉ chia sẻ khi thực sự cần thiết.</p>
+  <fieldset><legend>Bản sao lưu mã hóa</legend>
+  <p class="muted">Mật khẩu từ 12 ký tự. Nếu mất mật khẩu, không thể khôi phục bản sao mã hóa.</p>
+  <label>Mật khẩu bản sao<input id="protect-password" type="password" autocomplete="new-password" minlength="12" maxlength="1024"></label>
+  <label>Nhập lại mật khẩu<input id="protect-confirm" type="password" autocomplete="new-password" minlength="12" maxlength="1024"></label>
+  <button id="export-protected" type="button" disabled>Tải bản sao mã hóa</button>
+  <p id="protected-status" role="status"></p></fieldset>
   <button id="export-csv" type="button" disabled>Xuất CSV</button>
   <p id="csv-status" role="status"></p>
   <button id="export-excel" type="button" disabled>Xuất Excel</button>
@@ -130,6 +137,10 @@
       <input id="backup-file" type="file" accept=".json,application/json">
     </label>
   </p>
+  <div id="unlock-panel" hidden>
+    <label>Mật khẩu giải mã<input id="unlock-password" type="password" autocomplete="off" maxlength="1024"></label>
+    <button id="unlock-backup" type="button" disabled>Giải mã và xem trước</button>
+  </div>
   <p id="restore-preview" role="status"></p>
   <button id="restore-backup" type="button" disabled>Khôi phục và thay thế sổ</button></section>
   

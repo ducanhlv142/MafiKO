@@ -1,0 +1,36 @@
+import assert from "node:assert/strict";
+import {once} from "node:events";
+import {request} from "node:http";
+import {createLocalServer} from "./serve.mjs";
+const server=createLocalServer();
+server.listen(0,"127.0.0.1");await once(server,"listening");
+const port=server.address().port;
+const send=(path,headers={},method="GET")=>new Promise((resolve,reject)=>{
+    const req=request({hostname:"127.0.0.1",port,path,headers,method},res=>{
+        res.resume();res.on("end",()=>resolve({status:res.statusCode,headers:res.headers}));
+    });req.on("error",reject);req.end();
+});
+try{
+    const home=await send("/");
+    assert.equal(home.status,200);
+    assert.match(home.headers["content-security-policy"],/script-src 'self';/);
+    assert.match(home.headers["content-security-policy"],/frame-ancestors 'none'/);
+    assert.equal(home.headers["x-frame-options"],"DENY");
+    assert.equal(home.headers["referrer-policy"],"no-referrer");
+    assert.equal(home.headers["access-control-allow-origin"],undefined);
+    assert.equal(home.headers["cache-control"],"no-store");
+    assert.equal((await send("/",{Host:"attacker.example:"+port})).status,403);
+    assert.equal((await send("/",{Origin:"https://attacker.example"})).status,403);
+    assert.equal((await send("/",{"Sec-Fetch-Site":"cross-site"})).status,403);
+    assert.equal((await send("/",{},"POST")).status,405);
+    for(const path of ["/.git/config","/package-lock.json","/src/storage/backup.ts","/backup.json","/dist-web/%2e%2e/package.json","//attacker.example/index.html"]){
+        assert.equal((await send(path)).status,404,path);
+    }
+    const asset=await send("/app-shell.css");
+    assert.equal(asset.status,200);assert.ok(asset.headers.etag);
+    const cached=await send("/app-shell.css",{"If-None-Match":asset.headers.etag});
+    assert.equal(cached.status,304);
+    assert.equal(cached.headers["x-content-type-options"],"nosniff");
+    assert.equal((await send("/",{},"HEAD")).status,200);
+    console.log("Security smoke PASS: canonical host, origin, methods, path allowlist, CSP, privacy headers and ETag.");
+}finally{server.close();}

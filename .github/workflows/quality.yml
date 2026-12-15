@@ -18,6 +18,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
+      - name: Local runtime security smoke
+        run: npm run check:security
+      - name: Dependency advisory report
+        run: npm run audit:deps
       - name: Real browser smoke test
         run: node scripts/browser-smoke.mjs
       - name: Upload UI previews (synthetic test data)

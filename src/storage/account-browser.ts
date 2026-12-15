@@ -1,3 +1,4 @@
+import { protectBackup, unlockBackup, isProtectedBackup, assertFileSize, BackupProtectionError, MAX_BACKUP_BYTES, MAX_PROTECTED_BYTES, MAX_CSV_BYTES, MAX_EXCEL_BYTES } from "./protected-backup.js";
 import { localizedError, localizedDiagnostic } from "../presentation/shared/localization.js";
 import { uiText } from "../presentation/shared/workspace-localization.js";
 import { createLedgerView } from "../domain/finance/ledger-view.js";
@@ -39,6 +40,19 @@ const dateInput = document.querySelector<HTMLInputElement>("#opening-date")!;
 const saveButton = document.querySelector<HTMLButtonElement>("#save")!;
 const status = document.querySelector<HTMLParagraphElement>("#status")!;
 const list = document.querySelector<HTMLUListElement>("#accounts")!;
+function protectionError(error:unknown):string{
+  if(!(error instanceof BackupProtectionError))return localizedError(error);
+  switch(error.code){
+    case "SIZE":return uiText("File rỗng hoặc vượt giới hạn dung lượng cho phép.","Empty file or file exceeds the size limit.");
+    case "PASSWORD":return uiText("Mật khẩu phải có từ 12 đến 1024 ký tự.","Password must have 12–1024 characters.");
+    case "FORMAT":return uiText("Định dạng bản sao mã hóa không hợp lệ hoặc chưa được hỗ trợ.","Invalid or unsupported encrypted backup format.");
+    case "AUTH":return uiText("Mật khẩu sai hoặc bản sao đã bị thay đổi/hỏng.","Incorrect password or altered/damaged backup.");
+    case "CRYPTO":return uiText("Mã hóa cần trình duyệt hỗ trợ Web Crypto trên localhost/HTTPS.","Encryption requires Web Crypto on localhost/HTTPS.");
+  }
+}
+function confirmPlainExport():boolean{
+  return window.confirm(uiText("File xuất không được mã hóa và có thể chứa dữ liệu tài chính nhạy cảm. Tiếp tục?","This export is unencrypted and may contain sensitive financial data. Continue?"));
+}
 
 function today(): string {
   const now = new Date();
@@ -119,12 +133,14 @@ async function start() {
   exportButton.disabled = false;
 
   exportButton.onclick = async () => {
+    if(exportButton.disabled||!confirmPlainExport())return;
     exportButton.disabled = true;
 
     try {
       const backup = await createBackup(db);
-      const json = JSON.stringify(backup, null, 2);
+      const json = JSON.stringify(backup);
       const blob = new Blob([json], { type: "application/json" });
+      assertFileSize(blob.size,MAX_BACKUP_BYTES);
       const url = URL.createObjectURL(blob);
 
       const link = document.createElement("a");
@@ -146,10 +162,34 @@ async function start() {
         uiText(`${backup.savingsMovements.length} biến động tiết kiệm.`, `${backup.savingsMovements.length} savings movements.`);
     } catch (error) {
       backupStatus.textContent =
-        error instanceof Error ? localizedError(error) : uiText("Tạo bản sao lưu thất bại.","Backup failed.");
+        error instanceof Error ? protectionError(error) : uiText("Tạo bản sao lưu thất bại.","Backup failed.");
     } finally {
       exportButton.disabled = false;
     }
+  };
+
+  const protectButton=document.querySelector<HTMLButtonElement>("#export-protected")!;
+  const protectPassword=document.querySelector<HTMLInputElement>("#protect-password")!;
+  const protectConfirm=document.querySelector<HTMLInputElement>("#protect-confirm")!;
+  const protectedStatus=document.querySelector<HTMLElement>("#protected-status")!;
+  protectButton.disabled=false;
+  protectButton.onclick=async()=>{
+    if(protectButton.disabled)return;
+    const password=protectPassword.value,confirmation=protectConfirm.value;
+    protectPassword.value="";protectConfirm.value="";
+    if(password!==confirmation){protectedStatus.textContent=uiText("Hai mật khẩu không khớp.","Passwords do not match.");return;}
+    protectButton.disabled=true;
+    try{
+      protectedStatus.textContent=uiText("Đang mã hóa...","Encrypting...");
+      const backup=await createBackup(db);
+      const text=await protectBackup(JSON.stringify(backup),password);
+      const url=URL.createObjectURL(new Blob([text],{type:"application/json"}));
+      const link=document.createElement("a");
+      link.href=url;link.download=`mafiko-protected-${backup.exportedAt.replace(/[:.]/g,"-")}.json`;
+      link.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+      protectedStatus.textContent=uiText("Đã tạo bản sao mã hóa.","Encrypted backup created.");
+    }catch(error){protectedStatus.textContent=protectionError(error);}
+    finally{protectButton.disabled=false;}
   };
 
   const csvButton =
@@ -161,6 +201,7 @@ async function start() {
   csvButton.disabled = false;
 
   csvButton.onclick = async () => {
+    if(csvButton.disabled||!confirmPlainExport())return;
     csvButton.disabled = true;
     csvStatus.textContent = uiText("Đang tạo file CSV...","Creating CSV...");
 
@@ -204,6 +245,7 @@ async function start() {
   excelButton.disabled = false;
 
   excelButton.onclick = async () => {
+    if(excelButton.disabled||!confirmPlainExport())return;
     excelButton.disabled = true;
     excelStatus.textContent = uiText("Đang tạo Excel...","Creating Excel...");
 
@@ -273,6 +315,7 @@ async function start() {
       excelImportStatus.textContent =
         uiText("Đang kiểm tra file Excel...","Checking Excel file...");
 
+      assertFileSize(file.size,MAX_EXCEL_BYTES);
       const buffer = await file.arrayBuffer();
       const backup = await createBackup(db);
 
@@ -353,7 +396,7 @@ async function start() {
       if (version !== excelReadVersion) return;
 
       excelImportStatus.textContent =
-        error instanceof Error ? localizedError(error) : uiText("Không đọc được Excel.","Could not read Excel.");
+        error instanceof Error ? protectionError(error) : uiText("Không đọc được Excel.","Could not read Excel.");
     }
   };
 
@@ -439,6 +482,7 @@ async function start() {
     try {
       csvImportStatus.textContent = uiText("Đang kiểm tra CSV...","Checking CSV...");
 
+      assertFileSize(file.size,MAX_CSV_BYTES);
       const content = await file.text();
       const backup = await createBackup(db);
 
@@ -536,7 +580,7 @@ async function start() {
       if (version !== csvReadVersion) return;
 
       csvImportStatus.textContent =
-        error instanceof Error ? localizedError(error) : uiText("Không đọc được file CSV.","Could not read CSV.");
+        error instanceof Error ? protectionError(error) : uiText("Không đọc được file CSV.","Could not read CSV.");
     }
   };
 
@@ -595,18 +639,14 @@ async function start() {
   const restoreButton = document.querySelector<HTMLButtonElement>("#restore-backup")!;
   let pending: { backup: FinanceBackup; expected: FinanceBackup } | null = null;
 
-  backupFile.onchange = async () => {
-    const file = backupFile.files?.[0];
-    pending = null;
-    restoreButton.disabled = true;
-    preview.textContent = "";
-    if (!file) return;
-
-    try {
-      const { backup, sourceVersion } = parseBackupWithMetadata(await file.text());
-      const expected = await createBackup(db);
-      if (backupFile.files?.[0] !== file) return;
-
+  const unlockPanel=document.querySelector<HTMLElement>("#unlock-panel")!;
+  const unlockPassword=document.querySelector<HTMLInputElement>("#unlock-password")!;
+  const unlockButton=document.querySelector<HTMLButtonElement>("#unlock-backup")!;
+  let readVersion=0,locked:{file:File;text:string}|null=null;
+  async function showRestorePreview(text:string,file:File,version:number){
+      const {backup,sourceVersion}=parseBackupWithMetadata(text);
+      const expected=await createBackup(db);
+      if(version!==readVersion||backupFile.files?.[0]!==file)return;
       pending = { backup, expected };
       preview.textContent =
         `${file.name} · v${sourceVersion} → v${backup.formatVersion} · ` +
@@ -620,10 +660,36 @@ async function start() {
         uiText(`${backup.savingsMovements.length} biến động tiết kiệm · `, `${backup.savingsMovements.length} savings movements · `) +
         uiText(`${backup.categories.length} danh mục · ${backup.goals.length} mục tiêu · ${backup.recurringRules.length} lịch định kỳ · ${backup.recordHistory.length} sự kiện lịch sử.`, `${backup.categories.length} categories · ${backup.goals.length} goals · ${backup.recurringRules.length} recurring rules · ${backup.recordHistory.length} history events.`);
       restoreButton.disabled = false;
-    } catch (error) {
-      if (backupFile.files?.[0] !== file) return;
-      preview.textContent = error instanceof Error ? localizedError(error) : uiText("File không hợp lệ.","Invalid file.");
+      unlockPanel.hidden=true;unlockButton.disabled=true;locked=null;
+  }
+  backupFile.onchange=async()=>{
+    const version=++readVersion,file=backupFile.files?.[0];
+    pending=null;locked=null;restoreButton.disabled=true;preview.textContent="";
+    unlockPanel.hidden=true;unlockButton.disabled=true;unlockPassword.value="";
+    if(!file)return;
+    try{
+      assertFileSize(file.size,MAX_PROTECTED_BYTES);
+      const text=await file.text();
+      if(version!==readVersion||backupFile.files?.[0]!==file)return;
+      if(isProtectedBackup(text)){
+        locked={file,text};unlockPanel.hidden=false;unlockButton.disabled=false;
+        preview.textContent=uiText("Bản sao mã hóa. Nhập mật khẩu để xem trước.","Encrypted backup. Enter the password to preview.");
+        return;
+      }
+      assertFileSize(file.size,MAX_BACKUP_BYTES);
+      await showRestorePreview(text,file,version);
+    }catch(error){
+      if(version===readVersion)preview.textContent=protectionError(error);
     }
+  };
+  unlockButton.onclick=async()=>{
+    if(!locked||unlockButton.disabled)return;
+    const selected=locked,version=++readVersion,password=unlockPassword.value;
+    unlockPassword.value="";unlockButton.disabled=true;pending=null;restoreButton.disabled=true;
+    preview.textContent=uiText("Đang giải mã...","Decrypting...");
+    try{const text=await unlockBackup(selected.text,password);if(version===readVersion)await showRestorePreview(text,selected.file,version);}
+    catch(error){if(version===readVersion)preview.textContent=protectionError(error);}
+    finally{if(version===readVersion&&locked===selected)unlockButton.disabled=false;}
   };
 
   restoreButton.onclick = async () => {
