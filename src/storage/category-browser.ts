@@ -1,3 +1,5 @@
+import { localizedError } from "../presentation/shared/localization.js";
+import { uiText } from "../presentation/shared/workspace-localization.js";
 import { openDatabase } from "./database.js";
 
 import { FinanceService } from
@@ -50,9 +52,7 @@ function showStatus(
 
 function errorMessage(error: unknown): string {
 
-    return error instanceof Error
-        ? error.message
-        : "Không thực hiện được thao tác.";
+    return error instanceof Error ? localizedError(error) : uiText("Không thực hiện được thao tác.","The operation could not be completed.");
 }
 
 async function start() {
@@ -187,7 +187,7 @@ async function start() {
         }
 
         return window.confirm(
-            "Bỏ nội dung đang nhập hoặc chỉnh sửa?"
+            uiText("Bỏ nội dung đang nhập hoặc chỉnh sửa?","Discard unsaved input or edits?")
         );
     }
 
@@ -209,7 +209,7 @@ async function start() {
         );
 
         parentSelect.replaceChildren(
-            new Option("Không có", "")
+            new Option(uiText("Không có","None"), "")
         );
 
         for (const row of options) {
@@ -251,9 +251,9 @@ async function start() {
 
         kindSelect.disabled = false;
 
-        title.textContent = "Thêm danh mục";
+        title.textContent = uiText("Thêm danh mục","Add category");
 
-        saveButton.textContent = "Thêm danh mục";
+        saveButton.textContent = uiText("Thêm danh mục","Add category");
 
         cancelButton.hidden = true;
 
@@ -272,7 +272,7 @@ async function start() {
 
         editing = { ...record };
 
-        title.textContent = "Chỉnh sửa danh mục";
+        title.textContent = uiText("Chỉnh sửa danh mục","Edit category");
 
         kindSelect.value = record.kind;
 
@@ -280,7 +280,7 @@ async function start() {
 
         nameInput.value = record.name;
 
-        saveButton.textContent = "Lưu thay đổi";
+        saveButton.textContent = uiText("Lưu thay đổi","Save changes");
 
         cancelButton.hidden = false;
 
@@ -378,9 +378,9 @@ async function start() {
 
                 record.kind === "income"
 
-                    ? "Thu nhập"
+                    ? uiText("Thu nhập","Income")
 
-                    : "Chi phí";
+                    : uiText("Chi phí","Expense");
 
             // Category status.
 
@@ -390,9 +390,9 @@ async function start() {
 
                 record.archived
 
-                    ? "Đã lưu trữ"
+                    ? uiText("Đã lưu trữ","Archived")
 
-                    : "Đang sử dụng";
+                    : uiText("Đang sử dụng","Active");
 
             if (!record.archived) {
 
@@ -402,7 +402,7 @@ async function start() {
             if (isProtectedCategory(record.id)) {
 
                 stateCell.textContent +=
-                    " · Hệ thống";
+                    uiText(" · Hệ thống"," · System");
             }
 
             // Actions.
@@ -419,7 +419,7 @@ async function start() {
 
             edit.type = "button";
 
-            edit.textContent = "Sửa";
+            edit.textContent = uiText("Sửa","Edit");
 
             edit.onclick = () => openEdit(record);
 
@@ -430,9 +430,9 @@ async function start() {
 
             archive.textContent = record.archived
 
-                ? "Khôi phục"
+                ? uiText("Khôi phục","Restore")
 
-                : "Lưu trữ";
+                : uiText("Lưu trữ","Archive");
 
             if (
                 !record.archived &&
@@ -442,7 +442,7 @@ async function start() {
                 archive.disabled = true;
 
                 archive.title =
-                    "Danh mục tự động của hệ thống.";
+                    uiText("Danh mục tự động của hệ thống.","System category.");
             }
 
             archive.onclick = async () => {
@@ -456,7 +456,7 @@ async function start() {
                         ? `Khôi phục danh mục "${record.name}"?`
 
                         : `Lưu trữ danh mục "${record.name}"?\n\n` +
-                        "Giao dịch và ngân sách cũ vẫn được giữ nguyên."
+                        uiText("Giao dịch và ngân sách cũ vẫn được giữ nguyên.","Existing transactions and budgets will be retained.")
                 );
 
                 if (!confirmed) return;
@@ -475,7 +475,7 @@ async function start() {
 
                         ? "Đã khôi phục danh mục."
 
-                        : "Đã lưu trữ danh mục."
+                        : uiText("Đã lưu trữ danh mục.","Category archived.")
                 );
             };
 
@@ -492,7 +492,7 @@ async function start() {
             cell.colSpan = 4;
 
             cell.textContent =
-                "Không tìm thấy danh mục phù hợp.";
+                uiText("Không tìm thấy danh mục phù hợp.","No matching categories.");
         }
 
         count.textContent =
@@ -543,7 +543,7 @@ async function start() {
 
         syncControls();
 
-        showStatus("Đang lưu dữ liệu...");
+        showStatus(uiText("Đang lưu dữ liệu...","Saving data..."));
 
         try {
 
@@ -565,7 +565,7 @@ async function start() {
                 ready = false;
 
                 showStatus(
-                    "Đã lưu, nhưng chưa tải lại được dữ liệu. " +
+                    uiText("Đã lưu, nhưng chưa tải lại được dữ liệu. ","Saved, but data refresh failed. ") +
                     errorMessage(error),
                     "error"
                 );
@@ -577,7 +577,7 @@ async function start() {
 
             showStatus(
                 errorMessage(error) +
-                " Nếu dữ liệu đã thay đổi, hãy tải lại trang.",
+                uiText(" Nếu dữ liệu đã thay đổi, hãy tải lại trang."," If data changed, reload the page."),
                 "error"
             );
 
@@ -604,7 +604,7 @@ async function start() {
         if (!name) {
 
             showStatus(
-                "Hãy nhập tên danh mục.",
+                uiText("Hãy nhập tên danh mục.","Enter category name."),
                 "error"
             );
 
@@ -630,7 +630,7 @@ async function start() {
                     }
                 ),
 
-                "Đã cập nhật danh mục."
+                uiText("Đã cập nhật danh mục.","Category updated.")
             );
 
         } else {
@@ -643,7 +643,7 @@ async function start() {
                     parentId
                 ),
 
-                "Đã tạo danh mục."
+                uiText("Đã tạo danh mục.","Category created.")
             );
         }
     };
@@ -656,7 +656,7 @@ async function start() {
 
         resetForm();
 
-        showStatus("Đã hủy chỉnh sửa.");
+        showStatus(uiText("Đã hủy chỉnh sửa.","Editing canceled."));
     };
 
     kindSelect.onchange = () => {
@@ -685,7 +685,7 @@ async function start() {
             await refresh();
 
             showStatus(
-                "Đã tải lại danh mục.",
+                uiText("Đã tải lại danh mục.","Categories refreshed."),
                 "success"
             );
 

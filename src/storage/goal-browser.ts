@@ -1,3 +1,4 @@
+import { uiText } from "../presentation/shared/workspace-localization.js";
 import type { FinancialGoal } from "../domain/finance/goal";
 import type { FinanceBackup } from "./backup";
 import { goalProgress } from "../domain/finance/goal.js";
@@ -18,7 +19,7 @@ const field = (name: string) => form.elements.namedItem(name) as HTMLInputElemen
 const value = (name: string) => field(name).value;
 const put = (name: string, v: string) => { field(name).value = v; };
 const today = () => { const d = new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); };
-const labels = { active:"Đang thực hiện", completed:"Đạt mục tiêu", overdue:"Quá hạn" };
+const labels = { active:uiText("Đang thực hiện","In progress"), completed:uiText("Đạt mục tiêu","Goal reached"), overdue:uiText("Quá hạn","Overdue") };
 let db: IDBDatabase, finance: FinanceService, snapshot: FinanceBackup;
 let editing: FinancialGoal | undefined, busy = false;
 
@@ -32,7 +33,7 @@ function syncSource(selected?: string) {
     field("saved").disabled = !manual; field("saved").required = manual;
     field("currency").disabled = !manual;
     const select = field("sourceId") as HTMLSelectElement;
-    select.replaceChildren(new Option("Chọn nguồn", ""));
+    select.replaceChildren(new Option(uiText("Chọn nguồn","Select source"), ""));
     if (!manual) {
         for (const s of sources()) {
             if (snapshot.goals.some(g => g.id !== editing?.id && g.sourceKind === value("sourceKind") && g.sourceId === s.id)) continue;
@@ -48,7 +49,7 @@ function syncCurrency() {
 }
 function reset() {
     editing = undefined; form.reset();
-    el("form-title").textContent = "Tạo mục tiêu";
+    el("form-title").textContent = uiText("Tạo mục tiêu","Create goal");
     syncSource();
 }
 function edit(goal: FinancialGoal) {
@@ -58,7 +59,7 @@ function edit(goal: FinancialGoal) {
     put("target",minorToDecimalString(goal.targetMinor,goal.currency));
     put("saved",minorToDecimalString(goal.manualMinor,goal.currency));
     put("deadline",goal.deadline ?? ""); put("note",goal.note);
-    el("form-title").textContent = "Chỉnh sửa mục tiêu"; field("name").focus();
+    el("form-title").textContent = uiText("Chỉnh sửa mục tiêu","Edit goal"); field("name").focus();
 }
 function append(parent: HTMLElement, tag: string, text: string) {
     const node = document.createElement(tag); node.textContent = text; parent.append(node); return node;
@@ -80,27 +81,27 @@ function render() {
         append(card,"h3",g.name); append(card,"p",labels[p.status]+" · "+p.percent.toFixed(1)+"%");
         const progress = document.createElement("progress"); progress.max=100; progress.value=p.percent; progress.setAttribute("aria-label",g.name); card.append(progress);
         append(card,"p",money(p.savedMinor)+" / "+money(g.targetMinor));
-        append(card,"p","Còn thiếu: "+money(p.remainingMinor));
+        append(card,"p",uiText("Còn thiếu: ","Remaining: ")+money(p.remainingMinor));
         const source = g.sourceKind === "manual" ? "Thủ công" : (g.sourceKind === "account" ? snapshot.accounts : snapshot.savingsPlans).find(s=>s.id===g.sourceId)?.name ?? "—";
-        append(card,"p","Nguồn: "+source+" · Hạn: "+(g.deadline ?? "Không đặt"));
+        append(card,"p",uiText("Nguồn: ","Source: ")+source+uiText(" · Hạn: "," · Deadline: ")+(g.deadline ?? uiText("Không đặt","Not set")));
         if(g.note)append(card,"p",g.note);
-        button(card,"Sửa / cập nhật",()=>edit(g));
-        button(card,"Xóa",()=>{if(window.confirm("Xóa mục tiêu? Không thay đổi số dư tài khoản."))void write(()=>finance.deleteGoal(g));});
+        button(card,uiText("Sửa / cập nhật","Edit / update"),()=>edit(g));
+        button(card,uiText("Xóa","Delete"),()=>{if(window.confirm(uiText("Xóa mục tiêu? Không thay đổi số dư tài khoản.","Delete goal? Account balances will not change.")))void write(()=>finance.deleteGoal(g));});
     }
-    el("summary").textContent = completed+"/"+snapshot.goals.length+" mục tiêu đạt · "+count+" đang hiển thị";
-    if(!count)append(cards,"p","Không có mục tiêu.");
+    el("summary").textContent = completed+"/"+snapshot.goals.length+uiText(" mục tiêu đạt · "," goals reached · ")+count+uiText(" đang hiển thị"," shown");
+    if(!count)append(cards,"p",uiText("Không có mục tiêu.","No goals."));
 }
 function setBusy(b:boolean){busy=b;fields.disabled=b;refreshButton.disabled=b;}
 async function refresh(){snapshot=await createBackup(db);reset();render();}
 async function write(operation:()=>Promise<void>){
     if(busy)return;setBusy(true);
-    try{await operation();try{await refresh();status.textContent="Đã lưu.";}catch{status.textContent="Đã lưu. Hãy tải lại để cập nhật.";}}
+    try{await operation();try{await refresh();status.textContent=uiText("Đã lưu.","Saved.");}catch{status.textContent=uiText("Đã lưu. Hãy tải lại để cập nhật.","Saved. Refresh to update.");}}
     catch(error){status.textContent=localizedError(error);}finally{setBusy(false);}
 }
 form.onsubmit=e=>{
     e.preventDefault();if(busy)return;
     try{
-        const currency=value("currency");if(!isValidCurrency(currency))throw new Error("Tiền tệ không hợp lệ.");
+        const currency=value("currency");if(!isValidCurrency(currency))throw new Error(uiText("Tiền tệ không hợp lệ.","Invalid currency."));
         const sourceKind=value("sourceKind") as FinancialGoal["sourceKind"];
         const goal:FinancialGoal={id:editing?.id ?? crypto.randomUUID(),name:value("name").trim(),currency,
             targetMinor:parseMoneyInput(value("target"),currency),sourceKind,

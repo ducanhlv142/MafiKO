@@ -1,3 +1,4 @@
+import { localizeStaticWorkspace, workspaceText } from "./workspace-localization.js";
 import { currentLanguage, readLanguagePreference, saveLanguagePreference, translate } from "./localization.js";
 import type { Language, MessageKey } from "./localization";
 import { navigation, currentPage, searchNavigation } from "./navigation.js";
@@ -31,6 +32,8 @@ function selectControl(id:string,title:string,options:readonly (readonly [string
     select.value=value;select.onchange=()=>change(select.value);wrap.append(select);return wrap;
 }
 if(nav&&header&&page){
+    localizeStaticWorkspace(page,lang);
+    document.title=workspaceText(document.title,lang);
     document.body.classList.add("shell-ready");
     nav.replaceChildren();
     nav.classList.remove("fallback-nav");
@@ -111,7 +114,7 @@ if(nav&&header&&page){
     const skip=document.querySelector<HTMLElement>(".skip-link");if(skip)skip.textContent=say("Đến nội dung chính","Skip to content");
     page.tabIndex=-1;
 }
-if(document.body.hasAttribute("data-localized-page"))document.documentElement.lang=lang;
+document.documentElement.lang=lang;
 for(const node of document.querySelectorAll<HTMLElement>("[data-i18n]")){
     const key=node.dataset.i18n as MessageKey|undefined;if(key)node.textContent=label(key);
 }

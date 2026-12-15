@@ -1,3 +1,5 @@
+import { localizedError } from "../presentation/shared/localization.js";
+import { uiText } from "../presentation/shared/workspace-localization.js";
 import { minorToDecimalString } from "../domain/finance/money.js";
 import { formatDisplayMoney as formatMoney } from "../presentation/shared/localization.js";
 import { parseMoneyInput } from "../presentation/shared/money-input.js";
@@ -75,10 +77,10 @@ function currentMonth(): string {
 }
 
 const statusLabels = {
-    normal: "Trong hạn mức",
-    warning: "Sắp vượt",
-    reached: "Hết ngân sách",
-    exceeded: "Vượt ngân sách",
+    normal: uiText("Trong hạn mức","Within limit"),
+    warning: uiText("Sắp vượt","Near limit"),
+    reached: uiText("Hết ngân sách","Limit reached"),
+    exceeded: uiText("Vượt ngân sách","Over limit"),
 };
 
 async function start() {
@@ -135,10 +137,10 @@ async function start() {
         totals.textContent = "";
         alerts.replaceChildren();
         spending.textContent = "";
-        status.textContent = "Đang đọc ngân sách...";
+        status.textContent = uiText("Đang đọc ngân sách...","Reading budgets...");
 
         if (!month) {
-            status.textContent = "Hãy chọn tháng.";
+            status.textContent = uiText("Hãy chọn tháng.","Select a month.");
             return;
         }
 
@@ -226,7 +228,7 @@ async function start() {
             progress.className = "budget-progress";
 
             progress.setAttribute("role", "progressbar");
-            progress.setAttribute("aria-label", "Mức sử dụng ngân sách");
+            progress.setAttribute("aria-label", uiText("Mức sử dụng ngân sách","Budget usage"));
             progress.setAttribute("aria-valuemin", "0");
             progress.setAttribute("aria-valuemax", "100");
 
@@ -297,7 +299,7 @@ async function start() {
             const editButton = document.createElement("button");
 
             editButton.type = "button";
-            editButton.textContent = "Sửa";
+            editButton.textContent = uiText("Sửa","Edit");
             editButton.style.color = "var(--accent)";
 
             editButton.onclick = () => {
@@ -312,7 +314,7 @@ async function start() {
             const deleteButton = document.createElement("button");
 
             deleteButton.type = "button";
-            deleteButton.textContent = "Xóa";
+            deleteButton.textContent = uiText("Xóa","Delete");
             deleteButton.style.color = "var(--negative)";
             deleteButton.style.marginLeft = "8px";
 
@@ -322,14 +324,14 @@ async function start() {
                 const confirmed = window.confirm(
                     `Xóa ngân sách "${catalog.getLabel(budget.categoryId)}"?\n\n` +
                     `Hạn mức: ${money(budget.limitMinor)}\n\n` +
-                    "Các giao dịch thu chi vẫn được giữ nguyên."
+                    uiText("Các giao dịch thu chi vẫn được giữ nguyên.","Existing transactions are retained.")
                 );
 
                 if (!confirmed) return;
 
                 await runBudgetWrite(
                     () => finance.deleteBudget(budget),
-                    "Đã xóa ngân sách."
+                    uiText("Đã xóa ngân sách.","Budget deleted.")
                 );
             };
 
@@ -396,7 +398,7 @@ async function start() {
 
             item.textContent = budgets.length === 0
                 ? "Chưa thiết lập hạn mức ngân sách."
-                : "Tất cả ngân sách đang trong hạn mức an toàn.";
+                : uiText("Tất cả ngân sách đang trong hạn mức an toàn.","All budgets are within safe limits.");
 
             alerts.append(item);
         }
@@ -405,7 +407,7 @@ async function start() {
             const cell = list.insertRow().insertCell();
 
             cell.colSpan = 7;
-            cell.textContent = "Chưa thiết lập ngân sách.";
+            cell.textContent = uiText("Chưa thiết lập ngân sách.","No budgets yet.");
         }
 
         status.textContent =
@@ -421,9 +423,7 @@ async function start() {
 
     function reportError(error: unknown) {
         status.textContent =
-            error instanceof Error
-                ? error.message
-                : "Không đọc được ngân sách.";
+            error instanceof Error ? localizedError(error) : uiText("Không đọc được ngân sách.","Could not read budgets.");
     }
 
     async function runBudgetWrite(
@@ -438,7 +438,7 @@ async function start() {
         monthInput.disabled = true;
         currencySelect.disabled = true;
 
-        status.textContent = "Đang lưu dữ liệu...";
+        status.textContent = uiText("Đang lưu dữ liệu...","Saving data...");
 
         try {
             await action();
@@ -450,7 +450,7 @@ async function start() {
                 status.textContent = successMessage;
             } catch {
                 status.textContent =
-                    "Đã lưu nhưng chưa tải lại được dữ liệu.";
+                    uiText("Đã lưu nhưng chưa tải lại được dữ liệu.","Saved, but data refresh failed.");
             }
 
         } catch (error) {
@@ -473,7 +473,7 @@ async function start() {
 
         try {
             const currency = currencySelect.value;
-            if (!isValidCurrency(currency)) throw new Error("Tiền tệ không được hỗ trợ.");
+            if (!isValidCurrency(currency)) throw new Error(uiText("Tiền tệ không được hỗ trợ.","Unsupported currency."));
             const budget = createBudget(
                 monthInput.value,
                 currency,
@@ -488,7 +488,7 @@ async function start() {
                     "Ngân sách này đã tồn tại.\n\n" +
                     `Hạn mức cũ: ${formatMoney(existing.limitMinor, existing.currency)}\n` +
                     `Hạn mức mới: ${formatMoney(budget.limitMinor, budget.currency)}\n\n` +
-                    "Xác nhận cập nhật?"
+                    uiText("Xác nhận cập nhật?","Confirm update?")
                 );
 
                 if (!confirmed) return;
@@ -497,8 +497,8 @@ async function start() {
             await runBudgetWrite(
                 () => finance.saveBudget(budget, existing),
                 existing
-                    ? "Đã cập nhật ngân sách."
-                    : "Đã tạo ngân sách."
+                    ? uiText("Đã cập nhật ngân sách.","Budget updated.")
+                    : uiText("Đã tạo ngân sách.","Budget created.")
             );
 
         } catch (error) {
@@ -536,7 +536,5 @@ async function start() {
 
 start().catch(error => {
     status.textContent =
-        error instanceof Error
-            ? error.message
-            : "Không mở được database.";
+        error instanceof Error ? localizedError(error) : uiText("Không mở được database.","Could not open database.");
 });

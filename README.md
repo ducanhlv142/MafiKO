@@ -52,7 +52,7 @@ To update a clean working tree, use git pull --ff-only origin main and relaunch.
 | Data management | JSON backup/restore, CSV/Excel exchange, integrity checks, audit history and eligible record recovery |
 | Experience | Responsive navigation, dark/light/system theme, Vietnamese/English shell, flag selector, page transitions and keyboard search |
 
-The UI currently has 12 pages. All eleven business screens use the shared task-oriented workspace layout. Some older business-page text remains Vietnamese; visual acceptance is still pending.
+The UI currently has 12 pages. All eleven business screens use the shared task-oriented workspace layout. Static business-page labels, forms and common dynamic actions support Vietnamese and English. Detailed legacy messages and some computed summaries still require translation; visual acceptance is pending.
 
 ## Engineering principles
 

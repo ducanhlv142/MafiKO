@@ -1,3 +1,4 @@
+import { uiText } from "../presentation/shared/workspace-localization.js";
 import type { Transaction, TransactionAllocation } from "../domain/finance/transaction";
 import type { FinanceBackup } from "./backup";
 import { transactionAllocations, refundableAllocations } from "../domain/finance/transaction-adjustments.js";
@@ -22,14 +23,14 @@ const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth
 let db:IDBDatabase,finance:FinanceService,snapshot:FinanceBackup,busy=false;
 let remaining:TransactionAllocation[]=[];
 let selected=(()=>{try{return decodeURIComponent(location.hash.slice(1));}catch{return "";}})();
-function current(){const t=snapshot.transactions.find(t=>t.id===selection.value&&!t.refundOfId);if(!t)throw new Error("Chọn giao dịch gốc.");return t;}
-function accountOf(t:Transaction){const a=snapshot.accounts.find(a=>a.id===t.accountId);if(!a)throw new Error("Thiếu tài khoản.");return a;}
+function current(){const t=snapshot.transactions.find(t=>t.id===selection.value&&!t.refundOfId);if(!t)throw new Error(uiText("Chọn giao dịch gốc.","Select original transaction."));return t;}
+function accountOf(t:Transaction){const a=snapshot.accounts.find(a=>a.id===t.accountId);if(!a)throw new Error(uiText("Thiếu tài khoản.","Missing account."));return a;}
 function addPart(part?:TransactionAllocation){
     const t=current(),a=accountOf(t),row=document.createElement("div");row.className="part";
-    const select=document.createElement("select");select.setAttribute("aria-label","Danh mục");
+    const select=document.createElement("select");select.setAttribute("aria-label",uiText("Danh mục","Category"));
     populateCategorySelect(select,createCategoryCatalog(snapshot.categories),t.kind,{includeUncategorized:true,selectedId:part?.categoryId??"",keepArchivedIds:part?.categoryId?[part.categoryId]:[]});
-    const input=document.createElement("input");input.inputMode="decimal";input.required=true;input.setAttribute("aria-label","Số tiền");input.value=part?minorToDecimalString(part.amountMinor,a.currency):"";
-    const remove=document.createElement("button");remove.type="button";remove.textContent="Bỏ";remove.onclick=()=>{if(!busy)row.remove();};
+    const input=document.createElement("input");input.inputMode="decimal";input.required=true;input.setAttribute("aria-label",uiText("Số tiền","Amount"));input.value=part?minorToDecimalString(part.amountMinor,a.currency):"";
+    const remove=document.createElement("button");remove.type="button";remove.textContent=uiText("Bỏ","Remove");remove.onclick=()=>{if(!busy)row.remove();};
     row.append(select,input,remove);parts.append(row);
 }
 function setFields(){
@@ -41,24 +42,24 @@ function setFields(){
 function render(){
     parts.replaceChildren();el("refunds").replaceChildren();category.replaceChildren();remaining=[];
     const t=snapshot.transactions.find(t=>t.id===selection.value&&!t.refundOfId);
-    if(!t){el("summary").textContent="Chưa có giao dịch.";setFields();return;}
+    if(!t){el("summary").textContent=uiText("Chưa có giao dịch.","No transactions.");setFields();return;}
     const a=accountOf(t),money=(n:number)=>formatDisplayMoney(n,a.currency);
     const catalog=createCategoryCatalog(snapshot.categories);
-    const label=(id?:string)=>id?catalog.getLabel(id):"Chưa phân loại";
+    const label=(id?:string)=>id?catalog.getLabel(id):uiText("Chưa phân loại","Uncategorized");
     const refunds=snapshot.transactions.filter(r=>r.refundOfId===t.id);
-    el("summary").textContent=(t.kind==="expense"?"Chi":"Thu")+" · "+money(t.amountMinor)+" · "+a.name+(refunds.length?" · Đã hoàn: "+money(sumMinor(refunds.map(r=>r.amountMinor)))+"; xóa hoàn tiền trước khi sửa phân bổ.":"");
+    el("summary").textContent=(t.kind==="expense"?uiText("Chi","Expense"):uiText("Thu","Income"))+" · "+money(t.amountMinor)+" · "+a.name+(refunds.length?uiText(" · Đã hoàn: "," · Refunded: ")+money(sumMinor(refunds.map(r=>r.amountMinor)))+uiText("; xóa hoàn tiền trước khi sửa phân bổ.","; delete refunds before editing allocations."):"");
     for(const p of transactionAllocations(t))addPart(p);
     remaining=refundableAllocations(t,snapshot.transactions);
-    for(const [i,p] of remaining.entries())category.add(new Option(label(p.categoryId)+" · còn "+money(p.amountMinor),String(i)));
+    for(const [i,p] of remaining.entries())category.add(new Option(label(p.categoryId)+uiText(" · còn "," · remaining ")+money(p.amountMinor),String(i)));
     date.min=t.date;date.max=today();date.value=today();note.value="";
     amount.value=remaining.length?minorToDecimalString(remaining[0].amountMinor,a.currency):"";
     for(const r of refunds){
         const line=document.createElement("p");line.textContent=r.date+" · "+money(r.amountMinor)+" · "+label(r.categoryId)+" · "+r.note+" ";
-        const button=document.createElement("button");button.type="button";button.textContent="Xóa khoản hoàn";
-        button.onclick=()=>{if(!busy&&window.confirm("Xóa khoản hoàn? Chi phí sẽ tăng lại."))void write(()=>finance.deleteTransaction(r));};
+        const button=document.createElement("button");button.type="button";button.textContent=uiText("Xóa khoản hoàn","Delete refund");
+        button.onclick=()=>{if(!busy&&window.confirm(uiText("Xóa khoản hoàn? Chi phí sẽ tăng lại.","Delete refund? Expenses will increase again.")))void write(()=>finance.deleteTransaction(r));};
         line.append(button);el("refunds").append(line);
     }
-    if(!refunds.length)el("refunds").textContent="Chưa có hoàn tiền.";
+    if(!refunds.length)el("refunds").textContent=uiText("Chưa có hoàn tiền.","No refunds.");
     setFields();
 }
 async function refresh(){
@@ -70,7 +71,7 @@ async function refresh(){
 }
 async function write(op:()=>Promise<void>){
     if(busy)return;busy=true;setFields();
-    try{await op();try{await refresh();status.textContent="Đã lưu.";}catch{status.textContent="Đã lưu. Hãy tải lại.";}}
+    try{await op();try{await refresh();status.textContent=uiText("Đã lưu.","Saved.");}catch{status.textContent=uiText("Đã lưu. Hãy tải lại.","Saved. Please refresh.");}}
     catch(e){status.textContent=localizedError(e);}finally{busy=false;setFields();}
 }
 selection.onchange=()=>{selected=selection.value;render();};
@@ -81,7 +82,7 @@ split.onsubmit=e=>{
     try{
         const t=current(),currency=accountOf(t).currency;
         const allocations=Array.from(parts.children,row=>({categoryId:row.querySelector("select")!.value||undefined,amountMinor:parseMoneyInput(row.querySelector("input")!.value,currency)}));
-        if(!allocations.length||sumMinor(allocations.map(p=>p.amountMinor))!==t.amountMinor)throw new Error("Tổng phân bổ phải bằng số tiền gốc.");
+        if(!allocations.length||sumMinor(allocations.map(p=>p.amountMinor))!==t.amountMinor)throw new Error(uiText("Tổng phân bổ phải bằng số tiền gốc.","Allocations must total the original amount."));
         const single=allocations.length===1;
         void write(()=>finance.splitTransaction(t,single?[]:allocations,single?allocations[0].categoryId:undefined));
     }catch(e){status.textContent=localizedError(e);}
@@ -90,11 +91,11 @@ refund.onsubmit=e=>{
     e.preventDefault();if(busy)return;
     try{
         const t=current(),p=remaining[Number(category.value)],currency=accountOf(t).currency;
-        if(!p)throw new Error("Không còn khoản có thể hoàn.");
+        if(!p)throw new Error(uiText("Không còn khoản có thể hoàn.","Nothing remains refundable."));
         const amountMinor=parseMoneyInput(amount.value,currency);
-        if(amountMinor>p.amountMinor)throw new Error("Vượt số tiền còn được hoàn.");
+        if(amountMinor>p.amountMinor)throw new Error(uiText("Vượt số tiền còn được hoàn.","Exceeds remaining refundable amount."));
         const entry:Transaction={id:crypto.randomUUID(),refundOfId:t.id,accountId:t.accountId,kind:"expense",amountMinor,date:date.value,note:note.value.trim(),categoryId:p.categoryId};
-        if(window.confirm("Ghi nhận tiền thực tế đã hoàn về tài khoản gốc?"))void write(()=>finance.refundTransaction(t,entry,today()));
+        if(window.confirm(uiText("Ghi nhận tiền thực tế đã hoàn về tài khoản gốc?","Record money actually refunded to the original account?")))void write(()=>finance.refundTransaction(t,entry,today()));
     }catch(e){status.textContent=localizedError(e);}
 };
 refreshButton.onclick=async()=>{if(busy||!db)return;busy=true;setFields();try{await refresh();status.textContent="";}catch(e){status.textContent=localizedError(e);}finally{busy=false;setFields();}};

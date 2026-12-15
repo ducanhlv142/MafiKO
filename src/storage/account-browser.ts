@@ -1,3 +1,5 @@
+import { localizedError } from "../presentation/shared/localization.js";
+import { uiText } from "../presentation/shared/workspace-localization.js";
 import { createLedgerView } from "../domain/finance/ledger-view.js";
 import { uiIcon } from "../presentation/shared/ui-icons.js";
 import { currentLanguage } from "../presentation/shared/localization.js";
@@ -144,7 +146,7 @@ async function start() {
         `${backup.savingsMovements.length} biến động tiết kiệm.`;
     } catch (error) {
       backupStatus.textContent =
-        error instanceof Error ? error.message : "Tạo bản sao lưu thất bại.";
+        error instanceof Error ? localizedError(error) : uiText("Tạo bản sao lưu thất bại.","Backup failed.");
     } finally {
       exportButton.disabled = false;
     }
@@ -160,7 +162,7 @@ async function start() {
 
   csvButton.onclick = async () => {
     csvButton.disabled = true;
-    csvStatus.textContent = "Đang tạo file CSV...";
+    csvStatus.textContent = uiText("Đang tạo file CSV...","Creating CSV...");
 
     try {
       const backup = await createBackup(db);
@@ -187,9 +189,7 @@ async function start() {
 
     } catch (error) {
       csvStatus.textContent =
-        error instanceof Error
-          ? error.message
-          : "Xuất CSV thất bại.";
+        error instanceof Error ? localizedError(error) : uiText("Xuất CSV thất bại.","CSV export failed.");
     } finally {
       csvButton.disabled = false;
     }
@@ -205,7 +205,7 @@ async function start() {
 
   excelButton.onclick = async () => {
     excelButton.disabled = true;
-    excelStatus.textContent = "Đang tạo Excel...";
+    excelStatus.textContent = uiText("Đang tạo Excel...","Creating Excel...");
 
     try {
       const backup = await createBackup(db);
@@ -226,13 +226,11 @@ async function start() {
         1000
       );
 
-      excelStatus.textContent = "Đã xuất file Excel.";
+      excelStatus.textContent = uiText("Đã xuất file Excel.","Excel exported.");
 
     } catch (error) {
       excelStatus.textContent =
-        error instanceof Error
-          ? error.message
-          : "Xuất Excel thất bại.";
+        error instanceof Error ? localizedError(error) : uiText("Xuất Excel thất bại.","Excel export failed.");
 
     } finally {
       excelButton.disabled = false;
@@ -273,7 +271,7 @@ async function start() {
 
     try {
       excelImportStatus.textContent =
-        "Đang kiểm tra file Excel...";
+        uiText("Đang kiểm tra file Excel...","Checking Excel file...");
 
       const buffer = await file.arrayBuffer();
       const backup = await createBackup(db);
@@ -295,8 +293,8 @@ async function start() {
         const t = row.data;
 
         const kind = row.type === "transfer"
-          ? "Chuyển tiền"
-          : row.data.refundOfId ? "Hoàn tiền" : row.data.kind === "income" ? "Thu" : "Chi";
+          ? uiText("Chuyển tiền","Transfer")
+          : row.data.refundOfId ? uiText("Hoàn tiền","Refund") : row.data.kind === "income" ? uiText("Thu","Income") : uiText("Chi","Expense");
 
         const currency = row.type === "transfer"
           ? row.data.currency
@@ -309,7 +307,7 @@ async function start() {
           result.duplicates.get(row.rowNumber);
 
         const statusText =
-          conflict ?? duplicate ?? "Giao dịch mới";
+          conflict ?? duplicate ?? uiText("Giao dịch mới","New transaction");
 
         const values = [
           row.location,
@@ -355,9 +353,7 @@ async function start() {
       if (version !== excelReadVersion) return;
 
       excelImportStatus.textContent =
-        error instanceof Error
-          ? error.message
-          : "Không đọc được Excel.";
+        error instanceof Error ? localizedError(error) : uiText("Không đọc được Excel.","Could not read Excel.");
     }
   };
 
@@ -377,7 +373,7 @@ async function start() {
     importExcelButton.disabled = true;
     excelFile.disabled = true;
 
-    excelImportStatus.textContent = "Đang nhập Excel...";
+    excelImportStatus.textContent = uiText("Đang nhập Excel...","Importing Excel...");
 
     try {
       const imported = await commitExcelImport(
@@ -391,9 +387,7 @@ async function start() {
 
     } catch (error) {
       excelImportStatus.textContent =
-        error instanceof Error
-          ? error.message
-          : "Nhập Excel thất bại.";
+        error instanceof Error ? localizedError(error) : uiText("Nhập Excel thất bại.","Excel import failed.");
 
     } finally {
       excelFile.value = "";
@@ -443,7 +437,7 @@ async function start() {
     if (!file) return;
 
     try {
-      csvImportStatus.textContent = "Đang kiểm tra CSV...";
+      csvImportStatus.textContent = uiText("Đang kiểm tra CSV...","Checking CSV...");
 
       const content = await file.text();
       const backup = await createBackup(db);
@@ -484,7 +478,7 @@ async function start() {
           values = [
             row.rowNumber,
             t.date,
-            "Chuyển tiền",
+            uiText("Chuyển tiền","Transfer"),
             accounts.get(t.fromAccountId)!.name,
             accounts.get(t.toAccountId)!.name,
             minorToDecimalString(t.amountMinor, t.currency),
@@ -498,7 +492,7 @@ async function start() {
           values = [
             row.rowNumber,
             t.date,
-            t.refundOfId ? "Hoàn tiền" : t.kind === "income" ? "Thu" : "Chi",
+            t.refundOfId ? uiText("Hoàn tiền","Refund") : t.kind === "income" ? uiText("Thu","Income") : uiText("Chi","Expense"),
             t.kind === "expense" ? account.name : "",
             t.kind === "income" ? account.name : "",
             minorToDecimalString(t.amountMinor, account.currency),
@@ -514,7 +508,7 @@ async function start() {
         const duplicate = duplicates.get(row.rowNumber);
         const conflict = conflicts.get(row.rowNumber);
         const statusCell = tr.insertCell();
-        statusCell.textContent = conflict ?? duplicate ?? "Giao dịch mới";
+        statusCell.textContent = conflict ?? duplicate ?? uiText("Giao dịch mới","New transaction");
         statusCell.style.color = conflict ? "var(--negative)" : duplicate ? "var(--warning)" : "var(--positive)";
 
       }
@@ -542,9 +536,7 @@ async function start() {
       if (version !== csvReadVersion) return;
 
       csvImportStatus.textContent =
-        error instanceof Error
-          ? error.message
-          : "Không đọc được file CSV.";
+        error instanceof Error ? localizedError(error) : uiText("Không đọc được file CSV.","Could not read CSV.");
     }
   };
 
@@ -562,7 +554,7 @@ async function start() {
     importCsvButton.disabled = true;
     csvFile.disabled = true;
 
-    csvImportStatus.textContent = "Đang nhập dữ liệu...";
+    csvImportStatus.textContent = uiText("Đang nhập dữ liệu...","Importing data...");
 
     try {
       const imported = await commitCsvImport(
@@ -586,9 +578,7 @@ async function start() {
       pendingCsv = null;
 
       csvImportStatus.textContent =
-        error instanceof Error
-          ? error.message
-          : "Nhập CSV thất bại.";
+        error instanceof Error ? localizedError(error) : uiText("Nhập CSV thất bại.","CSV import failed.");
 
       csvFile.value = "";
       csvPreview.hidden = true;
@@ -632,7 +622,7 @@ async function start() {
       restoreButton.disabled = false;
     } catch (error) {
       if (backupFile.files?.[0] !== file) return;
-      preview.textContent = error instanceof Error ? error.message : "File không hợp lệ.";
+      preview.textContent = error instanceof Error ? localizedError(error) : uiText("File không hợp lệ.","Invalid file.");
     }
   };
 
@@ -655,7 +645,7 @@ async function start() {
       `${backup.savingsPlans.length} sổ tiết kiệm\n` +
       `${backup.savingsMovements.length} biến động tiết kiệm\n\n` +
 
-      "Toàn bộ dữ liệu hiện tại sẽ bị thay thế. Lịch sử hiện tại cũng sẽ bị thay thế. Nên xuất JSON backup của sổ hiện tại trước khi tiếp tục."
+      uiText("Toàn bộ dữ liệu hiện tại sẽ bị thay thế. Lịch sử hiện tại cũng sẽ bị thay thế. Nên xuất JSON backup của sổ hiện tại trước khi tiếp tục.","All current data and history will be replaced. Export a JSON backup before continuing.")
     );
     if (!confirmed) return;
 
@@ -668,15 +658,15 @@ async function start() {
       backupFile.value = "";
       try {
         await showAccounts(finance);
-        preview.textContent = "Đã khôi phục sổ.";
+        preview.textContent = uiText("Đã khôi phục sổ.","Ledger restored.");
       } catch {
-        preview.textContent = "Đã khôi phục sổ, nhưng chưa cập nhật được giao diện. Hãy tải lại trang.";
+        preview.textContent = uiText("Đã khôi phục sổ, nhưng chưa cập nhật được giao diện. Hãy tải lại trang.","Ledger restored, but the view could not refresh. Reload the page.");
       }
     } catch (error) {
       pending = null;
       backupFile.value = "";
-      preview.textContent = (error instanceof Error ? error.message : "Khôi phục thất bại.") +
-        " Hãy chọn lại file để xem trước.";
+      preview.textContent = (error instanceof Error ? localizedError(error) : uiText("Khôi phục thất bại.","Restore failed.")) +
+        uiText(" Hãy chọn lại file để xem trước."," Select the file again to preview.");
     } finally {
       backupFile.disabled = false;
     }
@@ -696,13 +686,13 @@ async function start() {
 
     if (!isValidCurrency(currency)) {
       status.textContent =
-        "Tiền tệ không được hỗ trợ.";
+        uiText("Tiền tệ không được hỗ trợ.","Unsupported currency.");
 
       return;
     }
 
     if (!name) {
-      status.textContent = "Hãy nhập tên tài khoản.";
+      status.textContent = uiText("Hãy nhập tên tài khoản.","Enter an account name.");
       return;
     }
 
@@ -710,7 +700,7 @@ async function start() {
     try {
       balance = parseMoneyInput(data.get("balance"), currency, "signed");
     } catch (error) {
-      status.textContent = error instanceof Error ? error.message : "Số dư không hợp lệ.";
+      status.textContent = error instanceof Error ? localizedError(error) : uiText("Số dư không hợp lệ.","Invalid balance.");
       return;
     }
 
@@ -725,7 +715,7 @@ async function start() {
     if (!isValidAccount(account)) {
 
       status.textContent =
-        "Thông tin tài khoản không hợp lệ.";
+        uiText("Thông tin tài khoản không hợp lệ.","Invalid account details.");
 
       return;
     }
@@ -751,9 +741,7 @@ async function start() {
     } catch (error) {
 
       status.textContent =
-        error instanceof Error
-          ? error.message
-          : "Lưu tài khoản thất bại.";
+        error instanceof Error ? localizedError(error) : uiText("Lưu tài khoản thất bại.","Account save failed.");
 
     } finally {
 

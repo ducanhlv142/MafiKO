@@ -1,3 +1,5 @@
+import { localizedError } from "../presentation/shared/localization.js";
+import { uiText } from "../presentation/shared/workspace-localization.js";
 import { minorToDecimalString, safeAddMinor, safeSubtractMinor } from "../domain/finance/money.js";
 import { formatDisplayMoney as formatMoney } from "../presentation/shared/localization.js";
 import { parseMoneyInput, parsePaymentMoneyInput, assertPaymentLimit } from "../presentation/shared/money-input.js";
@@ -96,7 +98,7 @@ function today(): string {
 function parseRateBps(value: string): number {
     if (!/^\d+(\.\d{1,2})?$/.test(value)) {
         throw new Error(
-            "Lãi suất phải có tối đa hai chữ số thập phân."
+            uiText("Lãi suất phải có tối đa hai chữ số thập phân.","Interest rate can have at most two decimal places.")
         );
     }
 
@@ -107,7 +109,7 @@ function parseRateBps(value: string): number {
         Number(fraction.padEnd(2, "0"));
 
     if (!Number.isSafeInteger(bps) || bps < 0) {
-        throw new Error("Lãi suất không hợp lệ.");
+        throw new Error(uiText("Lãi suất không hợp lệ.","Invalid interest rate."));
     }
 
     return bps;
@@ -259,7 +261,7 @@ async function start() {
 
         rateInput.value = "0";
 
-        saveButton.textContent = "Lưu khoản vay";
+        saveButton.textContent = uiText("Lưu khoản vay","Save loan");
 
         loanEditCancel.hidden = true;
 
@@ -299,7 +301,7 @@ async function start() {
         accountSelect.disabled = true;
         startInput.disabled = true;
 
-        saveButton.textContent = "Cập nhật khoản vay";
+        saveButton.textContent = uiText("Cập nhật khoản vay","Update loan");
 
         loanEditCancel.hidden = false;
 
@@ -322,7 +324,7 @@ async function start() {
         clearLoanEdit();
 
         status.textContent =
-            "Đã hủy chỉnh sửa.";
+            uiText("Đã hủy chỉnh sửa.","Editing canceled.");
     };
 
     function readPaymentMoney(loan: Loan) {
@@ -348,7 +350,7 @@ async function start() {
             paymentTotalText.style.color = "";
             paymentSave.disabled = writing || !ready || payment.totalMinor <= 0;
         } catch (error) {
-            paymentTotalText.textContent = error instanceof Error ? error.message : "Số tiền không hợp lệ.";
+            paymentTotalText.textContent = error instanceof Error ? localizedError(error) : uiText("Số tiền không hợp lệ.","Invalid amount.");
             paymentTotalText.style.color = "var(--negative)";
             paymentSave.disabled = true;
         }
@@ -381,7 +383,7 @@ async function start() {
         editingPayment = null;
 
         paymentSave.textContent =
-            "Xác nhận thanh toán";
+            uiText("Xác nhận thanh toán","Confirm payment");
 
         const summary = summarizeLoan(
             loan,
@@ -450,7 +452,7 @@ async function start() {
                 document.createElement("button");
 
             editButton.type = "button";
-            editButton.textContent = "Sửa";
+            editButton.textContent = uiText("Sửa","Edit");
             editButton.style.color = "var(--accent)";
             editButton.style.marginLeft = "8px";
 
@@ -486,10 +488,10 @@ async function start() {
                     `Sửa thanh toán · ${loan.counterparty}`;
 
                 paymentSave.textContent =
-                    "Cập nhật thanh toán";
+                    uiText("Cập nhật thanh toán","Update payment");
 
                 paymentStatus.textContent =
-                    "Đang chỉnh sửa thanh toán.";
+                    uiText("Đang chỉnh sửa thanh toán.","Editing payment.");
 
                 updatePaymentDateLimits();
                 updatePaymentTotal();
@@ -501,7 +503,7 @@ async function start() {
                 document.createElement("button");
 
             deleteButton.type = "button";
-            deleteButton.textContent = "Xóa";
+            deleteButton.textContent = uiText("Xóa","Delete");
             deleteButton.style.color = "var(--negative)";
             deleteButton.style.marginLeft = "8px";
 
@@ -515,7 +517,7 @@ async function start() {
 
                     "Số dư, dư nợ và báo cáo thu chi sẽ được tính lại.\n" +
 
-                    "Có thể khôi phục tại trang Lịch sử nếu dữ liệu liên quan vẫn hợp lệ."
+                    uiText("Có thể khôi phục tại trang Lịch sử nếu dữ liệu liên quan vẫn hợp lệ.","Recover from History if related data remain valid.")
                 );
 
                 if (!confirmed) return;
@@ -543,18 +545,16 @@ async function start() {
                         await refresh();
 
                         status.textContent =
-                            "Đã xóa thanh toán.";
+                            uiText("Đã xóa thanh toán.","Payment deleted.");
 
                     } catch {
                         status.textContent =
-                            "Đã xóa nhưng chưa tải lại được dữ liệu.";
+                            uiText("Đã xóa nhưng chưa tải lại được dữ liệu.","Deleted, but data refresh failed.");
                     }
 
                 } catch (error) {
                     paymentStatus.textContent =
-                        error instanceof Error
-                            ? error.message
-                            : "Xóa thanh toán thất bại.";
+                        error instanceof Error ? localizedError(error) : uiText("Xóa thanh toán thất bại.","Payment deletion failed.");
 
                 } finally {
                     writing = false;
@@ -574,7 +574,7 @@ async function start() {
         if (history.length === 0) {
             const item = document.createElement("li");
 
-            item.textContent = "Chưa có thanh toán.";
+            item.textContent = uiText("Chưa có thanh toán.","No payments yet.");
 
             paymentHistory.append(item);
         }
@@ -707,7 +707,7 @@ async function start() {
             const values = [
                 loan.direction === "borrowed"
                     ? "Vay"
-                    : "Cho vay",
+                    : uiText("Cho vay","Loan issued"),
 
                 loan.counterparty,
 
@@ -724,7 +724,7 @@ async function start() {
 
                 loan.startDate,
 
-                loan.dueDate ?? "Không kỳ hạn",
+                loan.dueDate ?? uiText("Không kỳ hạn","Flexible"),
 
                 `${progressPercent.toFixed(1)}%`,
 
@@ -758,7 +758,7 @@ async function start() {
 
             progress.setAttribute(
                 "aria-label",
-                "Tiến độ hoàn trả gốc"
+                uiText("Tiến độ hoàn trả gốc","Principal repayment progress")
             );
 
             row.cells[9].append(progress);
@@ -795,8 +795,8 @@ async function start() {
 
                 const label =
                     loan.direction === "borrowed"
-                        ? "Nợ phải trả"
-                        : "Khoản phải thu";
+                        ? uiText("Nợ phải trả","Liabilities")
+                        : uiText("Khoản phải thu","Receivables");
 
                 item.textContent =
                     `${loan.counterparty} · ` +
@@ -824,8 +824,8 @@ async function start() {
 
             paymentButton.textContent =
                 loan.direction === "borrowed"
-                    ? "Trả nợ"
-                    : "Thu hồi nợ";
+                    ? uiText("Trả nợ","Repay loan")
+                    : uiText("Thu hồi nợ","Recover loan");
 
             paymentButton.style.color = "var(--accent)";
 
@@ -842,7 +842,7 @@ async function start() {
                 document.createElement("button");
 
             editButton.type = "button";
-            editButton.textContent = "Sửa";
+            editButton.textContent = uiText("Sửa","Edit");
             editButton.style.color = "var(--accent)";
             editButton.style.marginLeft = "8px";
 
@@ -854,7 +854,7 @@ async function start() {
                 document.createElement("button");
 
             deleteButton.type = "button";
-            deleteButton.textContent = "Xóa";
+            deleteButton.textContent = uiText("Xóa","Delete");
             deleteButton.style.color = "var(--negative)";
             deleteButton.style.marginLeft = "8px";
 
@@ -867,7 +867,7 @@ async function start() {
                     )
                 ) {
                     status.textContent =
-                        "Không thể xóa khoản vay còn lịch sử thanh toán.";
+                        uiText("Không thể xóa khoản vay còn lịch sử thanh toán.","Cannot delete a loan with payment history.");
 
                     return;
                 }
@@ -879,7 +879,7 @@ async function start() {
 
                     "Biến động tiền ban đầu sẽ bị loại khỏi số dư.\n" +
 
-                    "Có thể khôi phục tại trang Lịch sử nếu dữ liệu liên quan vẫn hợp lệ."
+                    uiText("Có thể khôi phục tại trang Lịch sử nếu dữ liệu liên quan vẫn hợp lệ.","Recover from History if related data remain valid.")
                 );
 
                 if (!confirmed) return;
@@ -900,11 +900,11 @@ async function start() {
                         await refresh();
 
                         status.textContent =
-                            "Đã xóa khoản vay.";
+                            uiText("Đã xóa khoản vay.","Loan deleted.");
 
                     } catch {
                         status.textContent =
-                            "Đã xóa nhưng chưa tải lại được dữ liệu.";
+                            uiText("Đã xóa nhưng chưa tải lại được dữ liệu.","Deleted, but data refresh failed.");
                     }
 
                 } catch (error) {
@@ -930,7 +930,7 @@ async function start() {
             const item = document.createElement("li");
 
             item.textContent =
-                "Không có khoản vay gốc sắp đến hạn hoặc quá hạn.";
+                uiText("Không có khoản vay gốc sắp đến hạn hoặc quá hạn.","No outstanding principal due soon or overdue.");
 
             item.style.color = "var(--positive)";
 
@@ -942,7 +942,7 @@ async function start() {
 
             cell.colSpan = 15;
 
-            cell.textContent = "Chưa có khoản vay.";
+            cell.textContent = uiText("Chưa có khoản vay.","No loans yet.");
         }
 
         status.textContent = accounts.length === 0
@@ -956,9 +956,7 @@ async function start() {
 
     function reportError(error: unknown) {
         status.textContent =
-            error instanceof Error
-                ? error.message
-                : "Thao tác thất bại.";
+            error instanceof Error ? localizedError(error) : uiText("Thao tác thất bại.","Operation failed.");
     }
 
     paymentForm.onsubmit = async event => {
@@ -1014,7 +1012,7 @@ async function start() {
 
                 `Tổng tiền: ${formatMoney(total, loan.currency)}\n\n` +
 
-                "Số dư tài khoản sẽ thay đổi."
+                uiText("Số dư tài khoản sẽ thay đổi.","Account balance will change.")
             );
 
             if (!confirmed) return;
@@ -1027,7 +1025,7 @@ async function start() {
             currencySelect.disabled = true;
 
             paymentStatus.textContent =
-                "Đang lưu thanh toán...";
+                uiText("Đang lưu thanh toán...","Saving payment...");
 
             if (original) {
                 await finance.mutateDebt(
@@ -1055,19 +1053,17 @@ async function start() {
                 status.textContent = original
                     ? "Đã cập nhật thanh toán."
                     : loan.direction === "borrowed"
-                        ? "Đã ghi nhận trả nợ."
-                        : "Đã ghi nhận thu hồi nợ.";
+                        ? uiText("Đã ghi nhận trả nợ.","Repayment recorded.")
+                        : uiText("Đã ghi nhận thu hồi nợ.","Recovery recorded.");
 
             } catch {
                 status.textContent =
-                    "Đã lưu thanh toán nhưng chưa tải lại được dữ liệu.";
+                    uiText("Đã lưu thanh toán nhưng chưa tải lại được dữ liệu.","Payment saved, but data refresh failed.");
             }
 
         } catch (error) {
             paymentStatus.textContent =
-                error instanceof Error
-                    ? error.message
-                    : "Thanh toán thất bại.";
+                error instanceof Error ? localizedError(error) : uiText("Thanh toán thất bại.","Payment failed.");
 
         } finally {
             writing = false;
@@ -1100,7 +1096,7 @@ async function start() {
             );
 
             if (!account) {
-                throw new Error("Hãy chọn tài khoản.");
+                throw new Error(uiText("Hãy chọn tài khoản.","Select an account."));
             }
 
             const draft = createLoan({
@@ -1143,7 +1139,7 @@ async function start() {
 
                 `Tiền gốc: ${formatMoney(loan.principalMinor, loan.currency)}\n\n` +
 
-                "Số dư và dư nợ có thể thay đổi."
+                uiText("Số dư và dư nợ có thể thay đổi.","Balances and debt may change.")
             );
 
             if (!confirmed) return;
@@ -1173,12 +1169,12 @@ async function start() {
                 await refresh();
 
                 status.textContent = original
-                    ? "Đã cập nhật khoản vay."
-                    : "Đã tạo khoản vay thành công.";
+                    ? uiText("Đã cập nhật khoản vay.","Loan updated.")
+                    : uiText("Đã tạo khoản vay thành công.","Loan created.");
 
             } catch {
                 status.textContent =
-                    "Đã lưu khoản vay nhưng chưa tải lại được dữ liệu.";
+                    uiText("Đã lưu khoản vay nhưng chưa tải lại được dữ liệu.","Loan saved, but data refresh failed.");
             }
 
         } catch (error) {
@@ -1196,7 +1192,5 @@ async function start() {
 
 start().catch(error => {
     status.textContent =
-        error instanceof Error
-            ? error.message
-            : "Không mở được database.";
+        error instanceof Error ? localizedError(error) : uiText("Không mở được database.","Could not open database.");
 });

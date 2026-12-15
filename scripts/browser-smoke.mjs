@@ -185,6 +185,26 @@ try{
     await navigate("account-demo.html");await until(()=>js("!!document.querySelector('.wallet-value')"),"Mobile wallet not ready");await screenshot("accounts-mobile");
     await navigate("transactions.html");await until(()=>js("!document.querySelector('#save').disabled"),"Mobile transactions not ready");await screenshot("transactions-mobile");
     await navigate("index.html");
+    // Explicit English mode, verify every workspace headline and preserve user records.
+    const beforeEnglish=await js("performance.timeOrigin");
+    await click("#app-language");await click('#language-dialog [data-language="en"]');
+    await until(()=>js("performance.timeOrigin!=="+beforeEnglish+" && document.body?.dataset.boot==='ready' && document.documentElement.lang==='en'"),"English reload failed");
+    await viewport(1440,900);
+    const englishHeadings=["Financial dashboard","My accounts","Transaction ledger","Manage budgets","Manage loans and receivables","Manage savings","Financial goals","Recurring transactions","Refunds & splits","Manage categories","Data integrity","History / Trash"];
+    for(const [index,path] of pages.entries()){
+        await navigate(path);
+        assert.equal(await js("document.documentElement.lang"),"en",path+" language");
+        if(path!=="index.html")assert.equal(await js("document.querySelector('main h1').textContent.trim()"),englishHeadings[index],path+" heading");
+    }
+    await navigate("account-demo.html");
+    await until(()=>js("document.querySelector('#accounts').textContent.includes('Smoke Wallet')"),"Account name changed");
+    assert.equal(await js("document.querySelector('#save').textContent.trim()"),"Add account");
+    await screenshot("accounts-english");
+    await navigate("transactions.html");
+    await until(()=>js("document.querySelector('#history').textContent.includes('Smoke lunch')"),"Transaction note changed");
+    assert.equal(await js("document.querySelector('#save').textContent.trim()"),"Save transaction");
+    await screenshot("transactions-english");
+    await navigate("index.html");
     await change("#app-theme","system");assert.equal(await js("document.documentElement.hasAttribute('data-theme')"),false);
     await cdp("Emulation.setEmulatedMedia",{features:[{name:"prefers-color-scheme",value:"dark"},{name:"prefers-reduced-motion",value:"reduce"}]});
     assert.equal(await js("getComputedStyle(document.documentElement).colorScheme"),"dark");

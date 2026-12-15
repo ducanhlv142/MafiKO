@@ -1,3 +1,5 @@
+import { localizedError } from "../presentation/shared/localization.js";
+import { uiText } from "../presentation/shared/workspace-localization.js";
 import { minorToDecimalString } from "../domain/finance/money.js";
 import { formatDisplayMoney as formatMoney } from "../presentation/shared/localization.js";
 import { parseMoneyInput } from "../presentation/shared/money-input.js";
@@ -86,7 +88,7 @@ async function start() {
     }
 
     if (!accounts.length) {
-        status.textContent = "Hãy tạo tài khoản trước khi nhập thu chi.";
+        status.textContent = uiText("Hãy tạo tài khoản trước khi nhập thu chi.","Create an account before recording transactions.");
         return;
     }
 
@@ -118,7 +120,7 @@ async function start() {
         transferSave.disabled = savingTransfer || destination.length === 0;
 
         if (destination.length === 0) {
-            destination.add(new Option("Cần thêm tài khoản cùng loại tiền", ""));
+            destination.add(new Option(uiText("Cần thêm tài khoản cùng loại tiền","Another account in the same currency is required"), ""));
         }
     }
 
@@ -134,7 +136,7 @@ async function start() {
 
         const date = transferDate.value;
         if (date < source.openingBalanceDate || date < target.openingBalanceDate || date > today()) {
-            status.textContent = "Chọn ngày từ khi cả hai tài khoản bắt đầu theo dõi đến hôm nay.";
+            status.textContent = uiText("Chọn ngày từ khi cả hai tài khoản bắt đầu theo dõi đến hôm nay.","Choose a date between both account opening dates and today.");
             return;
         }
 
@@ -161,7 +163,7 @@ async function start() {
             status.textContent = `Đã chuyển từ ${source.name} sang ${target.name}.`;
             await refresh().catch(reportReadError);
         } catch (error) {
-            status.textContent = error instanceof Error ? error.message : "Không lưu được.";
+            status.textContent = error instanceof Error ? localizedError(error) : uiText("Không lưu được.","Save failed.");
         } finally {
             savingTransfer = false;
             updateDestinations();
@@ -178,7 +180,7 @@ async function start() {
         reportBody.replaceChildren();
 
         if (!reportMonth.value) {
-            reportTotals.textContent = "Chọn tháng để xem báo cáo.";
+            reportTotals.textContent = uiText("Chọn tháng để xem báo cáo.","Choose a report month.");
             return;
         }
 
@@ -188,7 +190,7 @@ async function start() {
 
         reportTotals.textContent =
             `Thu: ${money(summary.income)} · Chi: ${money(summary.expense)} · ` +
-            `Chênh lệch: ${money(summary.net)}`;
+            uiText(`Chênh lệch: ${money(summary.net)}`,`Net: ${money(summary.net)}`);
 
         const sorted = [...summary.expenseByCategory].sort((a, b) => b[1] - a[1]);
 
@@ -197,7 +199,7 @@ async function start() {
             row.insertCell().textContent =
                 categoryId === "uncategorized"
 
-                    ? "Chưa phân loại"
+                    ? uiText("Chưa phân loại","Uncategorized")
 
                     : catalog.getLabel(categoryId);
             row.insertCell().textContent = money(amount);
@@ -206,7 +208,7 @@ async function start() {
         if (sorted.length === 0) {
             const cell = reportBody.insertRow().insertCell();
             cell.colSpan = 2;
-            cell.textContent = "Tháng này chưa có khoản chi.";
+            cell.textContent = uiText("Tháng này chưa có khoản chi.","No expenses this month.");
         }
     }
 
@@ -328,7 +330,7 @@ async function start() {
         savingEdit = true;
         editSave.disabled = true;
         editCancel.disabled = true;
-        editStatus.textContent = "Đang lưu...";
+        editStatus.textContent = uiText("Đang lưu...","Saving...");
 
         try {
             const account = accounts.find(a => a.id === editingEntry!.accountId);
@@ -348,15 +350,13 @@ async function start() {
             editingEntry = null;
             editDialog.close();
 
-            status.textContent = "Đã cập nhật giao dịch.";
+            status.textContent = uiText("Đã cập nhật giao dịch.","Transaction updated.");
 
             await refresh().catch(reportReadError);
 
         } catch (error) {
             editStatus.textContent =
-                error instanceof Error
-                    ? error.message
-                    : "Không cập nhật được giao dịch.";
+                error instanceof Error ? localizedError(error) : uiText("Không cập nhật được giao dịch.","Transaction update failed.");
 
         } finally {
             savingEdit = false;
@@ -413,7 +413,7 @@ async function start() {
         );
 
         if (!from || !to) {
-            status.textContent = "Không tìm thấy tài khoản.";
+            status.textContent = uiText("Không tìm thấy tài khoản.","Account not found.");
             return;
         }
 
@@ -466,7 +466,7 @@ async function start() {
         editTransferSave.disabled = true;
         editTransferCancel.disabled = true;
 
-        editTransferStatus.textContent = "Đang lưu...";
+        editTransferStatus.textContent = uiText("Đang lưu...","Saving...");
 
         try {
             await finance.updateTransfer(
@@ -484,15 +484,13 @@ async function start() {
             editTransferDialog.close();
 
             status.textContent =
-                "Đã cập nhật khoản chuyển tiền.";
+                uiText("Đã cập nhật khoản chuyển tiền.","Transfer updated.");
 
             await refresh().catch(reportReadError);
 
         } catch (error) {
             editTransferStatus.textContent =
-                error instanceof Error
-                    ? error.message
-                    : "Không cập nhật được khoản chuyển.";
+                error instanceof Error ? localizedError(error) : uiText("Không cập nhật được khoản chuyển.","Transfer update failed.");
 
         } finally {
             savingTransferEdit = false;
@@ -538,7 +536,7 @@ async function start() {
             historyList.replaceChildren();
 
             throw new Error(
-                "Tài khoản đã thay đổi. Hãy tải lại trang."
+                uiText("Tài khoản đã thay đổi. Hãy tải lại trang.","Account changed. Reload the page.")
             );
         }
 
@@ -577,7 +575,7 @@ async function start() {
 
         const money = (n: number) => formatMoney(n, account.currency);
 
-        balance.textContent = `${isCard ? "Dư nợ" : "Số dư"}: ${money(current)}`;
+        balance.textContent = `${isCard ? uiText("Dư nợ","Debt") : "Số dư"}: ${money(current)}`;
         historyList.replaceChildren();
 
         const rows: {
@@ -586,11 +584,11 @@ async function start() {
             entry?: Transaction;
             transfer?: Transfer;
         }[] = entries.map((entry) => {
-            const label = entry.refundOfId ? "Hoàn tiền" : entry.kind === "expense" ? "Chi" : "Thu";
-            const category = entry.allocations ? "Chia " + entry.allocations.length + " danh mục" :
+            const label = entry.refundOfId ? uiText("Hoàn tiền","Refund") : entry.kind === "expense" ? uiText("Chi","Expense") : uiText("Thu","Income");
+            const category = entry.allocations ? uiText("Chia ","Split into ") + entry.allocations.length + uiText(" danh mục"," categories") :
                 entry.categoryId === undefined
 
-                    ? "Chưa phân loại"
+                    ? uiText("Chưa phân loại","Uncategorized")
 
                     : catalog.getLabel(entry.categoryId);
 
@@ -605,7 +603,7 @@ async function start() {
             const sent = transfer.fromAccountId === account.id;
             const otherId = sent ? transfer.toAccountId : transfer.fromAccountId;
             const otherName = accounts.find((item) => item.id === otherId)?.name ?? otherId;
-            const direction = sent ? `Chuyển đến ${otherName}` : `Nhận từ ${otherName}`;
+            const direction = sent ? uiText(`Chuyển đến ${otherName}`,`Transfer to ${otherName}`) : uiText(`Nhận từ ${otherName}`,`Receive from ${otherName}`);
             const note = transfer.note ? ` · ${transfer.note}` : "";
 
             rows.push({
@@ -628,8 +626,8 @@ async function start() {
             );
 
             const label = loan.direction === "borrowed"
-                ? "Nhận tiền vay"
-                : "Cho vay";
+                ? uiText("Nhận tiền vay","Loan received")
+                : uiText("Cho vay","Loan issued");
 
             rows.push({
                 date: loan.startDate,
@@ -653,8 +651,8 @@ async function start() {
             );
 
             const label = loan.direction === "borrowed"
-                ? "Trả nợ"
-                : "Thu hồi nợ";
+                ? uiText("Trả nợ","Repay loan")
+                : uiText("Thu hồi nợ","Recover loan");
 
             rows.push({
                 date: payment.date,
@@ -695,10 +693,10 @@ async function start() {
         }
 
         const savingsLabels = {
-            deposit: "Gửi thêm tiết kiệm",
-            withdrawal: "Rút tiền tiết kiệm",
-            interestCash: "Nhận lãi tiết kiệm",
-            interestCapitalized: "Nhập lãi vào sổ",
+            deposit: uiText("Gửi thêm tiết kiệm","Savings deposit"),
+            withdrawal: uiText("Rút tiền tiết kiệm","Savings withdrawal"),
+            interestCash: uiText("Nhận lãi tiết kiệm","Savings interest received"),
+            interestCapitalized: uiText("Nhập lãi vào sổ","Interest capitalized"),
         };
 
         for (const movement of backup.savingsMovements) {
@@ -713,7 +711,7 @@ async function start() {
 
             if (!plan) {
                 throw new Error(
-                    "Không tìm thấy sổ tiết kiệm."
+                    uiText("Không tìm thấy sổ tiết kiệm.","Savings plan not found.")
                 );
             }
 
@@ -795,11 +793,11 @@ async function start() {
                     } catch (error) {
                         select.value = entry.categoryId ?? "";
                         select.disabled = false;
-                        status.textContent = error instanceof Error ? error.message : "Đổi danh mục thất bại.";
+                        status.textContent = error instanceof Error ? localizedError(error) : uiText("Đổi danh mục thất bại.","Category change failed.");
                         return;
                     }
 
-                    status.textContent = "Đã cập nhật danh mục.";
+                    status.textContent = uiText("Đã cập nhật danh mục.","Category updated.");
                     await refresh().catch(reportReadError);
                 };
 
@@ -808,7 +806,7 @@ async function start() {
                 const editButton = document.createElement("button");
 
                 editButton.type = "button";
-                editButton.textContent = "Sửa";
+                editButton.textContent = uiText("Sửa","Edit");
                 editButton.style.color = "var(--accent)";
                 editButton.style.marginLeft = "8px";
 
@@ -823,14 +821,14 @@ async function start() {
                 if (!entry.refundOfId) {
                     const adjust = document.createElement("a");
                     adjust.href = "./adjustments.html#" + encodeURIComponent(entry.id);
-                    adjust.textContent = " Điều chỉnh";
+                    adjust.textContent = uiText(" Điều chỉnh"," Adjust");
                     li.append(adjust);
                 }
 
                 const deleteButton = document.createElement("button");
 
                 deleteButton.type = "button";
-                deleteButton.textContent = "Xóa";
+                deleteButton.textContent = uiText("Xóa","Delete");
                 deleteButton.style.color = "var(--negative)";
                 deleteButton.style.marginLeft = "8px";
 
@@ -838,7 +836,7 @@ async function start() {
                     const confirmed = window.confirm(
                         `Xóa giao dịch "${entry.note}"?\n` +
                         `Số tiền: ${money(entry.amountMinor)}\n\n` +
-                        "Có thể khôi phục tại trang Lịch sử nếu dữ liệu liên quan vẫn hợp lệ."
+                        uiText("Có thể khôi phục tại trang Lịch sử nếu dữ liệu liên quan vẫn hợp lệ.","Recover from History if related data remain valid.")
                     );
 
                     if (!confirmed) return;
@@ -849,15 +847,13 @@ async function start() {
                     try {
                         await finance.deleteTransaction(entry);
 
-                        status.textContent = "Đã xóa giao dịch.";
+                        status.textContent = uiText("Đã xóa giao dịch.","Transaction deleted.");
 
                         await refresh().catch(reportReadError);
 
                     } catch (error) {
                         status.textContent =
-                            error instanceof Error
-                                ? error.message
-                                : "Xóa giao dịch thất bại.";
+                            error instanceof Error ? localizedError(error) : uiText("Xóa giao dịch thất bại.","Transaction deletion failed.");
 
                         deleteButton.disabled = false;
                         select.disabled = locked;
@@ -872,7 +868,7 @@ async function start() {
                 const editButton = document.createElement("button");
 
                 editButton.type = "button";
-                editButton.textContent = "Sửa";
+                editButton.textContent = uiText("Sửa","Edit");
                 editButton.style.color = "var(--accent)";
                 editButton.style.marginLeft = "8px";
 
@@ -893,7 +889,7 @@ async function start() {
                 const deleteButton = document.createElement("button");
 
                 deleteButton.type = "button";
-                deleteButton.textContent = "Xóa";
+                deleteButton.textContent = uiText("Xóa","Delete");
                 deleteButton.style.color = "var(--negative)";
                 deleteButton.style.marginLeft = "8px";
 
@@ -904,7 +900,7 @@ async function start() {
                         `Đích: ${toName}\n` +
                         `Số tiền: ${money(transfer.amountMinor)}\n\n` +
                         "Số dư cả hai tài khoản sẽ thay đổi.\n" +
-                        "Có thể khôi phục tại trang Lịch sử nếu dữ liệu liên quan vẫn hợp lệ."
+                        uiText("Có thể khôi phục tại trang Lịch sử nếu dữ liệu liên quan vẫn hợp lệ.","Recover from History if related data remain valid.")
                     );
 
                     if (!confirmed) return;
@@ -914,15 +910,13 @@ async function start() {
                     try {
                         await finance.deleteTransfer(transfer);
 
-                        status.textContent = "Đã xóa khoản chuyển tiền.";
+                        status.textContent = uiText("Đã xóa khoản chuyển tiền.","Transfer deleted.");
 
                         await refresh().catch(reportReadError);
 
                     } catch (error) {
                         status.textContent =
-                            error instanceof Error
-                                ? error.message
-                                : "Xóa khoản chuyển tiền thất bại.";
+                            error instanceof Error ? localizedError(error) : uiText("Xóa khoản chuyển tiền thất bại.","Transfer deletion failed.");
 
                         deleteButton.disabled = false;
                     }
@@ -935,7 +929,7 @@ async function start() {
     }
 
     function reportReadError() {
-        status.textContent = "Không đọc được sổ giao dịch. Hãy tải lại trang.";
+        status.textContent = uiText("Không đọc được sổ giao dịch. Hãy tải lại trang.","Could not read ledger. Reload the page.");
     }
 
     let inputCurrency = selectedAccount().currency;
@@ -960,14 +954,14 @@ async function start() {
         const kind = data.get("kind");
 
         if (!note) {
-            status.textContent = "Hãy nhập nội dung giao dịch.";
+            status.textContent = uiText("Hãy nhập nội dung giao dịch.","Enter a transaction description.");
             return;
         }
         let amount: number;
         try {
             amount = parseMoneyInput(data.get("amount"), account.currency);
         } catch (error) {
-            status.textContent = error instanceof Error ? error.message : "Số tiền không hợp lệ.";
+            status.textContent = error instanceof Error ? localizedError(error) : uiText("Số tiền không hợp lệ.","Invalid amount.");
             return;
         }
         if (kind !== "income" && kind !== "expense") return;
@@ -983,9 +977,7 @@ async function start() {
         } catch (error) {
 
             status.textContent =
-                error instanceof Error
-                    ? error.message
-                    : "Chọn danh mục phù hợp.";
+                error instanceof Error ? localizedError(error) : uiText("Chọn danh mục phù hợp.","Choose a valid category.");
 
             return;
         }
@@ -1010,13 +1002,11 @@ async function start() {
             form.reset();
             updateCategories();
             dateInput.value = today();
-            status.textContent = "Đã lưu giao dịch.";
+            status.textContent = uiText("Đã lưu giao dịch.","Transaction saved.");
             await refresh().catch(reportReadError);
         } catch (error) {
             status.textContent =
-                error instanceof Error
-                    ? error.message
-                    : "Chưa lưu được giao dịch.";
+                error instanceof Error ? localizedError(error) : uiText("Chưa lưu được giao dịch.","Transaction save failed.");
         } finally {
             save.disabled = false;
         }
@@ -1027,7 +1017,7 @@ async function start() {
 }
 
 start().catch(() => {
-    status.textContent = "Không mở được dữ liệu. Hãy tải lại trang.";
+    status.textContent = uiText("Không mở được dữ liệu. Hãy tải lại trang.","Could not open data. Reload the page.");
 });
 
 // Read-only local search; never changes or sends financial records.

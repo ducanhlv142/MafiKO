@@ -1,0 +1,3 @@
+# Module 22.4A — Localized workspaces
+
+Translate authored static DOM before controllers populate any records. Preserve option values, IDs, input values, stored names and transaction notes. Dynamic action labels and common states use explicit bilingual strings; known domain errors use existing error codes. No network translation, AI requests, database migration or paid service. Detailed import/export summaries, some computed financial messages and file interchange headers remain in their original language. Translation of stored category names and notes is intentionally excluded. The next pass will cover remaining dynamic messages using explicit templates and test coverage.
