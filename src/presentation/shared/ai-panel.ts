@@ -1,3 +1,4 @@
+import {mountDirectAi} from "./ai-direct-panel.js";
 import {openDatabase} from "../../storage/database.js";
 import {createBackup} from "../../storage/backup.js";
 import {createAssistantPrompt} from "../../application/queries/ai-context.js";
@@ -31,4 +32,5 @@ export function initAiPanel(language:"vi"|"en"){
     };
     copy.onclick=async()=>{if(!consent.checked||!preview.value)return;try{await navigator.clipboard.writeText(preview.value);status.textContent=say("Đã sao chép. Tự dán vào ChatGPT nếu muốn.","Copied. Paste into ChatGPT manually if desired.");}catch{preview.focus();preview.select();status.textContent=say("Không thể sao chép tự động. Dùng chức năng sao chép của trình duyệt.","Automatic copy unavailable. Use browser copy.");}};
     panel.append(title,info,topic,actions,preview,consentLabel,status,link);main.append(panel);
+    mountDirectAi(panel,language,()=>consent.checked&&!preview.hidden?preview.value:"");
 }

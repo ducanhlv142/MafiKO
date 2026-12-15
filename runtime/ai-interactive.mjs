@@ -34,6 +34,7 @@ export function createInteractiveAi({sessions,fetcher=fetch,dir=join(homedir(),"
         await check();
         if(!connected(id))return {enabled:true,phase:"session-required"};
         const state=owned(id);
+        if(starting&&!state)return {enabled:true,phase:"busy"};
         if(active&&!state)return {enabled:true,phase:"busy"};
         if(state)return {enabled:true,phase:state.phase,account:state.identity?.email||undefined,registration:state.callback?.clientId.slice(-8),models:state.phase==="ready"?state.models:[],authorizationUrl:state.phase==="authorizing"?state.attempt.url:undefined,revocationUnconfirmed:warning};
         const config=await metadata();
@@ -73,6 +74,7 @@ export function createInteractiveAi({sessions,fetcher=fetch,dir=join(homedir(),"
                 void state.work.catch(()=>{state.phase="failed";void stop(state);});
             });
             await new Promise((resolve,reject)=>{state.server.once("error",reject);state.server.listen(0,"127.0.0.1",resolve);});
+            if(state.stopping||!connected(id)){state.server.close();throw Error("SESSION_REQUIRED");}
             state.attempt=createAttempt(config.host,"http://127.0.0.1:"+state.server.address().port+"/auth/callback",registration);
             return {enabled:true,phase:"authorizing",authorizationUrl:state.attempt.url};
         }catch(error){if(state)await stop(state);else if(handle){await handle.close();await unlink(lock).catch(()=>{});}throw error;}
