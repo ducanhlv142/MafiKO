@@ -82,7 +82,7 @@ function render() {
         const progress = document.createElement("progress"); progress.max=100; progress.value=p.percent; progress.setAttribute("aria-label",g.name); card.append(progress);
         append(card,"p",money(p.savedMinor)+" / "+money(g.targetMinor));
         append(card,"p",uiText("Còn thiếu: ","Remaining: ")+money(p.remainingMinor));
-        const source = g.sourceKind === "manual" ? "Thủ công" : (g.sourceKind === "account" ? snapshot.accounts : snapshot.savingsPlans).find(s=>s.id===g.sourceId)?.name ?? "—";
+        const source = g.sourceKind === "manual" ? uiText("Thủ công","Manual") : (g.sourceKind === "account" ? snapshot.accounts : snapshot.savingsPlans).find(s=>s.id===g.sourceId)?.name ?? "—";
         append(card,"p",uiText("Nguồn: ","Source: ")+source+uiText(" · Hạn: "," · Deadline: ")+(g.deadline ?? uiText("Không đặt","Not set")));
         if(g.note)append(card,"p",g.note);
         button(card,uiText("Sửa / cập nhật","Edit / update"),()=>edit(g));
