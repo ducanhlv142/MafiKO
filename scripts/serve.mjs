@@ -35,7 +35,7 @@ export function createLocalServer({assetRoot=root,workerAtRoot=false}={}){
             const url=new URL(req.url,"http://127.0.0.1");
             const name=decodeURIComponent(url.pathname==="/"?"/index.html":url.pathname).slice(1);
             const path=resolve(root,name==="sw.js"&&!workerAtRoot?"dist-web/pwa/sw.js":name);
-            const allowed=pages.has(name)||/^assets\/(?:mafiko-mark|finance-orbit|flag-vn|flag-gb)\.svg$/.test(name)||/^dist-web\/[a-zA-Z0-9_/-]+\.(js|js\.map)$/.test(name)||/^dist-web\/pwa\/icon-(?:192|512|maskable)\.png$/.test(name) ;
+            const allowed=name==="dist-web/vendor/exceljs.min.js"||pages.has(name)||/^assets\/(?:mafiko-mark|finance-orbit|flag-vn|flag-gb)\.svg$/.test(name)||/^dist-web\/[a-zA-Z0-9_/-]+\.(js|js\.map)$/.test(name)||/^dist-web\/pwa\/icon-(?:192|512|maskable)\.png$/.test(name) ;
             if(!allowed||!path.startsWith(root+sep)){res.writeHead(404).end("Not found");return;}
             const actual=await realpath(path);
             const actualRoot=await realpath(root);

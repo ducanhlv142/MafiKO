@@ -26,6 +26,8 @@ try{
     for(const path of ["/.git/config","/package-lock.json","/src/storage/backup.ts","/backup.json","/dist-web/%2e%2e/package.json","//attacker.example/index.html"]){
         assert.equal((await send(path)).status,404,path);
     }
+    assert.equal((await send("/dist-web/vendor/exceljs.min.js")).status,200);
+    assert.equal((await send("/node_modules/exceljs/dist/exceljs.min.js")).status,404);
     const worker=await send("/sw.js");assert.equal(worker.status,200);
     assert.equal(worker.headers["service-worker-allowed"],"/");assert.equal(worker.headers["cache-control"],"no-store");
     const manifest=await send("/manifest.webmanifest");assert.equal(manifest.status,200);assert.equal(manifest.headers["content-type"],"application/manifest+json");

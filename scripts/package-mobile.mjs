@@ -23,7 +23,7 @@ async function write(path,bytes){
     bytesTotal+=Buffer.byteLength(bytes);
 }
 for(const [path,digest] of Object.entries(assets)){
-    if(!allowed.test(path)||path.includes("..")||path.includes("//"))throw Error("Non-public asset "+path);
+    if((!allowed.test(path)&&path!=="/dist-web/vendor/exceljs.min.js")||path.includes("..")||path.includes("//"))throw Error("Non-public asset "+path);
     const bytes=await readFile(resolve(root,path.slice(1)));
     if(hash(bytes)!==digest)throw Error("Asset changed after build: "+path);
     await write(path,bytes);
