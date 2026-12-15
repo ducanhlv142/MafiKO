@@ -4,13 +4,15 @@ import { minorToDecimalString, parseMoney } from "../domain/finance/money.js";
 
 export const EXCEL_LEGACY_AMOUNT_HEADER = "Số tiền";
 export const EXCEL_V2_AMOUNT_HEADER = "Số tiền (Excel v2)";
-export type ExcelAmountVersion = "legacy" | "v2";
+export const EXCEL_V3_AMOUNT_HEADER = "Số tiền (Excel v3)";
+export type ExcelAmountVersion = "legacy" | "v2" | "v3";
 
 // Conservatively bound numeric cells to 15 digits in minor units.
 // Larger amounts remain exact text rather than risk Excel rounding.
 const MAX_EXCEL_NUMERIC_MINOR = 999_999_999_999_999;
 
 export function readExcelAmountVersion(transactionHeader: unknown, transferHeader: unknown): ExcelAmountVersion {
+    if (transactionHeader === EXCEL_V3_AMOUNT_HEADER && transferHeader === EXCEL_V3_AMOUNT_HEADER) return "v3";
     if (transactionHeader === EXCEL_V2_AMOUNT_HEADER && transferHeader === EXCEL_V2_AMOUNT_HEADER) {
         return "v2";
     }

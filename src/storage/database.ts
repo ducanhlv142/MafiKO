@@ -3,7 +3,7 @@ import {
 } from "../domain/finance/category-catalog.js";
 
 const DATABASE_NAME = "mafiko";
-const DATABASE_VERSION = 10;
+const DATABASE_VERSION = 11;
 
 export function openDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {

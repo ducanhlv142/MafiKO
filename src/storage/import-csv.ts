@@ -1,4 +1,4 @@
-import { CSV_V1_HEADER, CSV_V2_HEADER, CSV_V3_HEADER, matchesCsvHeader, decodeCsvText } from "./csv-format.js";
+import { CSV_V1_HEADER, CSV_V2_HEADER, CSV_V3_HEADER, CSV_V4_HEADER, matchesCsvHeader, decodeCsvText } from "./csv-format.js";
 import { parseMoney } from "../domain/finance/money.js";
 import { isValidTransaction } from "../domain/finance/transaction.js";
 import type { Account } from "../domain/finance/account";
@@ -74,7 +74,8 @@ export function prepareCsvImport(
     const [header, ...records] =
         parseCsv(content);
 
-    const stableIdentity = matchesCsvHeader(header, CSV_V3_HEADER);
+    const advanced = matchesCsvHeader(header, CSV_V4_HEADER);
+    const stableIdentity = advanced || matchesCsvHeader(header, CSV_V3_HEADER);
     const hasCategoryId = stableIdentity || matchesCsvHeader(header, CSV_V2_HEADER);
     if (!hasCategoryId && !matchesCsvHeader(header, CSV_V1_HEADER)) {
         throw new Error("CSV không đúng định dạng MafiKO.");
@@ -98,7 +99,7 @@ export function prepareCsvImport(
 
         try {
             const columnCount =
-                stableIdentity ? 12 : hasCategoryId ? 9 : 8;
+                advanced ? 14 : stableIdentity ? 12 : hasCategoryId ? 9 : 8;
 
             if (record.length !== columnCount) {
 
@@ -119,7 +120,7 @@ export function prepareCsvImport(
                 importedCategoryId,
                 recordId,
                 sourceId,
-                destinationId,
+                destinationId, refundOfId, allocationsText,
             ] = stableIdentity ? record.map(decodeCsvText) : record;
 
             if (!validDate(date)) {
@@ -141,6 +142,7 @@ export function prepareCsvImport(
             }
 
             if (type === "Chuyển tiền") {
+                if (refundOfId || allocationsText) throw new Error("Chuyển tiền không có hoàn tiền/phân bổ.");
                 if (
                     category !== "" ||
                     (importedCategoryId ?? "") !== ""
@@ -220,10 +222,15 @@ export function prepareCsvImport(
                 date,
                 note,
                 categoryId,
+                ...(refundOfId ? { refundOfId } : {}),
+                ...(allocationsText ? { allocations: JSON.parse(allocationsText) } : {}),
             };
 
             if (!isValidTransaction(transaction)) {
                 throw new Error("Giao dịch không hợp lệ.");
+            }
+            for (const part of transaction.allocations ?? []) {
+                if (part.categoryId !== undefined) catalog.get(part.categoryId, kind);
             }
             result.rows.push({
                 rowNumber,

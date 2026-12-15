@@ -35,6 +35,7 @@ export function changeCategory(
         const request =
             store.get(expected.id);
 
+        const allEntries = store.getAll();
         const categoryRequest =
             tx.objectStore("categories").getAll();
 
@@ -76,6 +77,10 @@ export function changeCategory(
                         "RECORD_CONFLICT"
                     );
                 }
+
+                if (entry.refundOfId !== undefined || entry.allocations !== undefined ||
+                    (allEntries.result as Transaction[]).some(t => t.refundOfId === entry.id))
+                    throw new DomainError("INVALID_TRANSACTION", "Giao dịch có hoàn tiền/chia danh mục. Hãy xử lý ở trang Điều chỉnh.");
 
                 const catalog =
                     createCategoryCatalog(

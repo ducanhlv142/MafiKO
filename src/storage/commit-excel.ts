@@ -1,3 +1,4 @@
+import { buildFinanceOverview } from "../domain/finance/finance-overview.js";
 import { addWithHistory } from "./record-history.js";
 import { stampCreatedRecord } from "../domain/finance/record-metadata.js";
 import type { FinanceBackup } from "./backup";
@@ -107,7 +108,7 @@ export function commitExcelImport(
                 }
 
                 // Kiểm tra toàn bộ dữ liệu trước khi ghi.
-                parseBackup(JSON.stringify(next));
+                buildFinanceOverview(parseBackup(JSON.stringify(next)));
 
                 for (const row of input) {
                     if (row.type === "transaction") {

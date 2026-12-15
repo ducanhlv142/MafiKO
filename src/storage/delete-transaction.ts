@@ -13,6 +13,7 @@ export function deleteTransaction(
         );
 
         const store = tx.objectStore("transactions");
+        const allEntries = store.getAll();
         const request = store.get(expected.id);
 
         let reason = "Không xóa được giao dịch.";
@@ -44,6 +45,8 @@ export function deleteTransaction(
             }
 
             try {
+                if ((allEntries.result as Transaction[]).some(t => t.refundOfId === entry.id))
+                    throw new Error("Hãy xóa các khoản hoàn tiền trước khi xóa khoản chi gốc.");
                 deleteWithHistory(tx, "transactions", entry);
             } catch (error) {
                 reason = error instanceof Error ? error.message : reason;

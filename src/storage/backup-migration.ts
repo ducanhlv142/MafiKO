@@ -2,7 +2,7 @@ import { BACKUP_FORMAT_VERSION, BACKUP_STORES } from "./backup.js";
 import { createDefaultCategories } from "../domain/finance/category-catalog.js";
 import { DomainError } from "../domain/finance/errors.js";
 
-export type BackupVersion = 1 | 2 | 3 | 4 | 5 | 6 | 7 | typeof BACKUP_FORMAT_VERSION;
+export type BackupVersion = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | typeof BACKUP_FORMAT_VERSION;
 type StoreName = typeof BACKUP_STORES[number];
 type RawBackup = Record<string, unknown>;
 
@@ -53,6 +53,7 @@ function migrateOne(data: RawBackup, version: BackupVersion): RawBackup {
         case 5: return { ...data, formatVersion: 6, recordHistory: [] };
         case 6: return { ...data, formatVersion: 7, goals: [] };
         case 7: return { ...data, formatVersion: 8, recurringRules: [] };
+        case 8: return { ...data, formatVersion: 9 };
         default: return invalid("Không có migration cho phiên bản " + version + ".");
     }
 }
@@ -73,6 +74,8 @@ export function migrateBackup(input: unknown): {
     }
 
     const sourceVersion = input.formatVersion;
+    if (sourceVersion < 9 && Array.isArray(input.transactions) && input.transactions.some(t => isRecord(t) && (t.refundOfId !== undefined || t.allocations !== undefined)))
+        invalid("Giao dịch hoàn tiền/chia danh mục yêu cầu backup v9.");
     let version: BackupVersion = sourceVersion;
     let data = input;
 

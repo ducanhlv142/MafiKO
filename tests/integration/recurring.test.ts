@@ -110,7 +110,7 @@ describe("Recurring schedules",()=>{
             }};
             req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
         });old.close();db=await openDatabase();
-        expect(db.version).toBe(10);const b=await createBackup(db);expect(b.recurringRules).toEqual([]);expect(b.accounts).toEqual(makeFinanceFixture().accounts);
+        expect(db.version).toBe(11);const b=await createBackup(db);expect(b.recurringRules).toEqual([]);expect(b.accounts).toEqual(makeFinanceFixture().accounts);
     });
     it("exports recurring amounts in the correct currency units",async()=>{
         await finance.createAccount({id:"usd",name:"USD",kind:"cash",currency:"USD",openingBalanceMinor:10000,openingBalanceDate:TEST_DATE},TEST_DATE);

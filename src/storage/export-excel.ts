@@ -5,7 +5,7 @@ import { getSavingsMaturity } from "../domain/finance/savings-interest.js";
 import { isKnownCurrency } from "../domain/finance/currency.js";
 import type { CurrencyCode } from "../domain/finance/currency";
 import { safeAddMinor, safeSubtractMinor } from "../domain/finance/money.js";
-import { excelMoneyCell, EXCEL_V2_AMOUNT_HEADER } from "./excel-money.js";
+import { excelMoneyCell, EXCEL_V2_AMOUNT_HEADER, EXCEL_V3_AMOUNT_HEADER } from "./excel-money.js";
 import type { FinanceBackup } from "./backup";
 import { calculateBalance } from "../domain/finance/balance.js";
 import { toMovement } from "../domain/finance/transaction.js";
@@ -104,6 +104,8 @@ export async function createExcelWorkbook(
     const reportTransactions =
         overview.reportTransactions;
 
+    const advanced = backup.transactions.some(t => t.refundOfId !== undefined || t.allocations !== undefined);
+    const amountHeader = advanced ? EXCEL_V3_AMOUNT_HEADER : EXCEL_V2_AMOUNT_HEADER;
     const transactionsSheet = workbook.addWorksheet("Transactions");
 
     transactionsSheet.columns = [
@@ -113,7 +115,7 @@ export async function createExcelWorkbook(
         { header: "ID tài khoản", key: "accountId", width: 40 },
         { header: "Tài khoản", key: "account", width: 25 },
         { header: "Danh mục", key: "category", width: 22 },
-        { header: EXCEL_V2_AMOUNT_HEADER, key: "amount", width: 26 },
+        { header: amountHeader, key: "amount", width: 26 },
         { header: "Tiền tệ", key: "currency", width: 12 },
         { header: "Nội dung", key: "note", width: 40 },
         {
@@ -121,6 +123,10 @@ export async function createExcelWorkbook(
             key: "categoryId",
             width: 48,
         },
+        ...(advanced ? [
+            { header: "ID khoản chi gốc", key: "refundOfId", width: 40 },
+            { header: "Phân bổ (minor units JSON)", key: "allocations", width: 45 },
+        ] : []),
     ];
 
     for (const t of backup.transactions) {
@@ -159,6 +165,7 @@ export async function createExcelWorkbook(
             note: t.note,
 
             categoryId: t.categoryId ?? "",
+            ...(advanced ? {refundOfId:t.refundOfId ?? "", allocations:t.allocations ? JSON.stringify(t.allocations) : ""} : {}),
         });
     }
 
@@ -171,7 +178,7 @@ export async function createExcelWorkbook(
         { header: "Tài khoản nguồn", key: "from", width: 25 },
         { header: "ID đích", key: "toId", width: 40 },
         { header: "Tài khoản đích", key: "to", width: 25 },
-        { header: EXCEL_V2_AMOUNT_HEADER, key: "amount", width: 26 },
+        { header: amountHeader, key: "amount", width: 26 },
         { header: "Tiền tệ", key: "currency", width: 12 },
         { header: "Nội dung", key: "note", width: 40 },
     ];
@@ -834,6 +841,23 @@ export async function createExcelWorkbook(
             categoryId:rule.categoryId ?? "",note:rule.note});
     }
     recurringSheet.autoFilter = "A1:N1";
+    if (advanced) {
+        const adjustments = workbook.addWorksheet("Adjustments");
+        adjustments.columns = [
+            {header:"ID giao dịch",key:"id",width:40},{header:"ID khoản chi gốc",key:"original",width:40},
+            {header:"Ngày",key:"date",width:16},{header:"Loại",key:"kind",width:16},
+            {header:"Danh mục",key:"category",width:25},{header:"Tiền tệ",key:"currency",width:12},
+            {header:"Số tiền",key:"amount",width:23},
+        ];
+        for(const t of backup.transactions) {
+            if(!t.refundOfId && !t.allocations) continue;
+            for(const part of t.allocations ?? [{categoryId:t.categoryId,amountMinor:t.amountMinor}]) {
+                adjustments.addRow({id:t.id, original:t.refundOfId ?? "",date:t.date,kind:t.refundOfId?"Hoàn tiền":"Phân bổ",
+                    category:getCategoryExportLabel(catalog,t.kind,part.categoryId),currency:accountMap.get(t.accountId)!.currency,
+                    amount:part.amountMinor});
+            }
+        }
+    }
     const monetaryKeys = new Set([
         "balance", "net", "amount", "income", "expense",
         "limit", "spent", "remaining", "principal", "principalPaid",

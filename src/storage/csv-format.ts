@@ -13,6 +13,9 @@ export const CSV_V3_HEADER = [
     "ID tài khoản đích",
 ] as const;
 
+export const CSV_V4_HEADER = [...CSV_V3_HEADER.slice(0,9), "ID giao dịch (CSV v4)",
+    "ID tài khoản nguồn", "ID tài khoản đích", "ID khoản chi gốc", "Phân bổ (minor units JSON)"] as const;
+
 export function matchesCsvHeader(actual: string[] | undefined, expected: readonly string[]): boolean {
     return actual !== undefined && actual.length === expected.length &&
         expected.every((value, index) => actual[index] === value);

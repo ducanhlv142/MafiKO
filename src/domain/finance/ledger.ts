@@ -105,25 +105,21 @@ export function getReportTransactionsFromEvents(
                 ? "income"
                 : "expense";
 
-        result.push({
-            id: event.report.id,
-
-            accountId:
-                event.report.accountId,
-
-            kind,
-
-            amountMinor:
-                Math.abs(
-                    reportPosting.amountMinor
-                ),
-
-            categoryId:
-                event.report.categoryId,
-
-            date: event.date,
-            note: event.note,
-        });
+        // Report rows may have negative expense amounts for refunds. They
+        // are projections only, never persisted as ordinary transactions.
+        const signedAmount = kind === "income" ? -reportPosting.amountMinor : reportPosting.amountMinor;
+        const parts = event.report.allocations ?? [{ categoryId: event.report.categoryId, amountMinor: signedAmount }];
+        for (const [index, part] of parts.entries()) {
+            result.push({
+                id: event.report.allocations ? JSON.stringify(["allocation", event.report.id, index]) : event.report.id,
+                accountId: event.report.accountId,
+                kind,
+                amountMinor: part.amountMinor,
+                categoryId: part.categoryId,
+                date: event.date,
+                note: event.note,
+            });
+        }
     }
 
     return result;

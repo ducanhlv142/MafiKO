@@ -48,7 +48,7 @@ describe("IndexedDB Database", () => {
     it("creates all nine object stores", async () => {
         db = await openDatabase();
 
-        expect(db.version).toBe(10);
+        expect(db.version).toBe(11);
 
         expect(
             Array.from(db.objectStoreNames).sort()
@@ -144,7 +144,7 @@ describe("IndexedDB Database", () => {
 
         const backup = await createBackup(db);
 
-        expect(db.version).toBe(10);
+        expect(db.version).toBe(11);
         expect(backup.categories).toEqual(
             fixture.categories
         );
@@ -166,7 +166,7 @@ describe("IndexedDB Database", () => {
 
         const exported = await createBackup(db);
 
-        expect(exported.formatVersion).toBe(8);
+        expect(exported.formatVersion).toBe(9);
 
         for (const store of FINANCE_STORES) {
             expect(exported[store]).toEqual(fixture[store]);
@@ -231,7 +231,7 @@ describe("Backup Compatibility", () => {
                 JSON.stringify(legacy)
             );
 
-            expect(parsed.formatVersion).toBe(8);
+            expect(parsed.formatVersion).toBe(9);
 
             expect(parsed.accounts).toEqual(fixture.accounts);
             expect(parsed.transactions).toEqual(fixture.transactions);

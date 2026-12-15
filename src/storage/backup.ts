@@ -7,7 +7,7 @@ import type { HistoryEntry } from "./record-history";
 
 export { FINANCE_STORES };
 export const BACKUP_STORES = [...FINANCE_STORES, "goals", "recurringRules", HISTORY_STORE] as const;
-export const BACKUP_FORMAT_VERSION = 8 as const;
+export const BACKUP_FORMAT_VERSION = 9 as const;
 
 export interface FinanceBackup extends FinanceSnapshot {
     app: "MafiKO";

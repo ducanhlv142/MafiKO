@@ -14,6 +14,11 @@ import {
   isISODate,
 } from "./validation.js";
 
+export interface TransactionAllocation {
+  categoryId?: string;
+  amountMinor: number;
+}
+
 export interface Transaction extends RecordMetadata {
 
   id: string;
@@ -29,6 +34,9 @@ export interface Transaction extends RecordMetadata {
   note: string;
 
   categoryId?: string;
+  // Refunds are positive stored amounts with reversed expense cash flow.
+  refundOfId?: string;
+  allocations?: TransactionAllocation[];
 }
 
 export function isValidTransaction(
@@ -48,6 +56,24 @@ export function isValidTransaction(
     return false;
   }
 
+  if (entry.refundOfId !== undefined && (
+    entry.kind !== "expense" || !isNonEmptyString(entry.refundOfId) ||
+    entry.refundOfId === entry.id || entry.allocations !== undefined
+  )) return false;
+  if (entry.allocations !== undefined) {
+    if (!Array.isArray(entry.allocations) || entry.allocations.length < 2 ||
+        entry.allocations.length > 100 || entry.categoryId !== undefined) return false;
+    const keys = new Set<string | undefined>();
+    let total = 0n;
+    for (const part of entry.allocations) {
+      if (!part || typeof part !== "object" || !isPositiveMinor(part.amountMinor) ||
+          (part.categoryId !== undefined && !isCategoryIdForKind(part.categoryId, entry.kind)) ||
+          keys.has(part.categoryId)) return false;
+      keys.add(part.categoryId);
+      total += BigInt(part.amountMinor);
+    }
+    if (!isPositiveMinor(entry.amountMinor) || total !== BigInt(entry.amountMinor)) return false;
+  }
   return (
 
     isNonEmptyString(entry.id) &&
@@ -82,7 +108,7 @@ export function toMovement(
     );
   }
 
-  return transaction.kind === "expense"
+  return transaction.kind === "expense" && transaction.refundOfId === undefined
     ? -transaction.amountMinor
     : transaction.amountMinor;
 }

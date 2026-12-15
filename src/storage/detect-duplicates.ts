@@ -18,6 +18,8 @@ function transactionKey(t: Transaction): string {
         t.amountMinor,
         comparableNote(t.note),
         t.categoryId ?? null,
+        t.refundOfId ?? null,
+        t.allocations?.map(p=>[p.categoryId??null,p.amountMinor]) ?? null,
     ]);
 }
 

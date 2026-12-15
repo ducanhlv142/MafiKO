@@ -42,6 +42,7 @@ export interface LedgerReportMetadata {
     accountId: string;
 
     categoryId?: Transaction["categoryId"];
+    allocations?: Transaction["allocations"];
 }
 
 export interface LedgerEvent {

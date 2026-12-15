@@ -1,3 +1,4 @@
+import { mutateAdjustment } from "../../storage/adjustment-storage.js";
 import { mutateRecurring } from "../../storage/recurring-storage.js";
 import { mutateGoal } from "../../storage/goal-storage.js";
 import { mutateSavings } from "../../storage/savings-storage.js";
@@ -222,6 +223,10 @@ export class IndexedDbFinanceRepository
         command = structuredClone(command);
 
         switch (command.type) {
+            case "adjustment.split":
+            case "adjustment.refund":
+                return mutateAdjustment(this.db, command);
+
             case "recurring.save":
             case "recurring.delete":
             case "recurring.resolve":

@@ -118,6 +118,8 @@ export function validateFinanceCommand(
         case "transaction.create": {
 
             const entry = command.entry;
+            if (!isValidTransaction(entry) || entry.refundOfId !== undefined || entry.allocations !== undefined)
+                throw new DomainError("INVALID_TRANSACTION");
 
             const catalog =
                 createCategoryCatalog(categoryRecords);

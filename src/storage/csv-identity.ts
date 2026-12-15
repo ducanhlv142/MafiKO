@@ -11,7 +11,7 @@ function identity(row: ImportRow): string {
 function signature(row: ImportRow): string {
     if (row.type === "transaction") {
         const t = row.data;
-        return JSON.stringify([t.accountId, t.kind, t.date, t.amountMinor, t.note, t.categoryId ?? null]);
+        return JSON.stringify([t.accountId, t.kind, t.date, t.amountMinor, t.note, t.categoryId ?? null, t.refundOfId ?? null, t.allocations?.map(p=>[p.categoryId??null,p.amountMinor]) ?? null]);
     }
     const t = row.data;
     return JSON.stringify([t.fromAccountId, t.toAccountId, t.currency, t.date, t.amountMinor, t.note]);

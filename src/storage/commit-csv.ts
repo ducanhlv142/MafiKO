@@ -1,3 +1,4 @@
+import { buildFinanceOverview } from "../domain/finance/finance-overview.js";
 import { addWithHistory } from "./record-history.js";
 import { stampCreatedRecord } from "../domain/finance/record-metadata.js";
 import type { Account } from "../domain/finance/account";
@@ -118,7 +119,7 @@ export function commitCsvImport(
                     if (row.type === "transaction") next.transactions.push(row.data);
                     else next.transfers.push(row.data);
                 }
-                parseBackup(JSON.stringify(next));
+                buildFinanceOverview(parseBackup(JSON.stringify(next)));
 
                 for (const row of newRows) {
                     if (row.type === "transaction") {

@@ -98,7 +98,7 @@ describe("Financial goals",()=>{
             }};
             req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
         });old.close();db=await openDatabase();
-        expect(db.version).toBe(10);const backup=await createBackup(db);
+        expect(db.version).toBe(11);const backup=await createBackup(db);
         expect(backup.goals).toEqual([]);expect(backup.accounts).toEqual(makeFinanceFixture().accounts);
     });
     it("exports precision-safe USD goal amounts and percentage",async()=>{

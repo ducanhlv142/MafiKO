@@ -1,3 +1,4 @@
+import { isValidTransaction } from "../domain/finance/transaction.js";
 import type { Row } from "exceljs";
 import type { FinanceBackup } from "./backup";
 import type { ImportRow } from "./import-csv";
@@ -80,7 +81,10 @@ export async function prepareExcelImport(
     const hasCategoryId =
         extraHeader === "ID danh mục";
 
-    if (amountVersion === "v2" && !hasCategoryId) {
+    const advanced = amountVersion === "v3";
+    if (advanced && (transactionsSheet.getRow(1).getCell(11).value !== "ID khoản chi gốc" || transactionsSheet.getRow(1).getCell(12).value !== "Phân bổ (minor units JSON)")) throw new Error("Excel v3 thiếu cột điều chỉnh.");
+    if (!advanced && transactionsSheet.getRow(1).getCell(11).value) throw new Error("Cột điều chỉnh yêu cầu Excel v3.");
+    if (amountVersion !== "legacy" && !hasCategoryId) {
         throw new Error("Excel v2 yêu cầu cột ID danh mục.");
     }
 
@@ -171,7 +175,7 @@ export async function prepareExcelImport(
                 );
 
             const id = text(row, 1);
-            if (amountVersion === "v2" && !id.trim()) {
+            if (amountVersion !== "legacy" && !id.trim()) {
                 throw new Error("Excel v2 thiếu ID giao dịch.");
             }
             rows.push({
@@ -187,6 +191,8 @@ export async function prepareExcelImport(
                     amountMinor: parseExcelAmount(row.getCell(7).value, account.currency, amountVersion),
                     categoryId,
                     note: text(row, 9),
+                    ...(advanced && text(row,11) ? {refundOfId:text(row,11)} : {}),
+                    ...(advanced && text(row,12) ? {allocations:JSON.parse(text(row,12))} : {}),
                 },
             });
 
@@ -212,7 +218,7 @@ export async function prepareExcelImport(
             );
 
             const id = text(row, 1);
-            if (amountVersion === "v2" && !id.trim()) {
+            if (amountVersion !== "legacy" && !id.trim()) {
                 throw new Error("Excel v2 thiếu ID chuyển tiền.");
             }
             rows.push({
@@ -243,7 +249,8 @@ export async function prepareExcelImport(
 
     for (const row of rows) {
         if (row.type === "transaction") {
-            transactions.push({ ...row.data, id: `validation-${row.rowNumber}` });
+            if (!isValidTransaction(row.data)) throw new Error("Giao dịch Excel không hợp lệ.");
+            transactions.push({ ...row.data, refundOfId: undefined, id: `validation-${row.rowNumber}` });
         } else {
             transfers.push({ ...row.data, id: `validation-${row.rowNumber}` });
         }
@@ -253,6 +260,14 @@ export async function prepareExcelImport(
     // for validation prevent the unique-ID check from preempting classification.
     parseBackup(JSON.stringify({ ...backup, transactions, transfers }));
     const { duplicates, conflicts, newRows } = analyzeImportIdentity(rows, backup);
+    if (conflicts.size === 0) {
+        const next = {...backup, transactions:[...backup.transactions], transfers:[...backup.transfers]};
+        for (const row of newRows) {
+            if (row.type === "transaction") next.transactions.push(row.data);
+            else next.transfers.push(row.data);
+        }
+        parseBackup(JSON.stringify(next));
+    }
 
     return {
         rows,

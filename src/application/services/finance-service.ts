@@ -1,3 +1,4 @@
+import type { TransactionAllocation } from "../../domain/finance/transaction";
 import type { RecurringRule } from "../../domain/finance/recurring";
 import type { FinancialGoal } from "../../domain/finance/goal";
 import type { SavingsPlan } from "../../domain/finance/savings";
@@ -256,6 +257,13 @@ export class FinanceService {
     }
     resolveRecurring(expected: RecurringRule, date: string, action: "post" | "skip", maxDate: string): Promise<void> {
         return this.repository.mutate({ type: "recurring.resolve", expected, date, action, maxDate });
+    }
+
+    splitTransaction(expected: Transaction, allocations: TransactionAllocation[], categoryId?: string): Promise<void> {
+        return this.repository.mutate({ type: "adjustment.split", expected, allocations, categoryId });
+    }
+    refundTransaction(expected: Transaction, refund: Transaction, maxDate: string): Promise<void> {
+        return this.repository.mutate({ type: "adjustment.refund", expected, refund, maxDate });
     }
 
     getFinanceSnapshot(): Promise<FinanceSnapshot> {

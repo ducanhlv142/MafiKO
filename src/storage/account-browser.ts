@@ -295,7 +295,7 @@ async function start() {
 
         const kind = row.type === "transfer"
           ? "Chuyển tiền"
-          : row.data.kind === "income" ? "Thu" : "Chi";
+          : row.data.refundOfId ? "Hoàn tiền" : row.data.kind === "income" ? "Thu" : "Chi";
 
         const currency = row.type === "transfer"
           ? row.data.currency
@@ -497,7 +497,7 @@ async function start() {
           values = [
             row.rowNumber,
             t.date,
-            t.kind === "income" ? "Thu" : "Chi",
+            t.refundOfId ? "Hoàn tiền" : t.kind === "income" ? "Thu" : "Chi",
             t.kind === "expense" ? account.name : "",
             t.kind === "income" ? account.name : "",
             minorToDecimalString(t.amountMinor, account.currency),

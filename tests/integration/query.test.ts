@@ -250,7 +250,7 @@ describe("Finance Queries", () => {
 
         expect(app).toBe("MafiKO");
 
-        expect(formatVersion).toBe(8);
+        expect(formatVersion).toBe(9);
 
         expect(
             Number.isFinite(

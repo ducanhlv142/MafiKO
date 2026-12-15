@@ -1,3 +1,4 @@
+import { assertTransactionCategories } from "./transaction-adjustments.js";
 import type { Account } from "./account";
 
 import type {
@@ -74,12 +75,7 @@ export function createLedgerView(
 
     for (const entry of snapshot.transactions) {
 
-        assertCategoryReference(
-            catalog,
-            entry.categoryId,
-            entry.kind,
-            true
-        );
+        assertTransactionCategories(entry, catalog, true);
     }
 
     const events = projectLedger(snapshot);

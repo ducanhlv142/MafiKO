@@ -1,3 +1,4 @@
+import { assertTransactionRelationships } from "./transaction-adjustments.js";
 import type { Transaction } from "./transaction";
 import type { Transfer } from "./transfer";
 
@@ -115,6 +116,7 @@ export function projectLedger(
     // 1. INCOME & EXPENSE
     // ====================================
 
+    assertTransactionRelationships(ledger.transactions);
     for (const entry of ledger.transactions) {
 
         const amount = toMovement(entry);
@@ -151,6 +153,7 @@ export function projectLedger(
                 id: entry.id,
                 accountId: entry.accountId,
                 categoryId: entry.categoryId,
+                ...(entry.allocations ? { allocations: entry.allocations } : {}),
             },
         });
     }

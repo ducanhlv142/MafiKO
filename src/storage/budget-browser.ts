@@ -232,7 +232,7 @@ async function start() {
 
             progress.setAttribute(
                 "aria-valuenow",
-                String(Math.min(100, summary.usagePercent))
+                String(Math.max(0, Math.min(100, summary.usagePercent)))
             );
 
             progress.setAttribute(
@@ -245,7 +245,7 @@ async function start() {
             fill.className = "budget-progress-fill";
 
             fill.style.width =
-                `${Math.min(100, summary.usagePercent)}%`;
+                `${Math.max(0, Math.min(100, summary.usagePercent))}%`;
 
             fill.style.backgroundColor =
                 statusColors[summary.status];

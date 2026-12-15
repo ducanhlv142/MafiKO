@@ -2,7 +2,7 @@ import type { FinanceBackup } from "./backup";
 import { createCategoryCatalog } from "../domain/finance/category-catalog.js";
 import { getCategoryExportLabel } from "../domain/finance/category-exchange.js";
 import { minorToDecimalString } from "../domain/finance/money.js";
-import { CSV_V3_HEADER, encodeCsvText, quoteCsvCell } from "./csv-format.js";
+import { CSV_V3_HEADER, CSV_V4_HEADER, encodeCsvText, quoteCsvCell } from "./csv-format.js";
 
 export function createLedgerCsv(backup: FinanceBackup): string {
     const catalog = createCategoryCatalog(backup.categories);
@@ -15,6 +15,7 @@ export function createLedgerCsv(backup: FinanceBackup): string {
     }
 
     const rows: string[][] = [];
+    const advanced = backup.transactions.some(t => t.refundOfId !== undefined || t.allocations !== undefined);
 
     for (const t of backup.transactions) {
         const account = getAccount(t.accountId);
@@ -32,6 +33,7 @@ export function createLedgerCsv(backup: FinanceBackup): string {
             t.id,
             expense ? account.id : "",
             expense ? "" : account.id,
+            ...(advanced ? [t.refundOfId ?? "", t.allocations ? JSON.stringify(t.allocations) : ""] : []),
         ]);
     }
 
@@ -43,12 +45,13 @@ export function createLedgerCsv(backup: FinanceBackup): string {
             "",
             minorToDecimalString(t.amountMinor, t.currency),
             t.currency, t.note, "", t.id, t.fromAccountId, t.toAccountId,
+            ...(advanced ? ["", ""] : []),
         ]);
     }
 
     rows.sort((a, b) => a[0].localeCompare(b[0]));
     return "\uFEFF" + [
-        CSV_V3_HEADER.map(quoteCsvCell).join(","),
+        (advanced ? CSV_V4_HEADER : CSV_V3_HEADER).map(quoteCsvCell).join(","),
         ...rows.map(row => row.map(value => quoteCsvCell(encodeCsvText(value))).join(",")),
     ].join("\r\n");
 }

@@ -586,8 +586,8 @@ async function start() {
             entry?: Transaction;
             transfer?: Transfer;
         }[] = entries.map((entry) => {
-            const label = entry.kind === "expense" ? "Chi" : "Thu";
-            const category =
+            const label = entry.refundOfId ? "Hoàn tiền" : entry.kind === "expense" ? "Chi" : "Thu";
+            const category = entry.allocations ? "Chia " + entry.allocations.length + " danh mục" :
                 entry.categoryId === undefined
 
                     ? "Chưa phân loại"
@@ -813,7 +813,16 @@ async function start() {
                     openEdit(entry);
                 };
 
+                const locked = !!entry.refundOfId || !!entry.allocations || backup.transactions.some(t=>t.refundOfId===entry.id);
+                editButton.disabled = locked;
+                select.disabled = locked;
                 li.append(editButton);
+                if (!entry.refundOfId) {
+                    const adjust = document.createElement("a");
+                    adjust.href = "./adjustments.html#" + encodeURIComponent(entry.id);
+                    adjust.textContent = " Điều chỉnh";
+                    li.append(adjust);
+                }
 
                 const deleteButton = document.createElement("button");
 
@@ -848,7 +857,7 @@ async function start() {
                                 : "Xóa giao dịch thất bại.";
 
                         deleteButton.disabled = false;
-                        select.disabled = false;
+                        select.disabled = locked;
                     }
                 };
 

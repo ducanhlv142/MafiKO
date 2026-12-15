@@ -1,3 +1,4 @@
+import type { AdjustmentMutationCommand } from "./adjustment-mutation";
 import type { RecurringMutationCommand } from "./recurring-mutation";
 import type { GoalMutationCommand } from "./goal-mutation";
 import type { SavingsMutationCommand } from "./savings-mutation";
@@ -56,6 +57,7 @@ export type FinanceMutationCommand =
     | CategoryMutationCommand
     | GoalMutationCommand
     | RecurringMutationCommand
+    | AdjustmentMutationCommand
     | SavingsMutationCommand
 
     | {

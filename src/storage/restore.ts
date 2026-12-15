@@ -1,3 +1,4 @@
+import { assertTransactionCategories, assertTransactionRelationships } from "../domain/finance/transaction-adjustments.js";
 import { assertRecurringRules } from "../domain/finance/recurring.js";
 import { assertGoals } from "../domain/finance/goal.js";
 import type { FinanceSnapshot } from "../application/queries/finance-snapshot";
@@ -154,12 +155,7 @@ function validateCurrentBackup(data: CurrentBackupCandidate): FinanceBackup {
             );
         }
 
-        assertCategoryReference(
-            catalog,
-            entry.categoryId,
-            entry.kind,
-            true
-        );
+        assertTransactionCategories(entry, catalog, true);
 
         const account = accounts.get(
             entry.accountId
@@ -176,6 +172,7 @@ function validateCurrentBackup(data: CurrentBackupCandidate): FinanceBackup {
         }
     }
 
+    assertTransactionRelationships(data.transactions as FinanceBackup["transactions"]);
     for (const transfer of data.transfers) {
 
         if (!isValidTransfer(transfer)) {
