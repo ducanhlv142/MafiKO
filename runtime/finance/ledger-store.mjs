@@ -27,20 +27,26 @@ export async function openLedgerStore(dir){
             updated_at TEXT NOT NULL,
             PRIMARY KEY(issuer,subject)
         ) STRICT; PRAGMA user_version=1;`);
-        else if(version!==1&&version!==2)throw Error("Unsupported finance database version");
+        else if(version!==1&&version!==2&&version!==3)throw Error("Unsupported finance database version");
         // Additive schema extension; retain the immediately preceding restore snapshot.
         db.exec(`CREATE TABLE IF NOT EXISTS restore_checkpoints(
             issuer TEXT NOT NULL,subject TEXT NOT NULL,revision INTEGER NOT NULL,
             payload TEXT NOT NULL CHECK(json_valid(payload)),digest TEXT NOT NULL CHECK(length(digest)=64),updated_at TEXT NOT NULL,
             PRIMARY KEY(issuer,subject),FOREIGN KEY(issuer,subject) REFERENCES ledgers(issuer,subject)
         ) STRICT;`);
-        db.exec("PRAGMA user_version=2; COMMIT;");
+        db.exec(`CREATE TABLE IF NOT EXISTS sync_bases(
+            issuer TEXT NOT NULL,subject TEXT NOT NULL,cloud_revision INTEGER NOT NULL CHECK(cloud_revision>=1),
+            digest TEXT NOT NULL CHECK(length(digest)=64),envelope TEXT NOT NULL CHECK(length(envelope)<=4194304),
+            updated_at TEXT NOT NULL,PRIMARY KEY(issuer,subject),FOREIGN KEY(issuer,subject) REFERENCES ledgers(issuer,subject)
+        ) STRICT; PRAGMA user_version=3; COMMIT;`);
     }catch(error){try{db.exec("ROLLBACK;");}catch{}db.close();throw error;}
     const lookup=db.prepare("SELECT revision,payload,digest,updated_at FROM ledgers WHERE issuer=? AND subject=?");
     const insert=db.prepare("INSERT INTO ledgers(issuer,subject,revision,payload,digest,updated_at) VALUES (?,?,1,?,?,?)");
     const update=db.prepare("UPDATE ledgers SET revision=?,payload=?,digest=?,updated_at=? WHERE issuer=? AND subject=? AND revision=?");
     const checkpoint=db.prepare("INSERT INTO restore_checkpoints(issuer,subject,revision,payload,digest,updated_at) VALUES (?,?,?,?,?,?) ON CONFLICT(issuer,subject) DO UPDATE SET revision=excluded.revision,payload=excluded.payload,digest=excluded.digest,updated_at=excluded.updated_at");
     const checkpointLookup=db.prepare("SELECT revision,payload,digest,updated_at FROM restore_checkpoints WHERE issuer=? AND subject=?");
+    const baseLookup=db.prepare("SELECT cloud_revision,digest,envelope,updated_at FROM sync_bases WHERE issuer=? AND subject=?");
+    const baseWrite=db.prepare("INSERT INTO sync_bases(issuer,subject,cloud_revision,digest,envelope,updated_at) VALUES (?,?,?,?,?,?) ON CONFLICT(issuer,subject) DO UPDATE SET cloud_revision=excluded.cloud_revision,digest=excluded.digest,envelope=excluded.envelope,updated_at=excluded.updated_at");
     function validated(input){
         try{
             if(!input||input.formatVersion!==9)throw Error("Expected backup v9");
@@ -113,6 +119,24 @@ export async function openLedgerStore(dir){
                 db.exec("COMMIT;");return result;
             }catch(error){db.exec("ROLLBACK;");throw error;}
         },
+        syncBase(owner){
+            const row=baseLookup.get(...ownerParts(owner));
+            if(!row)return {initialized:false,revision:0,digest:""};
+            if(digest(row.envelope)!==row.digest)throw new AccountError(500,"LEDGER_CORRUPT");
+            return {initialized:true,revision:row.cloud_revision,digest:row.digest,envelope:row.envelope,updatedAt:row.updated_at};
+        },
+        saveSyncBase(owner,localRevision,localDigest,remote){
+            const parts=ownerParts(owner);
+            if(!remote?.initialized||!Number.isSafeInteger(remote.revision)||remote.revision<1||typeof remote.envelope!=="string"||Buffer.byteLength(remote.envelope)>4194304||digest(remote.envelope)!==remote.digest)throw new AccountError(400,"CLOUD_SYNC_INVALID");
+            db.exec("BEGIN IMMEDIATE;");
+            try{
+                const row=lookup.get(...parts),prior=baseLookup.get(...parts);
+                if(!row||row.revision!==localRevision||row.digest!==localDigest||prior&&(prior.cloud_revision>remote.revision||prior.cloud_revision===remote.revision&&prior.digest!==remote.digest))throw new AccountError(409,"LEDGER_CONFLICT");
+                view(row,true);baseWrite.run(...parts,remote.revision,remote.digest,remote.envelope,remote.updatedAt);
+                db.exec("COMMIT;");
+            }catch(error){db.exec("ROLLBACK;");throw error;}
+            return {revision:remote.revision,digest:remote.digest};
+        },
         close(){db.close();}
     };
 }
@@ -126,6 +150,8 @@ export function createLedgerService({dir=join(homedir(),".mafiko","finance")}={}
         async command(authorize,revision,input){authorize();const db=await opened();if(closed)throw new AccountError(503,"LEDGER_UNAVAILABLE");return db.command(authorize(),revision,input);},
         async checkpoint(authorize){authorize();const db=await opened();if(closed)throw new AccountError(503,"LEDGER_UNAVAILABLE");return db.checkpoint(authorize());},
         async restore(authorize,revision,digest,input){authorize();const db=await opened();if(closed)throw new AccountError(503,"LEDGER_UNAVAILABLE");return db.restore(authorize(),revision,digest,input);},
+        async syncBase(authorize){authorize();const db=await opened();if(closed)throw new AccountError(503,"LEDGER_UNAVAILABLE");return db.syncBase(authorize());},
+        async saveSyncBase(authorize,localRevision,localDigest,remote){authorize();const db=await opened();if(closed)throw new AccountError(503,"LEDGER_UNAVAILABLE");return db.saveSyncBase(authorize(),localRevision,localDigest,remote);},
         async close(){closed=true;if(store)(await store.catch(()=>undefined))?.close();}
     };
 }

@@ -100,7 +100,7 @@ try{
     try{assert.equal(db.read({issuer:"https://synthetic.example/auth/v1",subject:again.user.id}).initialized,false);}finally{db.close();}
     const raw=new DatabaseSync(join(financeDir,"finance.sqlite"));
     assert.equal(raw.prepare("SELECT count(*) n FROM ledgers").get().n,2);
-    assert.equal(raw.prepare("PRAGMA user_version").get().user_version,2);
+    assert.equal(raw.prepare("PRAGMA user_version").get().user_version,3);
     raw.prepare("UPDATE ledgers SET digest=? WHERE issuer=? AND subject=?").run("0".repeat(64),"mafiko:local",again.user.id);raw.close();
     assert.equal((await request("ledger/read",{},again)).data.error,"LEDGER_CORRUPT");
     console.log("SQLite ledger smoke PASS: independent sessions share exact snapshot, issuer/account isolation, atomic initialize, no overwrite, invalid data, CSRF, persistence and corruption detection.");
