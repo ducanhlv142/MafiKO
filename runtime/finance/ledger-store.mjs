@@ -27,12 +27,20 @@ export async function openLedgerStore(dir){
             updated_at TEXT NOT NULL,
             PRIMARY KEY(issuer,subject)
         ) STRICT; PRAGMA user_version=1;`);
-        else if(version!==1)throw Error("Unsupported finance database version");
-        db.exec("COMMIT;");
+        else if(version!==1&&version!==2)throw Error("Unsupported finance database version");
+        // Additive schema extension; retain the immediately preceding restore snapshot.
+        db.exec(`CREATE TABLE IF NOT EXISTS restore_checkpoints(
+            issuer TEXT NOT NULL,subject TEXT NOT NULL,revision INTEGER NOT NULL,
+            payload TEXT NOT NULL CHECK(json_valid(payload)),digest TEXT NOT NULL CHECK(length(digest)=64),updated_at TEXT NOT NULL,
+            PRIMARY KEY(issuer,subject),FOREIGN KEY(issuer,subject) REFERENCES ledgers(issuer,subject)
+        ) STRICT;`);
+        db.exec("PRAGMA user_version=2; COMMIT;");
     }catch(error){try{db.exec("ROLLBACK;");}catch{}db.close();throw error;}
     const lookup=db.prepare("SELECT revision,payload,digest,updated_at FROM ledgers WHERE issuer=? AND subject=?");
     const insert=db.prepare("INSERT INTO ledgers(issuer,subject,revision,payload,digest,updated_at) VALUES (?,?,1,?,?,?)");
     const update=db.prepare("UPDATE ledgers SET revision=?,payload=?,digest=?,updated_at=? WHERE issuer=? AND subject=? AND revision=?");
+    const checkpoint=db.prepare("INSERT INTO restore_checkpoints(issuer,subject,revision,payload,digest,updated_at) VALUES (?,?,?,?,?,?) ON CONFLICT(issuer,subject) DO UPDATE SET revision=excluded.revision,payload=excluded.payload,digest=excluded.digest,updated_at=excluded.updated_at");
+    const checkpointLookup=db.prepare("SELECT revision,payload,digest,updated_at FROM restore_checkpoints WHERE issuer=? AND subject=?");
     function validated(input){
         try{
             if(!input||input.formatVersion!==9)throw Error("Expected backup v9");
@@ -83,6 +91,25 @@ export async function openLedgerStore(dir){
                 db.exec("COMMIT;");return result;
             }catch(error){db.exec("ROLLBACK;");throw error;}
         },
+        checkpoint(owner){return view(checkpointLookup.get(...ownerParts(owner)),true);},
+        restore(owner,expectedRevision,expectedDigest,input){
+            const parts=ownerParts(owner);
+            if(!Number.isSafeInteger(expectedRevision)||expectedRevision<1||typeof expectedDigest!=="string"||!/^[a-f0-9]{64}$/.test(expectedDigest))throw new AccountError(400,"INVALID_REVISION");
+            const payload=JSON.stringify(validated(input));
+            db.exec("BEGIN IMMEDIATE;");
+            try{
+                const row=lookup.get(...parts);
+                if(!row)throw new AccountError(404,"LEDGER_NOT_INITIALIZED");
+                if(row.revision!==expectedRevision||row.digest!==expectedDigest)throw new AccountError(409,"LEDGER_CONFLICT");
+                view(row,true);
+                const revision=row.revision+1,at=new Date().toISOString();
+                if(!Number.isSafeInteger(revision))throw new AccountError(409,"LEDGER_CONFLICT");
+                checkpoint.run(...parts,row.revision,row.payload,row.digest,row.updated_at);
+                if(update.run(revision,payload,digest(payload),at,...parts,row.revision).changes!==1)throw new AccountError(409,"LEDGER_CONFLICT");
+                const result=view(lookup.get(...parts),true);
+                db.exec("COMMIT;");return result;
+            }catch(error){db.exec("ROLLBACK;");throw error;}
+        },
         close(){db.close();}
     };
 }
@@ -94,6 +121,8 @@ export function createLedgerService({dir=join(homedir(),".mafiko","finance")}={}
         async read(authorize,full){authorize();const db=await opened();if(closed)throw new AccountError(503,"LEDGER_UNAVAILABLE");return db.read(authorize(),full);},
         async initialize(authorize,backup){authorize();const db=await opened();if(closed)throw new AccountError(503,"LEDGER_UNAVAILABLE");return db.initialize(authorize(),backup);},
         async command(authorize,revision,input){authorize();const db=await opened();if(closed)throw new AccountError(503,"LEDGER_UNAVAILABLE");return db.command(authorize(),revision,input);},
+        async checkpoint(authorize){authorize();const db=await opened();if(closed)throw new AccountError(503,"LEDGER_UNAVAILABLE");return db.checkpoint(authorize());},
+        async restore(authorize,revision,digest,input){authorize();const db=await opened();if(closed)throw new AccountError(503,"LEDGER_UNAVAILABLE");return db.restore(authorize(),revision,digest,input);},
         async close(){closed=true;if(store)(await store.catch(()=>undefined))?.close();}
     };
 }

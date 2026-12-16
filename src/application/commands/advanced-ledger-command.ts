@@ -1,3 +1,6 @@
+import {summarizeSavings} from "../../domain/finance/savings.js";
+import {transactionAllocations,assertTransactionCategories} from "../../domain/finance/transaction-adjustments.js";
+import type {Transaction} from "../../domain/finance/transaction";
 import type {FinanceBackup} from "../../storage/backup";
 import type {FinanceStore,HistoricalRecord} from "../../storage/record-history";
 import type {Loan,LoanPayment} from "../../domain/finance/debt";
@@ -35,7 +38,17 @@ export const advancedFields={
     "recurring.advance":["id","date","action"],
     "recurring.delete":["id"],
     "category.create":["name","kind","parentId"],
-    "category.update":["id","name","parentId","archived"]
+    "category.update":["id","name","parentId","archived"],
+    "loan.update":["id","counterparty","dueDate","annualRateBps","note"],
+    "loan.payment.update":["id","principalMinor","interestMinor","feeMinor","date","note"],
+    "savings.update":["id","name","initialMinor","maturityDate","annualRateBps","interestMethod","note"],
+    "savings.movement.update":["id","kind","amountMinor","date","note"],
+    "savings.renew":["savingsId","name","date","maturityDate","annualRateBps","interestMethod","note"],
+    "goal.link":["id","name","sourceKind","sourceId","targetMinor","deadline","note"],
+    "recurring.update":["id","name","amountMinor","endDate","note"],
+    "adjustment.refund":["id","categoryId","amountMinor","date","note"],
+    "adjustment.refund.delete":["id"],
+    "adjustment.split":["id","categoryId","amountMinor","secondCategoryId"]
 } as const;
 export type AdvancedType=keyof typeof advancedFields;
 export type AdvancedCommand={type:AdvancedType}&Record<string,string|number|boolean>;
@@ -79,6 +92,61 @@ export function applyAdvancedCommand(next:FinanceBackup,input:unknown,clock:Cloc
     const id=()=>clock.id();
     const catalog=()=>createCategoryCatalog(next.categories);
     switch(c.type){
+        case "loan.update":{
+            const before=find(next.loans,str("id"));
+            save("loans",next.loans,{...before,counterparty:str("counterparty").trim(),dueDate:optional("dueDate"),annualRateBps:num("annualRateBps"),note:str("note")},before);break;
+        }
+        case "loan.payment.update":{
+            const before=find(next.loanPayments,str("id"));
+            save("loanPayments",next.loanPayments,{...before,principalMinor:num("principalMinor"),interestMinor:num("interestMinor"),feeMinor:num("feeMinor"),date:date("date"),note:str("note")},before);break;
+        }
+        case "savings.update":{
+            const before=find(next.savingsPlans,str("id"));
+            const record:SavingsPlan={...before,name:str("name").trim(),initialMinor:num("initialMinor"),maturityDate:optional("maturityDate"),annualRateBps:num("annualRateBps"),interestMethod:str("interestMethod") as SavingsPlan["interestMethod"],note:str("note")};
+            if((before.renewedFromId||next.savingsPlans.some(p=>p.renewedFromId===before.id)||next.savingsMovements.some(m=>m.savingsId===before.id))&&(record.initialMinor!==before.initialMinor||record.maturityDate!==before.maturityDate||record.annualRateBps!==before.annualRateBps||record.interestMethod!==before.interestMethod))throw new DomainError("INVALID_SAVINGS");
+            save("savingsPlans",next.savingsPlans,record,before);break;
+        }
+        case "savings.movement.update":{
+            const before=find(next.savingsMovements,str("id"));
+            if(next.savingsPlans.some(p=>p.renewedFromId===before.savingsId))throw new DomainError("INVALID_SAVINGS_MOVEMENT");
+            save("savingsMovements",next.savingsMovements,{...before,kind:str("kind") as SavingsMovement["kind"],amountMinor:num("amountMinor"),date:date("date"),note:str("note")},before);break;
+        }
+        case "savings.renew":{
+            const plan=find(next.savingsPlans,str("savingsId")),day=date("date"),movements=next.savingsMovements.filter(m=>m.savingsId===plan.id),summary=summarizeSavings(plan,movements);
+            if(plan.kind!=="fixed"||!plan.maturityDate||day<plan.maturityDate||summary.status!=="active"||summary.balanceMinor<=0||movements.some(m=>m.date>day)||next.savingsPlans.some(p=>p.renewedFromId===plan.id))throw new DomainError("INVALID_SAVINGS");
+            save("savingsMovements",next.savingsMovements,{id:id(),savingsId:plan.id,accountId:plan.accountId,kind:"withdrawal",amountMinor:summary.balanceMinor,date:day,note:str("note")});
+            const record:SavingsPlan={id:id(),accountId:plan.accountId,currency:plan.currency,name:str("name").trim(),kind:"fixed",initialMinor:summary.balanceMinor,startDate:day,maturityDate:str("maturityDate"),renewedFromId:plan.id,annualRateBps:num("annualRateBps"),interestMethod:str("interestMethod") as SavingsPlan["interestMethod"],note:str("note")};
+            save("savingsPlans",next.savingsPlans,record);break;
+        }
+        case "goal.link":{
+            const before=str("id")?find(next.goals,str("id")):undefined,sourceKind=str("sourceKind");
+            if(sourceKind!=="account"&&sourceKind!=="savings")throw new DomainError("INVALID_ACCOUNT");
+            const source=sourceKind==="account"?find(next.accounts,str("sourceId")):find(next.savingsPlans,str("sourceId"));
+            const record:FinancialGoal={id:before?.id??id(),name:str("name").trim(),currency:source.currency,targetMinor:num("targetMinor"),manualMinor:0,sourceKind,sourceId:source.id,deadline:optional("deadline"),note:str("note")};
+            save("goals",next.goals,record,before);break;
+        }
+        case "recurring.update":{
+            const before=find(next.recurringRules,str("id"));
+            save("recurringRules",next.recurringRules,{...before,name:str("name").trim(),amountMinor:num("amountMinor"),endDate:optional("endDate"),note:str("note")},before);break;
+        }
+        case "adjustment.refund":{
+            const original=find(next.transactions,str("id"));
+            if(original.kind!=="expense"||original.refundOfId!==undefined)throw new DomainError("INVALID_TRANSACTION");
+            const categoryId=optional("categoryId");
+            if(!transactionAllocations(original).some(p=>p.categoryId===categoryId))throw new DomainError("INVALID_CATEGORY");
+            const record:Transaction={id:id(),accountId:original.accountId,kind:"expense",refundOfId:original.id,categoryId,amountMinor:num("amountMinor"),date:date("date"),note:str("note")};
+            assertTransactionCategories(record,catalog(),true);save("transactions",next.transactions,record);break;
+        }
+        case "adjustment.refund.delete":{
+            const before=find(next.transactions,str("id"));if(!before.refundOfId)throw new DomainError("INVALID_TRANSACTION");
+            remove("transactions",next.transactions,before.id);break;
+        }
+        case "adjustment.split":{
+            const before=find(next.transactions,str("id")),first=num("amountMinor"),second=before.amountMinor-first;
+            if(before.refundOfId||before.id.startsWith("recurring:")||next.transactions.some(t=>t.refundOfId===before.id)||first<=0||second<=0)throw new DomainError("INVALID_TRANSACTION");
+            const record:Transaction={...before,categoryId:undefined,allocations:[{categoryId:optional("categoryId"),amountMinor:first},{categoryId:optional("secondCategoryId"),amountMinor:second}]};
+            assertTransactionCategories(record,catalog(),false);save("transactions",next.transactions,record,before);break;
+        }
         case "transfer.create":case "transfer.update":{
             const from=account("fromAccountId"),to=account("toAccountId");
             const before=c.type==="transfer.update"?find(next.transfers,str("id")):undefined;
