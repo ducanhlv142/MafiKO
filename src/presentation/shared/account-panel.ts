@@ -1,3 +1,4 @@
+import {mountCloudSync} from "./cloud-sync-panel.js";
 import {mountSharedLedger} from "./shared-ledger-panel.js";
 type Profile={id:string;handle:string;createdAt:number;provider:"local"|"google"|"email";issuer?:string};
 type AccountSession={active:false}|{active:true;user:Profile;csrf:string;expiresAt:number};
@@ -8,7 +9,7 @@ export function initAccountPanel(language:"vi"|"en",options:{sharedWorkspace?:bo
     const say=(vi:string,en:string)=>language==="en"?en:vi;
     const panel=document.createElement("section");panel.className="pwa-panel";panel.id="identity-panel";
     const heading=document.createElement("h2");heading.textContent=say("Tài khoản MafiKO","MafiKO account");
-    const notice=document.createElement("p");notice.textContent=options.sharedWorkspace?say("Các trang trong chế độ sổ chung chỉ đọc SQLite theo tài khoản. Đăng nhập để truy cập; chưa hỗ trợ đồng bộ cloud. Sổ riêng IndexedDB không bị thay đổi.","Shared workspace pages use the account-bound SQLite ledger only. Sign in to access it; cloud sync is not enabled. The browser ledger is unchanged."):say("Sổ chung SQLite có thể chỉnh sửa trong khung riêng và được gắn với tài khoản. Các trang nghiệp vụ cũ vẫn sử dụng sổ riêng từng trình duyệt. Đăng xuất không khóa sổ IndexedDB cũ. Không tự tải dữ liệu lên cloud.","The editable shared SQLite workspace is account-bound. Existing finance pages still use browser-specific ledgers. Signing out does not lock the legacy IndexedDB ledger. No automatic cloud upload.");
+    const notice=document.createElement("p");notice.textContent=options.sharedWorkspace?say("Các trang trong chế độ sổ chung chỉ đọc SQLite theo tài khoản. Đăng nhập để truy cập; đồng bộ cloud chỉ khi xác nhận thủ công. Sổ riêng IndexedDB không bị thay đổi.","Shared workspace pages use the account-bound SQLite ledger only. Sign in to access it; cloud sync is manual and explicit. The browser ledger is unchanged."):say("Sổ chung SQLite có thể chỉnh sửa trong khung riêng và được gắn với tài khoản. Các trang nghiệp vụ cũ vẫn sử dụng sổ riêng từng trình duyệt. Đăng xuất không khóa sổ IndexedDB cũ. Không tự tải dữ liệu lên cloud.","The editable shared SQLite workspace is account-bound. Existing finance pages still use browser-specific ledgers. Signing out does not lock the legacy IndexedDB ledger. No automatic cloud upload.");
     const status=document.createElement("p");status.id="identity-status";status.setAttribute("role","status");
     const form=document.createElement("form");form.autocomplete="on";form.hidden=true;
     const field=(id:string,label:string,type:string,auto:string)=>{const wrap=document.createElement("label");wrap.textContent=label;const input=document.createElement("input");input.id=id;input.type=type;input.setAttribute("autocomplete",auto);input.required=true;wrap.append(input);form.append(wrap);return input;};
@@ -49,6 +50,7 @@ export function initAccountPanel(language:"vi"|"en",options:{sharedWorkspace?:bo
     let enabled={google:false,email:false};
     let current:AccountSession={active:false},busy=false;
     const shared=mountSharedLedger(security,language,()=>current,options.sharedWorkspace===true);
+    const sync=mountCloudSync(security,language,()=>current,()=>shared.load());
     function controls(){
         google.disabled=busy||current.active||!enabled.google;email.disabled=busy||current.active||!enabled.email;
         google.textContent=enabled.google?say("Tiếp tục với Google","Continue with Google"):say("Google — chưa cấu hình","Google — not configured");
@@ -60,7 +62,7 @@ export function initAccountPanel(language:"vi"|"en",options:{sharedWorkspace?:bo
         for(const item of [cloudEmail,cloudCode,sendCode,verifyCode,listButton,revokeButton,changeButton,oldPassword,newPassword,confirmPassword])item.disabled=busy;
         for(const item of list.querySelectorAll("button"))item.disabled=busy;
     }
-    function render(session:AccountSession){current=session;shared.reset();if(options.sharedWorkspace&&session.active)shared.load();form.hidden=session.active;logout.hidden=!session.active;status.dataset.state=session.active?"active":"inactive";controls();status.textContent=session.active?say("Đã đăng nhập: ","Signed in: ")+session.user.handle+" ("+session.user.provider+")":say("Chưa đăng nhập. Có thể tiếp tục dùng sổ ngoại tuyến.","Not signed in. You can still use the offline ledger.");}
+    function render(session:AccountSession){current=session;shared.reset();sync.reset();if(options.sharedWorkspace&&session.active)shared.load();form.hidden=session.active;logout.hidden=!session.active;status.dataset.state=session.active?"active":"inactive";controls();status.textContent=session.active?say("Đã đăng nhập: ","Signed in: ")+session.user.handle+" ("+session.user.provider+")":say("Chưa đăng nhập. Có thể tiếp tục dùng sổ ngoại tuyến.","Not signed in. You can still use the offline ledger.");}
     async function api(path:string,input?:object,csrf?:string):Promise<ResponseData>{
         const res=await fetch("/api/v1/account/"+path,{method:input?"POST":"GET",headers:{"X-MafiKO-Client":"1",...(input?{"Content-Type":"application/json"}:{}),...(csrf?{"X-MafiKO-Account-CSRF":csrf}:{})},credentials:"same-origin",cache:"no-store",redirect:"error",signal:AbortSignal.timeout(30000),...(input?{body:JSON.stringify(input)}:{})});
         if(!res.headers.get("content-type")?.startsWith("application/json"))throw Error("UNAVAILABLE");
@@ -70,7 +72,7 @@ export function initAccountPanel(language:"vi"|"en",options:{sharedWorkspace?:bo
         return data;
     }
     async function run(fn:()=>Promise<void>){
-        if(busy)return;clearProbe();shared.reset();busy=true;for(const item of [login,register,check,logout,handle,password])item.disabled=true;controls();
+        if(busy)return;clearProbe();shared.reset();sync.reset();busy=true;for(const item of [login,register,check,logout,handle,password])item.disabled=true;controls();
         try{await fn();}catch(error){
             const code=error instanceof Error?error.message:"UNAVAILABLE";
             const messages:Record<string,string>={CLOUD_STORAGE_UNAVAILABLE:say("Không đọc được metadata cloud. Kiểm tra cấu hình hoặc migration Supabase.","Cloud metadata unavailable. Check Supabase configuration or migration."),CLOUD_IDENTITY_MISMATCH:say("Định danh cloud không khớp. Đăng nhập lại.","Cloud identity mismatch. Sign in again."),CLOUD_AUTH_FAILED:say("Phiên cloud không còn hợp lệ. Đăng nhập lại.","Cloud session no longer valid. Sign in again."),ACCOUNT_REQUIRED:say("Phiên đã hết hạn. Kiểm tra tài khoản hoặc đăng nhập lại.","Session expired. Check account or sign in again."),PASSWORD_UNCHANGED:say("Mật khẩu mới phải khác mật khẩu hiện tại.","New password must differ from the current password."),CREDENTIAL_CONFLICT:say("Mật khẩu đã thay đổi ở phiên khác. Đăng nhập lại.","Password changed in another session. Sign in again."),LOGIN_FAILED:say("Tên đăng nhập hoặc mật khẩu không đúng.","Incorrect username or password."),HANDLE_UNAVAILABLE:say("Tên này đã được sử dụng.","Username unavailable."),INVALID_CREDENTIALS:say("Kiểm tra tên đăng nhập và mật khẩu.","Check username and password."),TRY_LATER:say("Quá nhiều lần thử, thử lại sau một phút.","Too many attempts, retry in a minute."),ACCOUNT_DISABLED:say("Backend tài khoản chưa bật trên bản này.","Account backend is not enabled in this build.")};
