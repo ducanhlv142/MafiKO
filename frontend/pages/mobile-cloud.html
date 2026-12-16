@@ -6,7 +6,19 @@
 <p id="cloud-status" role="status" aria-live="polite">Đang kiểm tra cấu hình / Checking configuration…</p>
 <button id="google-login" type="button" disabled>Đăng nhập Google / Continue with Google</button>
 <button id="cloud-logout" type="button" hidden>Đăng xuất / Sign out</button>
-<section id="cloud-verified" hidden><h2>Đã xác minh / Verified</h2><p>Chưa kết nối sổ tài chính. Không có dữ liệu nào được đồng bộ. / Finance workspace and sync are not connected yet.</p></section>
+<section id="cloud-verified" hidden><h2>Đã xác minh / Verified</h2><p>Cloud sync chưa được kết nối / Cloud sync not connected.</p></section>
+<section id="mobile-ledger" hidden aria-labelledby="mobile-ledger-title">
+<h2 id="mobile-ledger-title">Sổ tài khoản / Account ledger</h2>
+<p>Chỉ khởi tạo một lần từ bản sao mã hóa. Không thay thế sổ đã có hoặc sổ khách. Dữ liệu lưu cục bộ chưa được mã hóa. / Initialize once from an encrypted backup. Existing and guest ledgers stay unchanged. Local data is not encrypted at rest.</p>
+<p id="mobile-ledger-status" role="status" aria-live="polite"></p>
+<pre id="mobile-ledger-details" style="white-space:pre-wrap"></pre>
+<button id="mobile-ledger-read" type="button" disabled>Đọc sổ / Read ledger</button>
+<p><label for="mobile-ledger-file">Bản sao mã hóa / Encrypted backup</label><input id="mobile-ledger-file" type="file" accept=".json,application/json" disabled></p>
+<p><label for="mobile-ledger-password">Mật khẩu bản sao / Backup password</label><input id="mobile-ledger-password" type="password" autocomplete="off" maxlength="1024" disabled></p>
+<p><label for="mobile-ledger-repeat">Nhập lại mật khẩu khi xuất / Repeat password for export</label><input id="mobile-ledger-repeat" type="password" autocomplete="off" maxlength="1024" disabled></p>
+<button id="mobile-ledger-init" type="button" disabled>Khởi tạo từ bản sao / Initialize from backup</button>
+<button id="mobile-ledger-export" type="button" disabled>Xuất bản sao mã hóa / Export encrypted backup</button>
+</section>
 <p>Phiên chỉ tồn tại trong trang này. Tải lại hoặc rời trang sẽ yêu cầu đăng nhập lại. / Reloading or leaving this page requires a new sign-in.</p>
 <a id="guest-link" href="/index.html">Về sổ khách độc lập / Return to separate browser ledger</a>
 </main><script type="module" src="/dist-web/presentation/mobile-cloud-page.js"></script></body></html>
