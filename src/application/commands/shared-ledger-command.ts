@@ -1,3 +1,5 @@
+import {isAdvancedCommand,applyAdvancedCommand} from "./advanced-ledger-command.js";
+import type {FinanceStore} from "../../storage/record-history";
 import type {FinanceBackup} from "../../storage/backup";
 import type {Account} from "../../domain/finance/account";
 import type {Transaction} from "../../domain/finance/transaction";
@@ -41,9 +43,9 @@ export function parseSharedCommand(input:unknown):SharedCommand{
     return c as SharedCommand;
 }
 export function applySharedCommand(current:FinanceBackup,input:unknown,clock:{at:string;maxDate:string;id:()=>string}):FinanceBackup{
-    const c=parseSharedCommand(input),next=structuredClone(current);
+    const next=structuredClone(current);
     let sequence=next.recordHistory.reduce((max,e)=>Math.max(max,e.sequence),0);
-    function history(store:"accounts"|"transactions",before:HistoricalRecord|null,after:HistoricalRecord|null){
+    function history(store:FinanceStore,before:HistoricalRecord|null,after:HistoricalRecord|null){
         if(!Number.isSafeInteger(++sequence))throw new DomainError("RECORD_CONFLICT");
         const event:HistoryEntry={id:clock.id(),sequence,store,recordId:(after??before)!.id,operation:before===null?"create":after===null?"delete":"update",at:clock.at,before,after};
         next.recordHistory.push(event);
@@ -53,6 +55,13 @@ export function applySharedCommand(current:FinanceBackup,input:unknown,clock:{at
     const ordinary=(t:Transaction)=>{
         if(t.id.startsWith("recurring:")||t.refundOfId!==undefined||t.allocations!==undefined||next.transactions.some(x=>x.refundOfId===t.id))throw new DomainError("INVALID_TRANSACTION");
     };
+    if(isAdvancedCommand(input)){
+        applyAdvancedCommand(next,input,clock,history);
+        next.exportedAt=clock.at;
+        if(!inspectFinanceIntegrity(next).ok)throw new DomainError("INVALID_BACKUP");
+        return next;
+    }
+    const c=parseSharedCommand(input);
     if(c.type==="account.create"){
         const a=stampCreatedRecord({id:clock.id(),name:c.name.trim(),kind:c.kind,currency:c.currency,openingBalanceMinor:c.openingBalanceMinor,openingBalanceDate:c.openingBalanceDate},clock.at);
         validateFinanceCommand({type:"account.create",account:a,maxDate:clock.maxDate},next.accounts,next.categories);

@@ -64,10 +64,19 @@ try{
     assert.equal(restored.revision,4);assert.deepEqual(restored.backup.transactions,fixture.transactions);
     assert.deepEqual(restored.backup.recordHistory.map(e=>e.operation),["create","update","delete"]);
     assert.equal((await request("ledger/status",{},c)).data.ledger.currencyTotals[0].netWorthMinor,100000);
+    const advanced={type:"budget.save",month:"2026-12",currency:"VND",categoryId:"food",limitMinor:123000};
+    assert.equal((await command(a,3,advanced)).status,409);
+    assert.equal((await command(a,4,{...advanced,owner:c.user.id})).status,400);
+    assert.equal((await command(a,4,advanced)).status,200);
+    const advancedSnapshot=(await request("ledger/read",{},b)).data.ledger;
+    assert.equal(advancedSnapshot.revision,5);
+    assert.equal(advancedSnapshot.backup.budgets[0].limitMinor,123000);
+    assert.equal(advancedSnapshot.currencyTotals[0].netWorthMinor,95400000);
+    assert.equal((await request("ledger/read",{},c)).data.ledger.backup.budgets.length,0);
     assert.equal((await request("logout",{},a)).status,200);
     assert.equal((await request("ledger/read",{},a)).status,401);
     await new Promise(r=>server.close(r));server=await start();
-    const again=await auth("login","alice");assert.deepEqual((await request("ledger/read",{},again)).data.ledger.backup,restored.backup);
+    const again=await auth("login","alice");assert.deepEqual((await request("ledger/read",{},again)).data.ledger.backup,advancedSnapshot.backup);
     const db=await openLedgerStore(financeDir);
     try{assert.equal(db.read({issuer:"https://synthetic.example/auth/v1",subject:again.user.id}).initialized,false);}finally{db.close();}
     const raw=new DatabaseSync(join(financeDir,"finance.sqlite"));

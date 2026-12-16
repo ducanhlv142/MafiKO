@@ -11,7 +11,7 @@ export function mountSharedWorkspaceView(parent:HTMLElement,language:"vi"|"en",p
     const en=language==="en",say=(vi:string,eng:string)=>en?eng:vi;
     const root=document.createElement("section");root.id="shared-workspace-view";root.hidden=true;
     const title=document.createElement("h3");title.textContent=say("Dữ liệu của tài khoản","Account ledger data");
-    const help=document.createElement("p");help.textContent=say("Các bảng chỉ đọc lấy từ cùng snapshot SQLite. Chỉ các lệnh được hỗ trợ ở trình sửa sổ mới được ghi.","Read-only tables use the same SQLite snapshot. Only supported commands in the editor can write.");
+    const help=document.createElement("p");help.textContent=say("Các bảng chỉ đọc lấy từ cùng snapshot SQLite. Chỉ các lệnh được hỗ trợ ở trình sửa sổ và nghiệp vụ của trang này mới được ghi.","Read-only tables use the same SQLite snapshot. Only supported commands in the editors can write.");
     const list=document.createElement("div");list.id="shared-workspace-records";
     const form=document.createElement("form");form.id="shared-backup-form";
     const password=document.createElement("input"),confirm=document.createElement("input");

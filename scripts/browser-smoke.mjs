@@ -269,8 +269,16 @@ try{
         assert.ok(await js("document.querySelector('#shared-workspace-records').textContent.length>0"));
         assert.equal(await js("performance.getEntriesByType('resource').some(r=>/\\/storage\\/[a-z-]+-browser\\.js$/.test(r.name))"),false);
     }
+    await navigate("budgets.html?workspace=shared");
+    await until(()=>js("document.querySelector('#shared-ledger-status')?.dataset.revision==='2'"),"Shared budget editor unavailable");
+    await change("#advanced-command-type","budget.save");
+    await change("#advanced-field-month","2026-12");await change("#advanced-field-currency","VND");await change("#advanced-field-categoryId","food");await change("#advanced-field-limitMinor","200000");
+    await js("window.confirm=()=>true;document.querySelector('#advanced-command-submit').click()");
+    await until(()=>js("document.querySelector('#shared-ledger-status')?.dataset.revision==='3'"),"Shared budget save failed");
+    assert.match(await js("document.querySelector('#shared-workspace-records').textContent"),/200[.,\\s]000/);
+    assert.match(await js("document.querySelector('#shared-ledger-summary').textContent"),/890000 VND/);
     await navigate("transactions.html?workspace=shared");
-    await until(()=>js("document.querySelector('#shared-ledger-status')?.dataset.revision==='2'"),"Shared transactions unavailable");
+    await until(()=>js("document.querySelector('#shared-ledger-status')?.dataset.revision==='3'"),"Shared transactions unavailable");
     assert.match(await js("document.querySelector('#shared-workspace-records').textContent"),/SQLite-only expense/);
     assert.equal(await js("!!document.querySelector('#entry')"),false);
     const sharedDownloads=join(instance.profile,"shared-downloads");await mkdir(sharedDownloads,{recursive:true});
@@ -280,8 +288,8 @@ try{
     const sharedText=await readFile(join(sharedDownloads,sharedFile),"utf8");
     assert.equal(JSON.parse(sharedText).app,"MafiKO-ProtectedBackup");
     assert.ok(!sharedText.includes("SQLite-only expense"));
-    const sharedEvidence=await js(`(async()=>{const {unlockBackup}=await import('/dist-web/storage/protected-backup.js');const {parseBackup}=await import('/dist-web/storage/restore.js');const {buildFinanceOverview}=await import('/dist-web/domain/finance/finance-overview.js');const b=parseBackup(await unlockBackup(${JSON.stringify(sharedText)},'synthetic shared backup password'));return {balance:buildFinanceOverview(b).currencyTotals[0].netWorthMinor,expense:b.transactions.some(t=>t.note==='SQLite-only expense'),history:b.recordHistory.length};})()`);
-    assert.equal(sharedEvidence.balance,890000);assert.equal(sharedEvidence.expense,true);assert.ok(sharedEvidence.history>0);
+    const sharedEvidence=await js(`(async()=>{const {unlockBackup}=await import('/dist-web/storage/protected-backup.js');const {parseBackup}=await import('/dist-web/storage/restore.js');const {buildFinanceOverview}=await import('/dist-web/domain/finance/finance-overview.js');const b=parseBackup(await unlockBackup(${JSON.stringify(sharedText)},'synthetic shared backup password'));return {balance:buildFinanceOverview(b).currencyTotals[0].netWorthMinor,expense:b.transactions.some(t=>t.note==='SQLite-only expense'),history:b.recordHistory.length,budget:b.budgets.some(x=>x.month==='2026-12'&&x.limitMinor===200000)};})()`);
+    assert.equal(sharedEvidence.balance,890000);assert.equal(sharedEvidence.expense,true);assert.ok(sharedEvidence.history>0);assert.equal(sharedEvidence.budget,true);
     await screenshot("unified-shared-transactions");
     await click("#identity-logout");
     await until(()=>js("document.querySelector('#identity-status').dataset.state==='inactive'"),"Shared workspace logout failed");
