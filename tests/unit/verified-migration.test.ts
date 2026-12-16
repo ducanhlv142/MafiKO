@@ -18,7 +18,7 @@ describe("Verified account migration",()=>{
     it("rejects missing budget and changed metadata",()=>{
         const a=makeFinanceFixture(),b=structuredClone(a);b.budgets=[];
         expect(()=>assertMigrationMatch(a,b)).toThrow("MIGRATION_MISMATCH");
-        const c=structuredClone(a);c.accounts[0].updatedAt="2026-12-16T00:00:00.000Z";c.accounts[0].revision=1;
+        const c=structuredClone(a);c.accounts[0]={...c.accounts[0],updatedAt:"2026-12-16T00:00:00.000Z",revision:1};
         expect(()=>assertMigrationMatch(a,c)).toThrow("MIGRATION_MISMATCH");
     });
     it("rejects invalid references and a missing history record",()=>{
