@@ -1,4 +1,24 @@
-# MafiKO — Cost-aware release roadmap
+# MafiKO — Current release roadmap
+
+Updated 16 December 2026. The earlier cost-aware plan is preserved below for decision history. Current implementation uses hybrid local-first architecture: IndexedDB guest mode, account-bound desktop SQLite and optional encrypted Supabase snapshot transport. No mandatory service purchases. The source-level RC is not a stable release.
+
+| Stage | RC scope |
+| --- | --- |
+| 1–21 / 17A | Finance domain and browser workflows |
+| 22–26 | UI, responsive PWA, offline, security, loopback runtime |
+| 27 / 27B–D | Diagnostic session, local account, experimental cloud identity, session security |
+| 28 / 28B.1–5 | Schema, SQLite workspace, finance commands and recovery |
+| 28C–D | Experimental PostgreSQL/RLS and session-bound cloud access |
+| 29 / 29B–D | Verified migration, manual sync and conservative merge |
+| 30 | Workspace-aware AI preview/manual handoff; direct ChatGPT prototype |
+| 31 | Local deterministic reminders |
+| 32 | RC packaging, audit, Windows and static package checks, user acceptance |
+
+Release tiers: local RC first; experimental Google/email/Supabase and direct AI require separate live acceptance. Mobile static PWA is independent and uses manual backup transfer; mobile account authentication and real device acceptance remain open. Automatic sync, durable notifications, native store distribution, full account-workspace parity, paid integrations and OS-backed at-rest encryption are deferred or separately gated. See [release readiness](RELEASE-READINESS.md) for actual evidence and outstanding gates.
+
+---
+
+## Historical decision record (15 December 2026)
 
 Decision baseline: 15 December 2026. Personal, non-commercial, local-first project. Preserve the existing financial engine and module identifiers. V1 must work without mandatory new service purchases or a payment method. Existing hardware, connectivity and ChatGPT subscription are outside the incremental software-service budget. Free tiers may have quotas and may change; do not design core availability around them.
 

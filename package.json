@@ -1,15 +1,14 @@
 {
   "name": "mafiko",
-  "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "version": "1.0.0-rc.1",
+  "description": "Local-first personal finance workspace",
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "build": "node scripts/clean-web.mjs && tsc -p tsconfig.build.json && node scripts/build-pwa.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "check": "npm run typecheck && npm test && npm run build",
-    "prestart": "npm run build",
+    "prestart": "npm run check:runtime-version && npm run build",
     "start": "node scripts/serve.mjs",
     "check:security": "node scripts/security-smoke.mjs",
     "audit:deps": "node scripts/dependency-audit.mjs",
@@ -23,7 +22,9 @@
     "check:accounts": "node scripts/account-smoke.mjs",
     "check:cloud-auth": "node scripts/cloud-auth-smoke.mjs",
     "check:ledger": "node scripts/ledger-smoke.mjs",
-    "check:cloud-sync": "node scripts/cloud-sync-smoke.mjs"
+    "check:cloud-sync": "node scripts/cloud-sync-smoke.mjs",
+    "check:runtime-version": "node scripts/check-runtime.mjs",
+    "check:release-package": "node scripts/check-release-package.mjs"
   },
   "repository": {
     "type": "git",
@@ -48,5 +49,9 @@
   "overrides": {
     "unzipper": "0.12.5",
     "uuid": "11.1.1"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=22.13.0 <23"
   }
 }

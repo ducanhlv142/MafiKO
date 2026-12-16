@@ -16,6 +16,7 @@ jobs:
         with:
           node-version: '22'
           cache: npm
+      - run: npm run check:runtime-version
       - run: npm ci
       - run: npm run check
       - name: Local runtime security smoke
@@ -24,6 +25,8 @@ jobs:
         run: npm run audit:deps
       - name: Build static mobile package
         run: node scripts/package-mobile.mjs
+      - name: Verify exact static release contents
+        run: npm run check:release-package
       - name: Local backend contract smoke
         run: npm run check:runtime
       - name: Local session security smoke
@@ -78,3 +81,27 @@ jobs:
           docker exec -i "$PG_CONTAINER" psql -U postgres -v ON_ERROR_STOP=1 < supabase/tests/bootstrap-postgres.sql
           docker exec -i "$PG_CONTAINER" psql -U postgres -v ON_ERROR_STOP=1 < supabase/migrations/20261216081800_mafiko_encrypted_ledgers.sql
           docker exec -i "$PG_CONTAINER" psql -U postgres -v ON_ERROR_STOP=1 < supabase/tests/ledger-security.sql
+
+  windows-launcher:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Windows launcher clean install and build
+        shell: cmd
+        run: call Start-MafiKO.bat --check
+      - name: Windows launcher cached dependency build
+        shell: cmd
+        run: call Start-MafiKO.bat --check
+      - name: Windows runtime and SQLite contracts
+        run: |
+          npm run check:runtime
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm run check:accounts
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm run check:ledger
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

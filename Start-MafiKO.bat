@@ -9,6 +9,10 @@ echo ===========================================
 echo.
 where node.exe >nul 2>&1 || goto :missing
 where npm.cmd >nul 2>&1 || goto :missing
+if not "%~2"=="" goto :usage
+if not "%~1"=="" if /i not "%~1"=="--ai" if /i not "%~1"=="--check" goto :usage
+node scripts\check-runtime.mjs
+if errorlevel 1 goto :failed
 if not exist "package-lock.json" goto :failed
 if not exist "node_modules\.bin\tsc.cmd" goto :install
 if not exist "node_modules\exceljs\dist\exceljs.min.js" goto :install
@@ -37,6 +41,10 @@ if /i "%~1"=="--ai" set "AI_FLAG=--experimental-ai"
 node scripts\serve.mjs --open %AI_FLAG%
 if errorlevel 1 goto :failed
 exit /b 0
+
+:usage
+echo Usage: Start-MafiKO.bat [--check ^| --ai]
+exit /b 2
 
 :missing
 echo Node.js and npm are required. Install Node.js 22 LTS from https://nodejs.org/
