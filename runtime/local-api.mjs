@@ -78,6 +78,16 @@ export async function handleLocalApi(req,res,url,canonical,sessions,ai,accounts,
                 authorize();
                 const input=await body(req,path.endsWith("/write")?MAX_SYNC_ENVELOPE+4096:1024);
                 if(!input||typeof input!=="object"||Array.isArray(input))throw new ApiError(400,"INVALID_INPUT");
+                if(path==="/api/v1/account/cloud/sync/base"&&Object.keys(input).length===0)
+                    return reply(res,200,{apiVersion:API_VERSION,cloud:await accounts.withCloudAccess(id,csrf,async a=>{const b=await ledgers.syncBase(authorize);a.assertCurrent();return b;})});
+                if(path==="/api/v1/account/cloud/sync/save-base"&&Object.keys(input).length===4&&Number.isSafeInteger(input.localRevision)&&typeof input.localDigest==="string"&&Number.isSafeInteger(input.cloudRevision)&&typeof input.cloudDigest==="string"){
+                    const base=await accounts.withCloudAccess(id,csrf,async a=>{
+                        const remote=await cloud.sync.read(a);a.assertCurrent();
+                        if(!remote.initialized||remote.revision!==input.cloudRevision||remote.digest!==input.cloudDigest)throw new AccountError(409,"LEDGER_CONFLICT");
+                        return ledgers.saveSyncBase(authorize,input.localRevision,input.localDigest,remote);
+                    });
+                    return reply(res,200,{apiVersion:API_VERSION,base});
+                }
                 if(path==="/api/v1/account/cloud/sync/read"&&Object.keys(input).length===0)
                     return reply(res,200,{apiVersion:API_VERSION,cloud:await accounts.withCloudAccess(id,csrf,a=>cloud.sync.read(a))});
                 if(path==="/api/v1/account/cloud/sync/write"&&Object.keys(input).length===6&&["expectedRevision","expectedDigest","localRevision","localDigest","envelope","confirm"].every(k=>Object.hasOwn(input,k)))
