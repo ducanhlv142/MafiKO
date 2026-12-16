@@ -1,3 +1,4 @@
+import {createHash} from "node:crypto";
 import {MAX_SYNC_ENVELOPE} from "./accounts/cloud-sync.mjs";
 import {MAX_LEDGER_BYTES} from "./finance/ledger-store.mjs";
 import {flowCookie,setFlowCookie} from "./accounts/cloud-auth.mjs";
@@ -50,6 +51,32 @@ export async function handleLocalApi(req,res,url,canonical,sessions,ai,accounts,
                 return reply(res,200,{apiVersion:API_VERSION,session:accounts.status(id),ledgerMode:"browser-independent-of-account",providers:{local:true,google:!!cloud,email:!!cloud}});
             }
             if(method!=="POST"||req.headers.origin!=="http://"+canonical)rejectRequest(req,403,"ORIGIN_REQUIRED");
+            if(path.startsWith("/api/v1/account/assistant/")){
+                if(!ledgers)rejectRequest(req,404,"LEDGER_DISABLED");
+                const authorize=()=>accounts.requireOwner(id,req.headers["x-mafiko-account-csrf"]);
+                authorize();
+                const input=await body(req,2048);
+                if(!input||typeof input!=="object"||Array.isArray(input)||!["overview","spending","planning"].includes(input.topic)||!["vi","en"].includes(input.language)||typeof input.month!=="string"||!/^\d{4}-(0[1-9]|1[0-2])$/.test(input.month))throw new ApiError(400,"INVALID_INPUT");
+                const keys=Object.keys(input);
+                const sending=path==="/api/v1/account/assistant/ask";
+                const allowed=sending?["topic","language","month","revision","digest","promptHash","model","confirm"]:["topic","language","month"];
+                if(keys.length!==allowed.length||!allowed.every(k=>Object.hasOwn(input,k))||(!sending&&path!=="/api/v1/account/assistant/preview"))throw new ApiError(400,"INVALID_INPUT");
+                const runtimeId=readSessionCookie(req.headers.cookie);
+                const runtimeAuthorize=()=>sessions.authorize(runtimeId,req.headers["x-mafiko-csrf"],"runtime:diagnostic");
+                if(sending){if(!ai)rejectRequest(req,404,"AI_DISABLED");runtimeAuthorize();if(input.confirm!==true||typeof input.model!=="string")throw new ApiError(400,"INVALID_INPUT");}
+                const ledger=await ledgers.read(authorize,true);
+                if(!ledger.initialized)throw new AccountError(404,"LEDGER_NOT_INITIALIZED");
+                const {createAssistantPrompt}=await import("../dist-web/application/queries/ai-context.js");
+                const prompt=createAssistantPrompt(ledger.backup,input.topic,input.language,input.month);
+                const promptHash=createHash("sha256").update(prompt).digest("hex");
+                authorize();
+                if(!sending)return reply(res,200,{apiVersion:API_VERSION,preview:{prompt,promptHash,revision:ledger.revision,digest:ledger.digest}});
+                if(input.revision!==ledger.revision||input.digest!==ledger.digest||input.promptHash!==promptHash)throw new AccountError(409,"LEDGER_CONFLICT");
+                runtimeAuthorize();authorize();
+                let result;try{result=await ai.ask(runtimeId,input.model,prompt);}catch{throw new ApiError(400,"AI_REQUEST_FAILED");}
+                authorize();runtimeAuthorize();
+                return reply(res,200,{apiVersion:API_VERSION,...result});
+            }
             // Finance remains under the account cookie path. Owner is always resolved on the server.
             if(path.startsWith("/api/v1/account/ledger/")){
                 if(!ledgers)rejectRequest(req,404,"LEDGER_DISABLED");

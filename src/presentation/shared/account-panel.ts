@@ -1,3 +1,4 @@
+import {initAiPanel} from "./ai-panel.js";
 import {mountCloudSync} from "./cloud-sync-panel.js";
 import {mountSharedLedger} from "./shared-ledger-panel.js";
 type Profile={id:string;handle:string;createdAt:number;provider:"local"|"google"|"email";issuer?:string};
@@ -51,6 +52,7 @@ export function initAccountPanel(language:"vi"|"en",options:{sharedWorkspace?:bo
     let current:AccountSession={active:false},busy=false;
     const shared=mountSharedLedger(security,language,()=>current,options.sharedWorkspace===true);
     const sync=mountCloudSync(security,language,()=>current,()=>shared.load());
+    const assistant=options.sharedWorkspace&&(location.pathname==="/"||location.pathname==="/index.html")?initAiPanel(language,{parent:security,getSession:()=>current}):undefined;
     function controls(){
         google.disabled=busy||current.active||!enabled.google;email.disabled=busy||current.active||!enabled.email;
         google.textContent=enabled.google?say("Tiếp tục với Google","Continue with Google"):say("Google — chưa cấu hình","Google — not configured");
@@ -62,7 +64,7 @@ export function initAccountPanel(language:"vi"|"en",options:{sharedWorkspace?:bo
         for(const item of [cloudEmail,cloudCode,sendCode,verifyCode,listButton,revokeButton,changeButton,oldPassword,newPassword,confirmPassword])item.disabled=busy;
         for(const item of list.querySelectorAll("button"))item.disabled=busy;
     }
-    function render(session:AccountSession){current=session;shared.reset();sync.reset();if(options.sharedWorkspace&&session.active)shared.load();form.hidden=session.active;logout.hidden=!session.active;status.dataset.state=session.active?"active":"inactive";controls();status.textContent=session.active?say("Đã đăng nhập: ","Signed in: ")+session.user.handle+" ("+session.user.provider+")":say("Chưa đăng nhập. Có thể tiếp tục dùng sổ ngoại tuyến.","Not signed in. You can still use the offline ledger.");}
+    function render(session:AccountSession){current=session;shared.reset();sync.reset();assistant?.reset();if(options.sharedWorkspace&&session.active)shared.load();form.hidden=session.active;logout.hidden=!session.active;status.dataset.state=session.active?"active":"inactive";controls();status.textContent=session.active?say("Đã đăng nhập: ","Signed in: ")+session.user.handle+" ("+session.user.provider+")":say("Chưa đăng nhập. Có thể tiếp tục dùng sổ ngoại tuyến.","Not signed in. You can still use the offline ledger.");}
     async function api(path:string,input?:object,csrf?:string):Promise<ResponseData>{
         const res=await fetch("/api/v1/account/"+path,{method:input?"POST":"GET",headers:{"X-MafiKO-Client":"1",...(input?{"Content-Type":"application/json"}:{}),...(csrf?{"X-MafiKO-Account-CSRF":csrf}:{})},credentials:"same-origin",cache:"no-store",redirect:"error",signal:AbortSignal.timeout(30000),...(input?{body:JSON.stringify(input)}:{})});
         if(!res.headers.get("content-type")?.startsWith("application/json"))throw Error("UNAVAILABLE");
@@ -72,7 +74,7 @@ export function initAccountPanel(language:"vi"|"en",options:{sharedWorkspace?:bo
         return data;
     }
     async function run(fn:()=>Promise<void>){
-        if(busy)return;clearProbe();shared.reset();sync.reset();busy=true;for(const item of [login,register,check,logout,handle,password])item.disabled=true;controls();
+        if(busy)return;clearProbe();shared.reset();sync.reset();assistant?.reset();busy=true;for(const item of [login,register,check,logout,handle,password])item.disabled=true;controls();
         try{await fn();}catch(error){
             const code=error instanceof Error?error.message:"UNAVAILABLE";
             const messages:Record<string,string>={CLOUD_STORAGE_UNAVAILABLE:say("Không đọc được metadata cloud. Kiểm tra cấu hình hoặc migration Supabase.","Cloud metadata unavailable. Check Supabase configuration or migration."),CLOUD_IDENTITY_MISMATCH:say("Định danh cloud không khớp. Đăng nhập lại.","Cloud identity mismatch. Sign in again."),CLOUD_AUTH_FAILED:say("Phiên cloud không còn hợp lệ. Đăng nhập lại.","Cloud session no longer valid. Sign in again."),ACCOUNT_REQUIRED:say("Phiên đã hết hạn. Kiểm tra tài khoản hoặc đăng nhập lại.","Session expired. Check account or sign in again."),PASSWORD_UNCHANGED:say("Mật khẩu mới phải khác mật khẩu hiện tại.","New password must differ from the current password."),CREDENTIAL_CONFLICT:say("Mật khẩu đã thay đổi ở phiên khác. Đăng nhập lại.","Password changed in another session. Sign in again."),LOGIN_FAILED:say("Tên đăng nhập hoặc mật khẩu không đúng.","Incorrect username or password."),HANDLE_UNAVAILABLE:say("Tên này đã được sử dụng.","Username unavailable."),INVALID_CREDENTIALS:say("Kiểm tra tên đăng nhập và mật khẩu.","Check username and password."),TRY_LATER:say("Quá nhiều lần thử, thử lại sau một phút.","Too many attempts, retry in a minute."),ACCOUNT_DISABLED:say("Backend tài khoản chưa bật trên bản này.","Account backend is not enabled in this build.")};

@@ -44,6 +44,18 @@ try{
     assert.equal((await request("ledger/status",{},c)).data.ledger.currencyTotals[0].netWorthMinor,100000);
     assert.equal((await request("ledger/initialize",{confirm:true,backup:different},a)).status,409);
     assert.equal((await request("ledger/status",{},a)).data.ledger.currencyTotals[0].netWorthMinor,95400000);
+    const scope={topic:"spending",language:"en",month:"2026-12"};
+    assert.equal((await request("assistant/preview",scope)).status,401);
+    assert.equal((await request("assistant/preview",scope,a,"bad")).status,403);
+    assert.equal((await request("assistant/preview",{...scope,owner:c.user.id},a)).status,400);
+    const previewA=await request("assistant/preview",scope,a),previewB=await request("assistant/preview",scope,b),previewC=await request("assistant/preview",scope,c);
+    assert.equal(previewA.status,200);assert.equal(previewA.headers.get("cache-control"),"no-store");
+    assert.deepEqual(previewA.data.preview,previewB.data.preview);
+    assert.notEqual(previewA.data.preview.promptHash,previewC.data.preview.promptHash);
+    assert.match(previewA.data.preview.prompt,/"netWorth": "95400000"/);
+    assert.match(previewC.data.preview.prompt,/"netWorth": "100000"/);
+    assert.ok(!previewA.data.preview.prompt.includes("Synthetic wallet")&&!previewA.data.preview.prompt.includes("Synthetic expense"));
+    assert.equal((await request("assistant/ask",{...scope,revision:1,digest:previewA.data.preview.digest,promptHash:previewA.data.preview.promptHash,model:"mock",confirm:true},a)).status,404);
     const command=(session,expectedRevision,command)=>request("ledger/command",{confirm:true,expectedRevision,command},session);
     const create={type:"transaction.create",accountId:"wallet",kind:"expense",amountMinor:400000,date:"2026-12-15",note:"Shared expense",categoryId:"food"};
     assert.equal((await command(a,1,{...create,owner:c.user.id})).status,400);

@@ -1,7 +1,7 @@
 // Experimental runtime only. All external credentials remain on the PC backend.
 type Phase="idle"|"session-required"|"busy"|"authorizing"|"verifying"|"ready"|"running"|"disconnecting";
 interface Status {enabled:boolean;phase:Phase;account?:string;registration?:string;models?:{slug:string;name:string}[];registrations?:{id:string;label:string}[];authorizationUrl?:string;revocationUnconfirmed?:boolean}
-export function mountDirectAi(panel:HTMLElement,language:"vi"|"en",getPreview:()=>string){
+export function mountDirectAi(panel:HTMLElement,language:"vi"|"en",getPreview:()=>string,options?:{send:(model:string,csrf:string)=>Promise<{answer:string}>}){
     if(location.protocol!=="http:"||location.hostname!=="127.0.0.1")return;
     const en=language==="en",say=(vi:string,eng:string)=>en?eng:vi;
     const section=document.createElement("section");section.id="ai-direct";section.className="pwa-panel";
@@ -19,7 +19,9 @@ export function mountDirectAi(panel:HTMLElement,language:"vi"|"en",getPreview:()
     const send=btn("ai-direct-send",say("Gửi bản xem trước","Send preview"));send.hidden=true;
     const answer=document.createElement("pre");answer.id="ai-direct-answer";answer.hidden=true;answer.style.whiteSpace="pre-wrap";answer.style.overflowWrap="anywhere";
     const usage=document.createElement("a");usage.href="https://chatgpt.com/#settings/Usage";usage.target="_blank";usage.rel="noopener noreferrer";usage.textContent=say("Quản lý hạn mức trong ChatGPT","Manage limits in ChatGPT");
-    let busy=false,phase:Phase|undefined;
+    let busy=false,phase:Phase|undefined,generation=0;
+    function resetAnswer(){generation++;answer.hidden=true;answer.textContent="";}
+    document.addEventListener("visibilitychange",()=>{if(document.hidden)resetAnswer();});window.addEventListener("pagehide",resetAnswer);
     function setBusy(value:boolean){busy=value;for(const el of [check,start,stop,send,accounts,models])el.disabled=value;}
     function message(value:string){status.textContent=value;}
     function hide(){phase=undefined;start.hidden=stop.hidden=accounts.hidden=models.hidden=send.hidden=auth.hidden=true;auth.removeAttribute("href");}
@@ -49,10 +51,12 @@ export function mountDirectAi(panel:HTMLElement,language:"vi"|"en",getPreview:()
         if(phase!=="ready"||!prompt||!model){message(say("Tạo và xác nhận nội dung xem trước trước.","Prepare and consent to the preview first."));return;}
         if(!confirm(say("Gửi đúng nội dung xem trước tới OpenAI? Số tiền là dữ liệu nhạy cảm và lượt dùng có thể tính vào hạn mức hoặc credits.","Send this exact preview to OpenAI? Amounts are sensitive, and the request may count toward plan limits or credits.")))return;
         answer.hidden=true;answer.textContent="";message(say("Đang nhận phản hồi...","Receiving response..."));
-        const result=await api<{answer:string}>("ai/ask",{model,prompt,confirm:true},await csrf());
+        const version=generation,token=await csrf();if(version!==generation||getPreview()!==prompt)return;
+        const result=options?await options.send(model,token):await api<{answer:string}>("ai/ask",{model,prompt,confirm:true},token);
+        if(version!==generation||getPreview()!==prompt||document.hidden)return;
         if(typeof result.answer!=="string")throw Error("Invalid response");answer.textContent=result.answer;answer.hidden=false;
         message(say("Đã nhận phản hồi. Không thay đổi sổ tài chính.","Response received. Ledger unchanged."));
     });
     message(say("Chưa kiểm tra. AI trực tiếp mặc định tắt.","Not checked. Direct AI is disabled by default."));
-    section.append(heading,info,status,accounts,models,controls,auth,answer,usage);panel.append(section);
+    section.append(heading,info,status,accounts,models,controls,auth,answer,usage);panel.append(section);return {resetAnswer};
 }

@@ -37,6 +37,7 @@ try {
         const account=await import("./dist-web/presentation/shared/account-panel.js");
         account.initAccountPanel(bootLang,{sharedWorkspace:true});
         mode.mountWorkspaceMode(bootLang,true);
+        if(location.pathname==="/"||location.pathname==="/index.html")void import("./runtime-client.js").then(m=>m.initRuntimePanel(bootLang)).catch(error=>console.warn("MafiKO runtime panel:",error));
     }else{
         await import(controller);
         document.body.dataset.workspace="browser";
