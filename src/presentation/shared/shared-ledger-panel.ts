@@ -1,3 +1,4 @@
+import {mountSharedRecovery} from "./shared-recovery-panel.js";
 import {mountAdvancedEditor} from "./advanced-ledger-editor.js";
 import type {AdvancedCommand} from "../../application/commands/advanced-ledger-command";
 import {mountSharedWorkspaceView} from "./shared-workspace-view.js";
@@ -31,7 +32,8 @@ export function mountSharedLedger(parent:HTMLElement,language:"vi"|"en",getSessi
     const page=location.pathname.split("/").pop()||"index.html";
     const advanced=sharedMode?mountAdvancedEditor(section,language,page,command=>submit(command)):undefined;
     const view=sharedMode?mountSharedWorkspaceView(section,language,page):undefined;
-    function clear(){generation++;pending=undefined;revision=0;delete status.dataset.revision;editor.clear();advanced?.clear();view?.clear();summary.replaceChildren();status.textContent="";status.dataset.state="idle";prepare.hidden=commit.hidden=true;}
+    const recovery=sharedMode&&page==="account-demo.html"?mountSharedRecovery(section,language,(backup,expectedRevision,expectedDigest)=>void run(async(s,valid)=>{const result=await api("restore",{confirm:true,expectedRevision,expectedDigest,backup},s);if(valid())display(result);}),()=>void run(async(s,valid)=>{const result=await api("checkpoint",{},s);if(valid()){if(result.initialized&&result.backup)recovery?.show(result.backup);else recovery?.noCheckpoint();}})):undefined;
+    function clear(){generation++;pending=undefined;revision=0;delete status.dataset.revision;editor.clear();advanced?.clear();view?.clear();recovery?.clear();summary.replaceChildren();status.textContent="";status.dataset.state="idle";prepare.hidden=commit.hidden=true;}
     function reset(){clear();section.hidden=!getSession().active;}
     function renderTotals(totals:CurrencyNetWorth[],counts:{store:string;count:number}[]){
         summary.replaceChildren();
@@ -51,15 +53,15 @@ export function mountSharedLedger(parent:HTMLElement,language:"vi"|"en",getSessi
         pending=undefined;commit.hidden=true;prepare.hidden=ledger.initialized;summary.replaceChildren();
         status.dataset.state=ledger.initialized?"ready":"empty";
         status.textContent=ledger.initialized?say("Đã đọc sổ chung · phiên bản ","Shared ledger loaded · revision ")+ledger.revision:say("Tài khoản chưa có sổ chung. Có thể tạo bản sao một lần từ sổ trình duyệt hiện tại.","No shared ledger for this account. You can create a one-time copy of this browser ledger.");
-        revision=ledger.revision;status.dataset.revision=String(revision);editor.clear();advanced?.clear();view?.clear();
-        if(ledger.initialized){renderTotals(ledger.currencyTotals,ledger.counts);if(ledger.backup){editor.render(ledger.backup);advanced?.render(ledger.backup);view?.render(ledger.backup);}}
+        revision=ledger.revision;status.dataset.revision=String(revision);editor.clear();advanced?.clear();view?.clear();recovery?.clear();
+        if(ledger.initialized){renderTotals(ledger.currencyTotals,ledger.counts);if(ledger.backup){editor.render(ledger.backup);advanced?.render(ledger.backup);view?.render(ledger.backup);recovery?.render(ledger.backup,ledger.revision,ledger.digest);}}
     }
     async function run(fn:(s:Session,valid:()=>boolean)=>Promise<void>){
         if(busy)return;const session=getSession();if(!session.active)return;
         const version=generation,valid=()=>version===generation&&key(getSession())===key(session)&&!document.hidden;
-        busy=true;editor.busy(true);advanced?.busy(true);for(const b of [check,prepare,commit])b.disabled=true;
+        busy=true;editor.busy(true);advanced?.busy(true);recovery?.busy(true);for(const b of [check,prepare,commit])b.disabled=true;
         try{await fn(session,valid);}catch(error){if(valid()){clear();status.dataset.state="error";status.textContent=error instanceof Error&&error.message==="LEDGER_CONFLICT"?say("Sổ đã thay đổi ở trình duyệt khác. Đọc lại trước khi sửa; không tự ghi đè.","Ledger changed in another browser. Reload before editing; no automatic overwrite."):error instanceof Error&&error.message==="LEDGER_EXISTS"?say("Sổ chung đã tồn tại; không ghi đè. Đọc lại sổ.","Shared ledger already exists; no overwrite. Read it again."):say("Không hoàn tất được thao tác. Kiểm tra phiên tài khoản và tính toàn vẹn sổ. Sổ trình duyệt không thay đổi.","Could not complete. Check account session and ledger integrity. Browser ledger unchanged.");}}
-        finally{busy=false;editor.busy(false);advanced?.busy(false);for(const b of [check,prepare,commit])b.disabled=false;}
+        finally{busy=false;editor.busy(false);advanced?.busy(false);recovery?.busy(false);for(const b of [check,prepare,commit])b.disabled=false;}
     }
     function load(){if(busy)return;clear();void run(async(s,valid)=>{const ledger=await api("read",{},s);if(valid())display(ledger);});}
     check.onclick=load;

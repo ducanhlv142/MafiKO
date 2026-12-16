@@ -27,14 +27,14 @@ export async function openLedgerStore(dir){
             updated_at TEXT NOT NULL,
             PRIMARY KEY(issuer,subject)
         ) STRICT; PRAGMA user_version=1;`);
-        else if(version!==1)throw Error("Unsupported finance database version");
+        else if(version!==1&&version!==2)throw Error("Unsupported finance database version");
         // Additive schema extension; retain the immediately preceding restore snapshot.
         db.exec(`CREATE TABLE IF NOT EXISTS restore_checkpoints(
             issuer TEXT NOT NULL,subject TEXT NOT NULL,revision INTEGER NOT NULL,
             payload TEXT NOT NULL CHECK(json_valid(payload)),digest TEXT NOT NULL CHECK(length(digest)=64),updated_at TEXT NOT NULL,
             PRIMARY KEY(issuer,subject),FOREIGN KEY(issuer,subject) REFERENCES ledgers(issuer,subject)
         ) STRICT;`);
-        db.exec("COMMIT;");
+        db.exec("PRAGMA user_version=2; COMMIT;");
     }catch(error){try{db.exec("ROLLBACK;");}catch{}db.close();throw error;}
     const lookup=db.prepare("SELECT revision,payload,digest,updated_at FROM ledgers WHERE issuer=? AND subject=?");
     const insert=db.prepare("INSERT INTO ledgers(issuer,subject,revision,payload,digest,updated_at) VALUES (?,?,1,?,?,?)");
