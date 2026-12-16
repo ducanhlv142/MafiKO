@@ -1,3 +1,4 @@
+import {MAX_SYNC_ENVELOPE} from "./accounts/cloud-sync.mjs";
 import {MAX_LEDGER_BYTES} from "./finance/ledger-store.mjs";
 import {flowCookie,setFlowCookie} from "./accounts/cloud-auth.mjs";
 import {AccountError,accountCookie,setAccountCookie} from "./accounts/account-service.mjs";
@@ -68,6 +69,19 @@ export async function handleLocalApi(req,res,url,canonical,sessions,ai,accounts,
                     return reply(res,200,{apiVersion:API_VERSION,ledger:await ledgers.command(authorize,input.expectedRevision,input.command)});
                 if(path==="/api/v1/account/ledger/initialize"&&Object.keys(input).length===2&&input.confirm===true&&input.backup&&typeof input.backup==="object")
                     return reply(res,201,{apiVersion:API_VERSION,ledger:await ledgers.initialize(authorize,input.backup)});
+                rejectRequest(req,400,"INVALID_INPUT");
+            }
+            if(path.startsWith("/api/v1/account/cloud/sync/")){
+                if(!cloud||!ledgers)rejectRequest(req,404,"CLOUD_DISABLED");
+                const csrf=req.headers["x-mafiko-account-csrf"];
+                const authorize=()=>accounts.requireOwner(id,csrf);
+                authorize();
+                const input=await body(req,path.endsWith("/write")?MAX_SYNC_ENVELOPE+4096:1024);
+                if(!input||typeof input!=="object"||Array.isArray(input))throw new ApiError(400,"INVALID_INPUT");
+                if(path==="/api/v1/account/cloud/sync/read"&&Object.keys(input).length===0)
+                    return reply(res,200,{apiVersion:API_VERSION,cloud:await accounts.withCloudAccess(id,csrf,a=>cloud.sync.read(a))});
+                if(path==="/api/v1/account/cloud/sync/write"&&Object.keys(input).length===6&&["expectedRevision","expectedDigest","localRevision","localDigest","envelope","confirm"].every(k=>Object.hasOwn(input,k)))
+                    return reply(res,200,{apiVersion:API_VERSION,cloud:await accounts.withCloudAccess(id,csrf,a=>cloud.sync.write(a,input,()=>ledgers.read(authorize,false)))});
                 rejectRequest(req,400,"INVALID_INPUT");
             }
             const input=await body(req,2048);

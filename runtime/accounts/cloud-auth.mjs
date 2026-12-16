@@ -1,3 +1,4 @@
+import {createCloudSync} from "./cloud-sync.mjs";
 import {randomBytes,createHash} from "node:crypto";
 import {AccountError} from "./identity-store.mjs";
 const random=()=>randomBytes(32).toString("base64url");
@@ -41,14 +42,19 @@ export function createCloudAuth({config,fetcher=fetch,now=Date.now}){
         return {user:{id:user.id,issuer,handle:user.email.slice(0,254),provider:user.app_metadata.provider,createdAt:Date.parse(user.created_at)||0},lifetime:Math.max(0,Math.min(tokens.expires_in*1000,3600000)-(now()-started)),accessToken:tokens.access_token};
     }
     const emailAddress=value=>{if(typeof value!=="string"||value.length>254||! /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value))throw new AccountError(400,"INVALID_EMAIL");return value.trim();};
-    return {
-        // Explicit metadata-only connection test; no financial payload or token returned.
-        async probe({issuer:expectedIssuer,subject,accessToken,signal,assertCurrent}){
+    async function verify({issuer:expectedIssuer,subject,accessToken,signal,assertCurrent}){
             if(expectedIssuer!==issuer||typeof subject!=="string"||!/^[a-f0-9-]{36}$/i.test(subject))throw new AccountError(401,"CLOUD_IDENTITY_MISMATCH");
             assertCurrent();
             const user=await request("/user",{access:accessToken,signal});
             assertCurrent();
             if(user.id!==subject||user.is_anonymous===true||!user.email_confirmed_at)throw new AccountError(401,"CLOUD_IDENTITY_MISMATCH");
+    }
+    const sync=createCloudSync({url,key,fetcher,verify});
+    return {
+        sync,
+        // Explicit metadata-only connection test; no financial payload or token returned.
+        async probe({issuer:expectedIssuer,subject,accessToken,signal,assertCurrent}){
+            await verify({issuer:expectedIssuer,subject,accessToken,signal,assertCurrent});
             const target=new URL(url+"/rest/v1/mafiko_ledgers");
             target.search=new URLSearchParams({select:"owner_id,revision,digest,updated_at",owner_id:"eq."+subject,limit:"2"}).toString();
             let response;
