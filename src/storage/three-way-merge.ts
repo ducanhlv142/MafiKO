@@ -59,7 +59,7 @@ export function mergeFinanceBranches(base:FinanceBackup,local:FinanceBackup,remo
     for(const s of stores){
         const rows:HistoricalRecord[]=[...local[s].filter(r=>!changed.has(key(s,r.id))),...remote[s].filter(r=>changed.has(key(s,r.id)))];
         // Every store is preserved by its original type and validated below.
-        (merged as unknown as Record<FinanceStore,HistoricalRecord[]>)[s]=rows;
+        (merged as unknown as Record<FinanceStore,HistoricalRecord[]>)[s]=structuredClone(rows);
     }
     let sequence=merged.recordHistory.reduce((n,e)=>Math.max(n,e.sequence),0);
     for(const e of right){if(!Number.isSafeInteger(++sequence))return fail("INVALID_MERGE");merged.recordHistory.push({...structuredClone(e),sequence});}
