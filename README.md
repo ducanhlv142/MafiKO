@@ -186,3 +186,6 @@ Account-mode forms support transfers, budgets, loan payments, savings movements,
 
 ### Shared finance recovery (Module 28B.5)
 Additional finance commands and encrypted restore preview for initialized account ledgers, with an atomic previous-restore checkpoint. See [scope and recovery limits](docs/MODULE-28B5-RECOVERY.md).
+
+### Encrypted cloud storage foundation (Module 28C)
+Versioned Supabase/PostgreSQL migration, owner-scoped encrypted snapshot transport and PostgreSQL security CI. Not deployed or connected to the UI. See [scope and setup](docs/MODULE-28C-POSTGRES-CLOUD.md).
