@@ -74,6 +74,10 @@ export async function handleLocalApi(req,res,url,canonical,sessions,ai,accounts,
             if(!input||typeof input!=="object"||Array.isArray(input))throw new ApiError(400,"INVALID_INPUT");
             if(path.startsWith("/api/v1/account/cloud/")){
                 if(!cloud)rejectRequest(req,404,"CLOUD_DISABLED");
+                if(path==="/api/v1/account/cloud/probe"&&Object.keys(input).length===0){
+                    const storage=await accounts.withCloudAccess(id,req.headers["x-mafiko-account-csrf"],access=>cloud.probe(access));
+                    return reply(res,200,{apiVersion:API_VERSION,session:accounts.status(id),storage});
+                }
                 if(accounts.status(id).active)rejectRequest(req,409,"SIGN_OUT_FIRST");
                 if(path==="/api/v1/account/cloud/google"&&Object.keys(input).length===0){
                     const attempt=cloud.startGoogle(canonical,flowCookie(req.headers.cookie));
