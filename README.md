@@ -192,3 +192,6 @@ Versioned Supabase/PostgreSQL migration, owner-scoped encrypted snapshot transpo
 
 ### Session-bound cloud access (Module 28D)
 A cloud account can explicitly probe storage metadata using its own in-memory provider token. No ledger sync or automatic linking. See [security boundaries](docs/MODULE-28D-CLOUD-ISOLATION.md).
+
+### Verified migration (Module 29B)
+Initialize a shared account ledger with a verified encrypted safety backup and exact twelve-store reconciliation, or an existing encrypted source file. Original data remains intact. See [migration limits](docs/MODULE-29B-VERIFIED-MIGRATION.md).
