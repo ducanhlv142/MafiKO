@@ -20,20 +20,23 @@ export function setAccountCookie(value){
 export function createAccountService({dir=join(homedir(),".mafiko","accounts"),now=Date.now}={}){
     let store,identityDb,closed=false,inFlight=0,attempts=[];
     const sessions=new Map();
-    const prune=()=>{const time=now();for(const [id,s] of sessions)if(s.expiresAt<=time||s.lastUsedAt+IDLE<=time||s.user.provider==="local"&&identityDb?.credentialStamp(s.user.id)!==s.credentialStamp)sessions.delete(id);};
+    function drop(key){const s=sessions.get(key);if(s){sessions.delete(key);s.cloud?.controller.abort();if(s.cloud)s.cloud.accessToken=undefined;}}
+    const prune=()=>{const time=now();for(const [id,s] of sessions)if(s.expiresAt<=time||s.lastUsedAt+IDLE<=time||s.user.provider==="local"&&identityDb?.credentialStamp(s.user.id)!==s.credentialStamp)drop(id);};
+    const sweep=setInterval(()=>{const time=now();for(const [key,s] of sessions)if(s.cloud&&(s.expiresAt<=time||s.lastUsedAt+IDLE<=time))drop(key);},5000);sweep.unref();
     const get=id=>{
         prune();if(!valid(id))return undefined;
         const key=hash(id),session=sessions.get(key);
-        if(session?.user.provider==="local"&&identityDb?.credentialStamp(session.user.id)!==session.credentialStamp){sessions.delete(key);return undefined;}
+        if(session?.user.provider==="local"&&identityDb?.credentialStamp(session.user.id)!==session.credentialStamp){drop(key);return undefined;}
         return session;
     };
     const view=s=>s?{active:true,user:{...s.user},csrf:s.csrf,expiresAt:s.expiresAt,idleExpiresAt:Math.min(s.expiresAt,s.lastUsedAt+IDLE)}:{active:false};
-    function create(user,previous,lifetime=LIFETIME){
+    function create(user,previous,lifetime=LIFETIME,accessToken){
         prune();
-        if(valid(previous))sessions.delete(hash(previous));
+        if(valid(previous))drop(hash(previous));
         if(sessions.size>=64)throw new AccountError(429,"SESSION_LIMIT");
         const {credentialStamp,...profile}=user;
         const id=token(),s={user:profile,credentialStamp,csrf:token(),expiresAt:now()+lifetime,lastUsedAt:now(),sessionRef:randomBytes(16).toString("hex")};
+        if(accessToken!==undefined)s.cloud={accessToken,controller:new AbortController(),busy:false};
         sessions.set(hash(id),s);return {id,session:view(s)};
     }
     async function limited(fn){
@@ -61,10 +64,28 @@ export function createAccountService({dir=join(homedir(),".mafiko","accounts"),n
         session.lastUsedAt=now();return session;
     }
     function revokeOwner(user,except){
-        for(const [key,s] of sessions)if(ownerKey(s.user)===ownerKey(user)&&key!==except)sessions.delete(key);
+        for(const [key,s] of sessions)if(ownerKey(s.user)===ownerKey(user)&&key!==except)drop(key);
     }
     return {
         status:id=>view(get(id)),
+        // Tokens never enter a session view, browser response, backup or database.
+        async withCloudAccess(id,csrf,operation){
+            const session=authorize(id,csrf),cloud=session.cloud;
+            if(!cloud?.accessToken||session.user.provider==="local"||!session.user.issuer)throw new AccountError(403,"CLOUD_REAUTH_REQUIRED");
+            if(cloud.busy)throw new AccountError(429,"TRY_LATER");
+            const assertCurrent=()=>{
+                if(get(id)!==session||cloud.controller.signal.aborted)throw new AccountError(401,"ACCOUNT_REQUIRED");
+            };
+            cloud.busy=true;
+            try{
+                const result=await operation({issuer:session.user.issuer,subject:session.user.id,accessToken:cloud.accessToken,signal:cloud.controller.signal,assertCurrent});
+                assertCurrent();return result;
+            }catch(error){
+                assertCurrent();
+                if(error instanceof AccountError&&error.status===401)drop(hash(id));
+                throw error;
+            }finally{cloud.busy=false;}
+        },
         // Future ledger APIs must derive ownership exclusively from this verified session.
         requireOwner(id,csrf){const s=authorize(id,csrf);return {issuer:s.user.issuer??"mafiko:local",subject:s.user.id};},
         listSessions(id,csrf){
@@ -77,7 +98,7 @@ export function createAccountService({dir=join(homedir(),".mafiko","accounts"),n
             if(typeof ref!=="string"||! /^[a-f0-9]{32}$/.test(ref)||ref===current.sessionRef)throw new AccountError(400,"INVALID_SESSION");
             const target=[...sessions].find(([,s])=>s.sessionRef===ref&&ownerKey(s.user)===ownerKey(current.user));
             if(!target)throw new AccountError(404,"SESSION_NOT_FOUND");
-            sessions.delete(target[0]);return view(current);
+            drop(target[0]);return view(current);
         },
         async changePassword(id,csrf,input){
             const session=authorize(id,csrf);
@@ -89,12 +110,12 @@ export function createAccountService({dir=join(homedir(),".mafiko","accounts"),n
                 return {active:false};
             });
         },
-        acceptVerified(verified,previous){if(closed)throw new AccountError(503,"ACCOUNT_UNAVAILABLE");return create(verified.user,previous,verified.lifetime);},
+        acceptVerified(verified,previous){if(closed)throw new AccountError(503,"ACCOUNT_UNAVAILABLE");return create(verified.user,previous,verified.lifetime,verified.accessToken);},
         register:(input,previous)=>authenticate("register",input,previous),
         login:(input,previous)=>authenticate("login",input,previous),
         logout(id,csrf){
-            authorize(id,csrf);sessions.delete(hash(id));
+            authorize(id,csrf);drop(hash(id));
         },
-        async close(){closed=true;sessions.clear();if(store){const opened=await store.catch(()=>undefined);while(inFlight)await new Promise(r=>setTimeout(r,10));opened?.close();}}
+        async close(){closed=true;clearInterval(sweep);for(const key of sessions.keys())drop(key);if(store){const opened=await store.catch(()=>undefined);while(inFlight)await new Promise(r=>setTimeout(r,10));opened?.close();}}
     };
 }

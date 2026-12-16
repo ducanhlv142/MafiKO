@@ -189,3 +189,6 @@ Additional finance commands and encrypted restore preview for initialized accoun
 
 ### Encrypted cloud storage foundation (Module 28C)
 Versioned Supabase/PostgreSQL migration, owner-scoped encrypted snapshot transport and PostgreSQL security CI. Not deployed or connected to the UI. See [scope and setup](docs/MODULE-28C-POSTGRES-CLOUD.md).
+
+### Session-bound cloud access (Module 28D)
+A cloud account can explicitly probe storage metadata using its own in-memory provider token. No ledger sync or automatic linking. See [security boundaries](docs/MODULE-28D-CLOUD-ISOLATION.md).

@@ -10,6 +10,7 @@ import {once} from "node:events";
 const identityDir=await mkdtemp(join(tmpdir(),"mafiko-browser-identity-"));
 const mockCloudConfig={url:"https://abcdefghijklmnopqrst.supabase.co",key:"sb_publishable_synthetic_mock"};
 const mockCloud=async(url,options)=>{
+    if(url.startsWith(mockCloudConfig.url+"/rest/v1/")){assert.equal(options.headers.Authorization,"Bearer synthetic-browser-token");return Response.json([]);}
     assert.ok(url.startsWith(mockCloudConfig.url+"/auth/v1/"));
     if(url.endsWith("/otp"))return Response.json({});
     if(url.endsWith("/verify")){
@@ -192,9 +193,13 @@ try{
     assert.match(await js("document.querySelector('#identity-status').textContent"),/smoke@example\.test/);
     assert.equal(await js("document.querySelector('#identity-cloud-code').value"),"");
     assert.equal(await js("document.querySelector('#welcome').hidden"),false);
+    await click("#identity-cloud-probe");
+    await until(()=>js("document.querySelector('#identity-cloud-probe-status').dataset.state==='ready'"),"Cloud storage probe failed");
+    assert.match(await js("document.querySelector('#identity-cloud-probe-status').textContent"),/no cloud ledger yet/);
     await screenshot("account-identity-email");
     await click("#identity-logout");
     await until(()=>js("document.querySelector('#identity-status').dataset.state==='inactive'"),"Mock cloud logout failed");
+    assert.equal(await js("document.querySelector('#identity-cloud-probe-status').textContent"),"");
     await screenshot("dashboard-empty");
     await navigate("account-demo.html");
     await until(()=>js("!document.querySelector('#save').disabled"),"Account form not ready");
