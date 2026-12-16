@@ -13,6 +13,7 @@ const hasCallback=Boolean(incoming.search||incoming.hash);
 if(hasCallback) history.replaceState(null,"",redirect);
 let controller: MobileAuthController | undefined;
 let busy=false;
+let leavingForProvider=false;
 function render(message?:string):void {
     const state=controller?.state.status;
     const signedIn=state==="verified";
@@ -47,13 +48,13 @@ login.addEventListener("click",async()=>{
     busy=true;render("Đang mở Google / Opening Google…");
     try{
         const url=await active.startGoogle();
-        if(busy&&controller===active)location.assign(url);
-    }catch{busy=false;render("Không thể đăng nhập / Could not sign in");}
+        if(busy&&controller===active){leavingForProvider=true;location.assign(url);}
+    }catch{leavingForProvider=false;busy=false;render("Không thể đăng nhập / Could not sign in");}
 });
 logout.addEventListener("click",()=>{controller?.signOut();busy=false;render();});
 document.querySelector("#guest-link")?.addEventListener("click",()=>controller?.signOut());
 // Do not clear the pending PKCE verifier on navigation to Google; it is needed on return.
-window.addEventListener("pagehide",event=>{if(event.persisted&&controller?.state.status==="verified"){controller.signOut();render();}});
-window.addEventListener("pageshow",()=>{if(controller&&!busy)render();});
+window.addEventListener("pagehide",()=>{if(!leavingForProvider){controller?.signOut();busy=false;render();}});
+window.addEventListener("pageshow",event=>{if(event.persisted){leavingForProvider=false;controller?.signOut();busy=false;}if(controller&&!busy)render();});
 window.setInterval(()=>{if(controller&&!busy&&controller.state.status==="expired")render();},1000);
 void boot();
