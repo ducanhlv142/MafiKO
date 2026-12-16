@@ -1,5 +1,5 @@
 import {deriveFinancialAlerts} from "../../application/queries/financial-alerts.js";
-import type {AlertReport,FinanceAlert,AlertKind} from "../../application/queries/financial-alerts";
+import type {AlertReport,AlertKind} from "../../application/queries/financial-alerts";
 import {minorToDecimalString} from "../../domain/finance/money.js";
 import {openDatabase} from "../../storage/database.js";
 import {createBackup} from "../../storage/backup.js";
@@ -26,6 +26,16 @@ export function mountAutomation(language:"vi"|"en",options?:{parent:HTMLElement;
     const labels:Record<AlertKind,[string,string]>={
         integrity:["Kiểm tra tính toàn vẹn sổ","Check ledger integrity"],budget:["Ngân sách cần chú ý","Budget needs attention"],"loan-pay":["Khoản vay đến hạn / sắp đến hạn","Loan payment due / approaching"],"loan-collect":["Khoản cho vay đến hạn / sắp đến hạn","Loan collection due / approaching"],savings:["Tiết kiệm đến hạn / sắp đến hạn","Savings maturity due / approaching"],goal:["Tiến độ mục tiêu","Goal progress"],recurring:["Kỳ định kỳ cần xử lý","Recurring occurrence needs review"],duplicate:["Nghi giao dịch trùng — kiểm tra thủ công","Possible duplicate — review manually"]
     };
+    const actions:Record<AlertKind,[string,string]>={
+        integrity:["Kiểm tra dữ liệu và backup trước khi sửa.","Inspect data and backups before making changes."],
+        budget:["Rà soát chi phí và hạn mức còn lại.","Review expenses and remaining budget."],
+        "loan-pay":["Kiểm tra nghĩa vụ và ghi thanh toán sau khi thực trả.","Review obligations; record payment only after it occurs."],
+        "loan-collect":["Đối chiếu khoản phải thu và ngày đến hạn.","Review receivable and due date."],
+        savings:["Kiểm tra điều khoản đáo hạn trước khi tất toán hoặc tái tục.","Review maturity terms before closing or renewing."],
+        goal:["Đối chiếu tiến độ và kế hoạch đóng góp.","Review progress and contribution plan."],
+        recurring:["Xác minh kỳ này trước khi ghi hoặc bỏ qua.","Verify this occurrence before posting or skipping."],
+        duplicate:["Có thể là các giao dịch hợp lệ riêng biệt; không tự xóa.","May be distinct legitimate transactions; never auto-delete."]
+    };
     function draw(){
         if(!report)return;
         list.replaceChildren();const now=Date.now();for(const [k,until] of hidden)if(until<=now)hidden.delete(k);
@@ -37,7 +47,8 @@ export function mountAutomation(language:"vi"|"en",options?:{parent:HTMLElement;
             const parts=[a.date,a.amountMinor===undefined?undefined:money(a.amountMinor),a.targetMinor===undefined?undefined:say("Mục tiêu/hạn mức: ","Target/limit: ")+money(a.targetMinor),a.percent===undefined?undefined:a.percent.toFixed(1)+"%",a.count===undefined?undefined:say("Số bản ghi: ","Record count: ")+a.count].filter(x=>x!==undefined);
             detail.textContent=parts.join(" · ");
             const link=document.createElement("a");link.href="/"+a.page+(options?"?workspace=shared":"");link.textContent=say("Mở phân hệ","Open module");
-            li.append(title,detail,link);
+            const advice=document.createElement("p");advice.textContent=actions[a.kind][language==="en"?1:0];
+            li.append(title,detail,advice,link);
             if(a.kind!=="integrity"){
                 const snooze=document.createElement("button");snooze.type="button";snooze.textContent=say("Ẩn 24 giờ (tab này)","Snooze 24h (this tab)");
                 snooze.onclick=()=>{hidden.set(a.key,Date.now()+86400000);draw();};

@@ -152,6 +152,9 @@ try{
     await until(()=>js("document.querySelector('#session-status').dataset.state==='active'"),"Session did not survive page navigation");
     await click("#session-close");
     await until(()=>js("document.querySelector('#session-status').dataset.state==='inactive'"),"Session revocation failed");
+    await until(()=>js("!!document.querySelector('#automation-refresh')"),"Browser reminders missing");
+    await click("#automation-refresh");
+    await until(()=>js("document.querySelector('#automation-status').dataset.state==='ready'"),"Browser reminders failed");
     await until(()=>js("!!document.querySelector('#ai-prepare')"),"AI panel missing");
     assert.equal(await js("document.querySelector('#ai-preview').hidden"),true);
     await click("#ai-prepare");
@@ -331,6 +334,11 @@ try{
     // Account mode uses the same route set, but never imports the old controllers.
     await navigate("index.html?workspace=shared");
     await until(()=>js("document.querySelector('#shared-ledger-status')?.dataset.revision==='2'"),"Shared workspace did not load");
+    await click("#automation-refresh");
+    await until(()=>js("document.querySelector('#automation-status').dataset.state==='ready'"),"Shared reminders failed");
+    assert.match(await js("document.querySelector('#automation-status').textContent"),/revision 2/);
+    assert.equal(await js("document.querySelector('#shared-ledger-status').dataset.revision"),"2");
+    await screenshot("automation-shared");
     await click("#ai-prepare");
     await until(()=>js("!document.querySelector('#ai-preview').hidden"),"Shared AI preview missing");
     assert.match(await js("document.querySelector('#ai-preview').value"),/"netWorth": "890000"/);

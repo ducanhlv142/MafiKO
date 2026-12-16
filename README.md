@@ -204,3 +204,6 @@ Save a verified common base and preview audited three-way merge of independent c
 
 ### Workspace-aware assistant (Module 30)
 Read-only finance aggregates from the chosen workspace with month selection, explicit sharing and revision-verified account-mode direct requests. See [scope and limits](docs/MODULE-30-AI-WORKSPACE.md).
+
+### Local financial reminders (Module 31)
+Read-only deterministic alerts for budget, loan, savings, goals, recurring occurrences, probable duplicates and integrity. Same-workspace links and temporary tab snooze. See [scope](docs/MODULE-31-LOCAL-AUTOMATION.md).

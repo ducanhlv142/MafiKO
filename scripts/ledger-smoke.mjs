@@ -85,6 +85,17 @@ try{
     assert.equal(advancedSnapshot.backup.budgets[0].limitMinor,123000);
     assert.equal(advancedSnapshot.currencyTotals[0].netWorthMinor,95400000);
     assert.equal((await request("ledger/read",{},c)).data.ledger.backup.budgets.length,0);
+    const alertScope={asOf:"2026-12-16"};
+    assert.equal((await request("automation/alerts",alertScope)).status,401);
+    assert.equal((await request("automation/alerts",alertScope,a,"bad")).status,403);
+    assert.equal((await request("automation/alerts",{...alertScope,owner:c.user.id},a)).status,400);
+    assert.equal((await request("automation/alerts",{asOf:"2026-02-30"},a)).status,400);
+    const alertsA=await request("automation/alerts",alertScope,a),alertsB=await request("automation/alerts",alertScope,b),alertsC=await request("automation/alerts",alertScope,c);
+    assert.equal(alertsA.status,200);assert.equal(alertsA.headers.get("cache-control"),"no-store");
+    assert.deepEqual(alertsA.data,alertsB.data);assert.equal(alertsA.data.revision,5);
+    assert.equal(alertsA.data.report.alerts.find(x=>x.kind==="budget").amountMinor,100000);
+    assert.equal(alertsC.data.report.alerts.some(x=>x.kind==="budget"),false);
+    assert.deepEqual((await request("ledger/read",{},a)).data.ledger.backup,advancedSnapshot.backup);
     const restore=(session,expectedRevision,expectedDigest,backup)=>request("ledger/restore",{confirm:true,expectedRevision,expectedDigest,backup},session);
     assert.deepEqual((await request("ledger/checkpoint",{},a)).data.ledger,{initialized:false,revision:0});
     assert.equal((await restore(a,4,advancedSnapshot.digest,fixture)).status,409);
