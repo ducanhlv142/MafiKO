@@ -6,12 +6,12 @@ import {supportedCurrencies,isValidCurrency} from "../../domain/finance/currency
 import {parseMoney,minorToDecimalString,formatMoney} from "../../domain/finance/money.js";
 import {buildFinanceOverview} from "../../domain/finance/finance-overview.js";
 
-export function mountLedgerEditor(parent:HTMLElement,language:"vi"|"en",submit:(command:SharedCommand)=>void){
+export function mountLedgerEditor(parent:HTMLElement,language:"vi"|"en",submit:(command:SharedCommand)=>void,storage:"sqlite"|"mobile"="sqlite"){
     const say=(vi:string,en:string)=>language==="en"?en:vi;
     const box=document.createElement("section");box.id="shared-ledger-editor";box.hidden=true;
     let data:FinanceBackup|undefined;
     const title=document.createElement("h4");title.textContent=say("Ghi chép trực tiếp vào sổ chung","Edit shared ledger");
-    const notice=document.createElement("p");notice.textContent=say("Các thay đổi bên dưới chỉ ghi SQLite. Trang nghiệp vụ cũ không đồng bộ. Tải lại sổ trước khi chỉnh sửa trên trình duyệt khác.","Changes below write SQLite only. Legacy finance pages do not sync. Reload the shared ledger before editing in another browser.");
+    const notice=document.createElement("p");notice.textContent=storage==="mobile"?say("Chỉ ghi sổ tài khoản trên thiết bị này. Đọc lại sau khi đồng bộ.","Writes only this device account ledger. Read again after sync."):say("Các thay đổi bên dưới chỉ ghi SQLite. Trang nghiệp vụ cũ không đồng bộ. Tải lại sổ trước khi chỉnh sửa trên trình duyệt khác.","Changes below write SQLite only. Legacy finance pages do not sync. Reload the shared ledger before editing in another browser.");
     const form=document.createElement("form");form.id="shared-command-form";
     const error=document.createElement("p");error.id="shared-editor-error";error.setAttribute("role","status");
     const field=(id:string,label:string,element:HTMLInputElement|HTMLSelectElement)=>{
@@ -36,7 +36,7 @@ export function mountLedgerEditor(parent:HTMLElement,language:"vi"|"en",submit:(
     const amount=input(),amountField=field("shared-command-amount",say("Số tiền (đơn vị tiền tệ)","Amount (major currency units)"),amount);amount.inputMode="decimal";amount.maxLength=32;
     const date=input("date"),dateField=field("shared-command-date",say("Ngày","Date"),date);
     const note=input(),noteField=field("shared-command-note",say("Ghi chú","Note"),note);note.maxLength=1000;
-    const button=document.createElement("button");button.id="shared-command-submit";button.type="submit";button.textContent=say("Lưu vào SQLite","Save to SQLite");form.append(button);
+    const button=document.createElement("button");button.id="shared-command-submit";button.type="submit";button.textContent=storage==="mobile"?say("Lưu sổ mobile","Save mobile ledger"):say("Lưu vào SQLite","Save to SQLite");form.append(button);
     const list=document.createElement("ul");list.id="shared-account-balances";
     function selectedAccount(){return data?.accounts.find(a=>a.id===account.value);}
     function selectedTx(){return data?.transactions.find(t=>t.id===transaction.value);}
@@ -75,7 +75,7 @@ export function mountLedgerEditor(parent:HTMLElement,language:"vi"|"en",submit:(
                 command=op==="transaction.create"?{type:op,accountId:a.id,...values}:{type:op,id:t!.id,...values};
             }else if(op==="transaction.delete"){const t=selectedTx();if(!t)throw Error();command={type:op,id:t.id};}
             else throw Error();
-            if(!window.confirm(say("Xác nhận ghi thay đổi vào sổ SQLite chung?","Confirm this change to the shared SQLite ledger?")))return;
+            if(!window.confirm(storage==="mobile"?say("Xác nhận ghi vào sổ mobile?","Confirm change to mobile ledger?"):say("Xác nhận ghi thay đổi vào sổ SQLite chung?","Confirm this change to the shared SQLite ledger?")))return;
             submit(command);
         }catch{error.textContent=say("Kiểm tra số tiền, tài khoản và các trường nhập.","Check the amount, account and input fields.");}
     };

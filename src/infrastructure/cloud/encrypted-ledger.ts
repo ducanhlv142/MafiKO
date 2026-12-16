@@ -28,10 +28,10 @@ export function createEncryptedLedgerTransport(config:{url:string;publishableKey
     if(!/^https:\/\/[a-z0-9]{20}\.supabase\.co\/?$/.test(config.url)||!/^sb_publishable_[A-Za-z0-9_-]{10,200}$/.test(config.publishableKey))throw new CloudLedgerError("CONFIG");
     const base=config.url.replace(/\/$/,"")+"/rest/v1/";
     const key=config.publishableKey;
-    async function request(path:string,accessToken:string,body?:object):Promise<unknown>{
+    async function request(path:string,accessToken:string,body?:object,signal?:AbortSignal):Promise<unknown>{
         if(typeof accessToken!=="string"||!accessToken||accessToken.length>32768||!/^[A-Za-z0-9_.-]+$/.test(accessToken))throw new CloudLedgerError("AUTH");
         let r:Response;
-        try{r=await fetcher(base+path,{method:body?"POST":"GET",headers:{apikey:key,Authorization:"Bearer "+accessToken,Accept:"application/json",...(body?{"Content-Type":"application/json"}:{})},...(body?{body:JSON.stringify(body)}:{}),cache:"no-store",redirect:"error",signal:AbortSignal.timeout(30000)});}catch{throw new CloudLedgerError("UNAVAILABLE");}
+        try{r=await fetcher(base+path,{method:body?"POST":"GET",headers:{apikey:key,Authorization:"Bearer "+accessToken,Accept:"application/json",...(body?{"Content-Type":"application/json"}:{})},...(body?{body:JSON.stringify(body)}:{}),cache:"no-store",redirect:"error",credentials:"omit",referrerPolicy:"no-referrer",signal:signal?AbortSignal.any([signal,AbortSignal.timeout(30000)]):AbortSignal.timeout(30000)});}catch{throw new CloudLedgerError("UNAVAILABLE");}
         if(!r.ok){await r.body?.cancel();throw new CloudLedgerError(r.status===409?"CONFLICT":r.status===401||r.status===403?"AUTH":r.status===400?"INVALID":r.status===413?"SIZE":"UNAVAILABLE");}
         // Bound the decoded response before parsing; JSON escaping adds small overhead for a valid envelope.
         const reader=r.body?.getReader();if(!reader)throw new CloudLedgerError("INVALID");
@@ -42,22 +42,24 @@ export function createEncryptedLedgerTransport(config:{url:string;publishableKey
         try{return JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(all));}catch{throw new CloudLedgerError("INVALID");}
     }
     return {
-        async read(accessToken:string,password:string):Promise<CloudSnapshot|null>{
-            const rows=await request("mafiko_ledgers?select=revision,digest,updated_at,envelope",accessToken);
+        async read(accessToken:string,password:string,owner?:string,signal?:AbortSignal):Promise<CloudSnapshot|null>{
+            if(owner!==undefined&&!/^[a-f0-9-]{36}$/i.test(owner))throw new CloudLedgerError("AUTH");
+            signal?.throwIfAborted();
+            const rows=await request(owner===undefined?"mafiko_ledgers?select=revision,digest,updated_at,envelope":"mafiko_ledgers?"+new URLSearchParams({select:"owner_id,revision,digest,updated_at,envelope",owner_id:"eq."+owner,limit:"2"}),accessToken,undefined,signal);
             if(!Array.isArray(rows)||rows.length>1)throw new CloudLedgerError("INVALID");if(!rows.length)return null;
-            const r=rows[0],m=meta(r);if(typeof r.envelope!=="string")throw new CloudLedgerError("INVALID");
+            const r=rows[0],m=meta(r);if(owner!==undefined&&r.owner_id!==owner)throw new CloudLedgerError("AUTH");if(typeof r.envelope!=="string")throw new CloudLedgerError("INVALID");
             size(r.envelope);if(await hash(r.envelope)!==m.digest)throw new CloudLedgerError("INVALID");
             const backup=validBackup(parseBackup(await unlockBackup(r.envelope,password)));
-            return {...m,backup};
+            signal?.throwIfAborted();return {...m,backup};
         },
-        async write(accessToken:string,password:string,backup:FinanceBackup,expected:{revision:number;digest:string},confirm:boolean):Promise<CloudRevision>{
+        async write(accessToken:string,password:string,backup:FinanceBackup,expected:{revision:number;digest:string},confirm:boolean,signal?:AbortSignal):Promise<CloudRevision>{
             if(confirm!==true||!Number.isSafeInteger(expected.revision)||expected.revision<0||expected.revision>=Number.MAX_SAFE_INTEGER||(expected.revision===0?expected.digest!=="":!/^[a-f0-9]{64}$/.test(expected.digest)))throw new CloudLedgerError("INVALID");
-            const envelope=await protectBackup(JSON.stringify(validBackup(backup)),password);size(envelope);
+            signal?.throwIfAborted();const envelope=await protectBackup(JSON.stringify(validBackup(backup)),password);size(envelope);
             const digest=await hash(envelope);
-            const result=await request("rpc/mafiko_write_ledger",accessToken,{expected_revision:expected.revision,expected_digest:expected.digest,encrypted_envelope:envelope});
+            signal?.throwIfAborted();const result=await request("rpc/mafiko_write_ledger",accessToken,{expected_revision:expected.revision,expected_digest:expected.digest,encrypted_envelope:envelope},signal);
             if(!Array.isArray(result)||result.length!==1)throw new CloudLedgerError("INVALID");
             const m=meta(result[0]);if(m.revision!==expected.revision+1||m.digest!==digest)throw new CloudLedgerError("INVALID");
-            return m;
+            signal?.throwIfAborted();return m;
         }
     };
 }

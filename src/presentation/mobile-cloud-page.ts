@@ -1,3 +1,4 @@
+import { mountMobileSync } from "./mobile-sync-panel.js";
 import { mountMobileLedgerPanel } from "./mobile-ledger-panel.js";
 import { MobileAuthController } from "../application/mobile-auth-controller.js";
 import { MobileOAuthFlow } from "../application/mobile-oauth-flow.js";
@@ -14,6 +15,7 @@ const hasCallback=Boolean(incoming.search||incoming.hash);
 if(hasCallback) history.replaceState(null,"",redirect);
 let controller: MobileAuthController | undefined;
 let ledgerPanel: ReturnType<typeof mountMobileLedgerPanel> | undefined;
+let syncPanel:ReturnType<typeof mountMobileSync>|undefined;
 let busy=false;
 let leavingForProvider=false;
 function render(message?:string):void {
@@ -22,7 +24,7 @@ function render(message?:string):void {
     login.disabled=!controller||busy||signedIn;
     logout.hidden=!signedIn&&!busy;
     verified.hidden=!signedIn;
-    ledgerPanel?.update();
+    ledgerPanel?.update();syncPanel?.update();
     status.textContent=message??(signedIn?"Đã đăng nhập / Signed in":state==="expired"?"Phiên hết hạn / Session expired":"Chưa đăng nhập / Signed out");
 }
 async function boot():Promise<void>{
@@ -36,6 +38,7 @@ async function boot():Promise<void>{
         if(!url||!key)throw Error("Cloud not configured");
         controller=new MobileAuthController(new MobileOAuthFlow(sessionStorage,redirect),new MobileSupabaseAuth({url,key}));
         ledgerPanel=mountMobileLedgerPanel(controller);
+        syncPanel=mountMobileSync(controller,{url,key});
         if(hasCallback){
             busy=true;render("Đang xác minh / Verifying…");
             const ok=await controller.finishGoogle(callback,()=>{});
@@ -43,7 +46,7 @@ async function boot():Promise<void>{
         }else render();
     }catch{
         try{sessionStorage.removeItem("mafiko.mobile.oauth.pending.v1");}catch{}
-        ledgerPanel?.lock();controller=undefined;busy=false;render("Cloud chưa được cấu hình hoặc không khả dụng / Cloud unavailable");
+        controller?.signOut();ledgerPanel?.lock();syncPanel?.update();syncPanel?.update();controller=undefined;busy=false;render("Cloud chưa được cấu hình hoặc không khả dụng / Cloud unavailable");
     }
 }
 login.addEventListener("click",async()=>{

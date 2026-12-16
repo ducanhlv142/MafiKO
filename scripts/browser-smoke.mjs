@@ -823,6 +823,46 @@ try{
     await writeFile("ui-smoke/portability-evidence.json",JSON.stringify({storesCompared:12,emptyTargetImport:true,nonemptyCheckpointRequired:true,downloadedEncryptedFile:true,wrongFileRejected:true,actualFileVerified:true,checkpointBalance:889000,replacementBalance:890000,offline:true},null,2));
     console.log("Data portability smoke PASS: encrypted safety file downloaded and verified offline before replacing independent ledger.");
     await cdp("Network.emulateNetworkConditions",{offline:false,latency:0,downloadThroughput:-1,uploadThroughput:-1});
+    await navigate("mobile-cloud.html",mobileOrigin);
+    await until(()=>js("document.querySelector('#cloud-status')?.textContent.includes('HTTPS required')"),"Mobile cloud must fail closed on HTTP");
+    assert.equal(await js("document.querySelector('#google-login').disabled"),true);
+    assert.equal(await js("document.querySelector('#mobile-ledger').hidden&&document.querySelector('#mobile-sync').hidden"),true);
+    const accountSync=await js(`(async()=>{
+        const {MobileAccountLedger}=await import('/dist-web/infrastructure/indexeddb/mobile-account-ledger.js');
+        const {createEncryptedLedgerTransport}=await import('/dist-web/infrastructure/cloud/encrypted-ledger.js');
+        const {compareMobileSync,applyMobileSync}=await import('/dist-web/application/mobile-sync.js');
+        const {parseBackup}=await import('/dist-web/storage/restore.js');
+        const {unlockBackup}=await import('/dist-web/storage/protected-backup.js');
+        const config={url:'https://abcdefghijklmnopqrst.supabase.co',publishableKey:'sb_publishable_synthetic_mock'};
+        const subject='12345678-1234-1234-1234-123456789abc';
+        const identity={issuer:config.url+'/auth/v1',subject,expiresAt:Date.now()+60000};
+        const controller=new AbortController(),signal=controller.signal;
+        const local=new MobileAccountLedger(identity,signal);
+        const other=new MobileAccountLedger({...identity,subject:'22345678-1234-1234-1234-123456789abc'},signal);
+        const b=parseBackup(await unlockBackup(${JSON.stringify(encrypted)},'mobile transfer smoke password'));
+        const password='synthetic mobile cloud passphrase';
+        let row=null,plaintext=false;
+        const mock=async(input,opts)=>{
+            if(opts.method==='GET')return Response.json(row?[row]:[]);
+            const payload=JSON.parse(opts.body);
+            plaintext=opts.body.includes(password)||opts.body.includes(b.accounts[0].id);
+            if(payload.expected_revision!==(row?.revision??0)||payload.expected_digest!==(row?.digest??''))return Response.json({}, {status:409});
+            const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(payload.encrypted_envelope))),x=>x.toString(16).padStart(2,'0')).join('');
+            row={owner_id:subject,revision:payload.expected_revision+1,digest:hash,updated_at:new Date().toISOString(),envelope:payload.encrypted_envelope};
+            return Response.json([{revision:row.revision,digest:row.digest,updated_at:row.updated_at}]);
+        };
+        const cloud=createEncryptedLedgerTransport(config,mock);
+        const remote={read:()=>cloud.read('synthetic.token',password,subject,signal),write:(data,expected)=>cloud.write('synthetic.token',password,data,expected,true,signal)};
+        await local.write(b,{revision:0,digest:''},true);
+        const plan=await compareMobileSync(local,remote,signal);
+        await applyMobileSync(local,remote,plan,'push',undefined,true,signal);
+        const equal=(await compareMobileSync(local,remote,signal)).state==='equal';
+        const isolated=(await other.read())===null;
+        controller.abort();let revoked=false;try{await local.read();}catch{revoked=true;}
+        return {equal,isolated,revoked,plaintext};
+    })()`);
+    assert.deepEqual(accountSync,{equal:true,isolated:true,revoked:true,plaintext:false});
+    console.log("Mobile account smoke PASS: default HTTP locked, real browser IndexedDB account isolation and encrypted CAS with mock cloud.");
     await viewport(844,390,true);await navigate("index.html",mobileOrigin);
     const landscape=await js("({viewport:document.documentElement.clientWidth,body:document.documentElement.scrollWidth})");
     assert.ok(landscape.body<=landscape.viewport+2,"Landscape overflow "+JSON.stringify(landscape));

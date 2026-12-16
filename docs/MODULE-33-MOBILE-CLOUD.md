@@ -1,6 +1,6 @@
 # Module 33 — Mobile identity and encrypted cross-device sync
 
-Status: implementation plan, not a completed feature. Baseline: Module 32 merge 6605b8b19b48d412fbdeeddc73f159426c5a9b80. No provider provisioned or deployment authorized.
+Status: implementation candidate; automated and live acceptance tracked separately. Baseline: Module 32 merge 6605b8b19b48d412fbdeeddc73f159426c5a9b80. No provider provisioned or deployment authorized.
 
 ## Architecture
 
@@ -38,3 +38,9 @@ Configure the dedicated HTTPS origin's exact /mobile-cloud.html callback and a n
 ## 33.2 — Account-bound local snapshot workspace
 
 The mobile account page uses a separate IndexedDB database (mafiko-mobile-accounts), with rows keyed by verified issuer and subject, revision/digest CAS, and a previous snapshot checkpoint. The UI allows explicit first initialization from a protected backup, read-only record counts, and encrypted export with password confirmation. Initialization requires a current verified session and user confirmation; it refuses replacement of any initialized ledger and checks exact record equivalence on readback. Export verifies decrypted round-trip equivalence. No guest access, automatic transfer, edit commands, or cloud sync. The repository supports replacement internally but the UI deliberately does not expose it until backup/restore and conflict handling are implemented. Logout, expiry, and page leave clear visible account data and cancel in-flight authorization; a committed write cannot be undone by abort. Data remains plaintext in local IndexedDB; protected exports are encrypted. Live browser/phone acceptance is still required.
+
+## 33.3–33.6 — Manual cross-device workflow
+
+The mobile workspace uses the same encrypted envelope and PostgreSQL CAS RPC as PC. Reads filter by the authenticated subject and reject mismatched owner metadata. The cloud passphrase never leaves the browser. Each apply reads fresh local and remote revisions, compares records, requires explicit direction and consent, and verifies the decrypted destination backup if the destination exists. Both versions are checked again before writing; the destination CAS prevents concurrent replacement. A successful response must be followed by exact readback. No retry on ambiguous failure. Divergent ledgers are not automatically merged: retain both encrypted backups, choose a direction explicitly, or perform the existing desktop three-way merge with a verified base and then pull the resulting cloud snapshot. No background sync. A change on the source after comparison may require a new sync; no distributed transaction.
+
+The account panel supports the existing shared command engine for ordinary finance and supported advanced commands, with mobile-specific labels and explicit read-before-edit CAS. Legacy guest pages remain independent. After sync, read the account ledger again before editing. Local data and checkpoint are plaintext at rest. Token and passphrases are memory-only; refresh/page exit requires reauthentication. Guest offline behavior is unchanged; authenticated account work is locked after session expiry. Real OAuth redirect, iOS/Android installed-app behavior, live provider data and hosting remain external acceptance gates. The default package is cloud-disabled. No service fees or new dependencies introduced.

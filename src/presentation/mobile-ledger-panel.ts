@@ -1,3 +1,7 @@
+import { mountLedgerEditor } from "./shared/shared-ledger-editor.js";
+import { mountAdvancedEditor } from "./shared/advanced-ledger-editor.js";
+import { applySharedCommand } from "../application/commands/shared-ledger-command.js";
+import type { MobileLedgerSnapshot } from "../infrastructure/indexeddb/mobile-account-ledger.js";
 import type { MobileAuthController } from "../application/mobile-auth-controller.js";
 import { MobileAccountLedger } from "../infrastructure/indexeddb/mobile-account-ledger.js";
 import { BACKUP_STORES } from "../storage/backup.js";
@@ -17,14 +21,39 @@ export function mountMobileLedgerPanel(auth:MobileAuthController){
     const initialize=document.querySelector<HTMLButtonElement>("#mobile-ledger-init")!;
     const exportButton=document.querySelector<HTMLButtonElement>("#mobile-ledger-export")!;
     let generation=0,busy=false,unlocked=false;
+    let displayed:MobileLedgerSnapshot|null=null;
+    const editors=document.querySelector<HTMLElement>("#mobile-editors")!;
+    const editor=mountLedgerEditor(editors,"vi",submit,"mobile");
+    const advanced=mountAdvancedEditor(editors,"vi","mobile-cloud.html",submit);
+    function display(snapshot:MobileLedgerSnapshot|null){
+        displayed=snapshot;
+        if(snapshot){editor.render(snapshot.backup);advanced.render(snapshot.backup);}
+        else{editor.clear();advanced.clear();}
+    }
+    function submit(command:unknown){
+        const expected=displayed;if(!expected)return;
+        run(async(repo,signal)=>{
+            const current=await repo.read();
+            if(!current||current.revision!==expected.revision||current.digest!==expected.digest)throw Error("Stale ledger");
+            const date=new Date(),day=[date.getFullYear(),String(date.getMonth()+1).padStart(2,"0"),String(date.getDate()).padStart(2,"0")].join("-");
+            const next=applySharedCommand(current.backup,command,{at:date.toISOString(),maxDate:day,id:()=>crypto.randomUUID()});
+            signal.throwIfAborted();
+            const saved=await repo.write(next,expected,true);
+            const result=await repo.read();
+            if(!result||result.digest!==saved.digest||result.revision!==saved.revision)throw Error("Readback changed");
+            assertMigrationMatch(next,result.backup);
+            return result;
+        },snapshot=>{display(snapshot);details.textContent=summary(snapshot.backup);status.textContent="Đã lưu / Saved · r"+snapshot.revision;});
+    }
     function controls(){
         panel.hidden=!unlocked;
+        editor.busy(!unlocked||busy);advanced.busy(!unlocked||busy);
         for(const control of [file,password,repeat,read,initialize,exportButton])control.disabled=!unlocked||busy;
     }
     function lock(){
         generation++;unlocked=false;busy=false;
         file.value="";password.value="";repeat.value="";
-        details.textContent="";status.textContent="";
+        details.textContent="";status.textContent="";display(null);
         controls();
     }
     function update(){
@@ -37,7 +66,7 @@ export function mountMobileLedgerPanel(auth:MobileAuthController){
     function run<T>(operation:(repo:MobileAccountLedger,signal:AbortSignal)=>Promise<T>,complete:(result:T)=>void){
         if(!unlocked||busy||auth.state.status!=="verified")return;
         const epoch=generation;
-        busy=true;details.textContent="";status.textContent="Đang xử lý / Working…";controls();
+        busy=true;display(null);details.textContent="";status.textContent="Đang xử lý / Working…";controls();
         void auth.withAuthorization((identity,_token,signal)=>operation(new MobileAccountLedger(identity,signal),signal))
             .then(result=>{if(epoch===generation&&auth.state.status==="verified")complete(result);})
             .catch(()=>{if(epoch===generation&&auth.state.status==="verified")status.textContent="Thao tác không hoàn tất. Đọc lại sổ trước khi thử lại. / Operation failed or uncertain. Read ledger before retrying.";})
@@ -45,7 +74,7 @@ export function mountMobileLedgerPanel(auth:MobileAuthController){
     }
     read.addEventListener("click",()=>run(repo=>repo.read(),snapshot=>{
         status.textContent=snapshot?"Revision "+snapshot.revision+" · "+snapshot.updatedAt:"Chưa khởi tạo sổ / No initialized ledger";
-        details.textContent=snapshot?summary(snapshot.backup):"";
+        display(snapshot);details.textContent=snapshot?summary(snapshot.backup):"";
     }));
     initialize.addEventListener("click",()=>{
         const selected=file.files?.[0],pass=password.value;
