@@ -1,3 +1,4 @@
+import { mountMobileLedgerPanel } from "./mobile-ledger-panel.js";
 import { MobileAuthController } from "../application/mobile-auth-controller.js";
 import { MobileOAuthFlow } from "../application/mobile-oauth-flow.js";
 import { MobileSupabaseAuth } from "../infrastructure/cloud/mobile-supabase-auth.js";
@@ -12,6 +13,7 @@ const hasCallback=Boolean(incoming.search||incoming.hash);
 // Strip callback before loading configuration or making provider requests.
 if(hasCallback) history.replaceState(null,"",redirect);
 let controller: MobileAuthController | undefined;
+let ledgerPanel: ReturnType<typeof mountMobileLedgerPanel> | undefined;
 let busy=false;
 let leavingForProvider=false;
 function render(message?:string):void {
@@ -20,6 +22,7 @@ function render(message?:string):void {
     login.disabled=!controller||busy||signedIn;
     logout.hidden=!signedIn&&!busy;
     verified.hidden=!signedIn;
+    ledgerPanel?.update();
     status.textContent=message??(signedIn?"Đã đăng nhập / Signed in":state==="expired"?"Phiên hết hạn / Session expired":"Chưa đăng nhập / Signed out");
 }
 async function boot():Promise<void>{
@@ -32,6 +35,7 @@ async function boot():Promise<void>{
         const key=config.querySelector<HTMLMetaElement>('meta[name="mafiko-supabase-key"]')?.content??"";
         if(!url||!key)throw Error("Cloud not configured");
         controller=new MobileAuthController(new MobileOAuthFlow(sessionStorage,redirect),new MobileSupabaseAuth({url,key}));
+        ledgerPanel=mountMobileLedgerPanel(controller);
         if(hasCallback){
             busy=true;render("Đang xác minh / Verifying…");
             const ok=await controller.finishGoogle(callback,()=>{});
@@ -39,7 +43,7 @@ async function boot():Promise<void>{
         }else render();
     }catch{
         try{sessionStorage.removeItem("mafiko.mobile.oauth.pending.v1");}catch{}
-        controller=undefined;busy=false;render("Cloud chưa được cấu hình hoặc không khả dụng / Cloud unavailable");
+        ledgerPanel?.lock();controller=undefined;busy=false;render("Cloud chưa được cấu hình hoặc không khả dụng / Cloud unavailable");
     }
 }
 login.addEventListener("click",async()=>{
@@ -52,9 +56,9 @@ login.addEventListener("click",async()=>{
     }catch{leavingForProvider=false;busy=false;render("Không thể đăng nhập / Could not sign in");}
 });
 logout.addEventListener("click",()=>{controller?.signOut();busy=false;render();});
-document.querySelector("#guest-link")?.addEventListener("click",()=>controller?.signOut());
+document.querySelector("#guest-link")?.addEventListener("click",()=>{controller?.signOut();ledgerPanel?.lock();});
 // Do not clear the pending PKCE verifier on navigation to Google; it is needed on return.
 window.addEventListener("pagehide",()=>{if(!leavingForProvider){controller?.signOut();busy=false;render();}});
 window.addEventListener("pageshow",event=>{if(event.persisted){leavingForProvider=false;controller?.signOut();busy=false;}if(controller&&!busy)render();});
-window.setInterval(()=>{if(controller&&!busy&&controller.state.status==="expired")render();},1000);
+window.setInterval(()=>{if(controller&&controller.state.status==="expired")render();},1000);
 void boot();
