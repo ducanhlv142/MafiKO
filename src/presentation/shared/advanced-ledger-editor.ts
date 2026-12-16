@@ -130,7 +130,7 @@ export function mountAdvancedEditor(parent:HTMLElement,language:"vi"|"en",page:s
             set("name",r?.name??"");set("currency",r?.currency??"VND");set("targetMinor",r?minorToDecimalString(r.targetMinor,r.currency):"");set("manualMinor",r?minorToDecimalString(r.manualMinor,r.currency):"0");set("deadline",r?.deadline??"");set("note",r?.note??"");
         }
         const id=value("id"),c=selectedCurrency();
-        function fillRecord(r:object|undefined){if(!r)return;for(const [key,v] of Object.entries(r)){if(key==="id"||!controls.has(key))continue;if(key.endsWith("Minor")&&typeof v==="number"&&c)set(key,minorToDecimalString(v,c));else if(key==="annualRateBps"&&typeof v==="number")set(key,String(v/100));else set(key,String(v??""));}}
+        function fillRecord(r:object|undefined){if(!r)return;for(const k of ["dueDate","maturityDate","endDate"])if(controls.has(k))set(k,"");for(const [key,v] of Object.entries(r)){if(key==="id"||!controls.has(key))continue;if(key.endsWith("Minor")&&typeof v==="number"&&c)set(key,minorToDecimalString(v,c));else if(key==="annualRateBps"&&typeof v==="number")set(key,String(v/100));else set(key,String(v??""));}}
         if(op()==="loan.update")fillRecord(b.loans.find(x=>x.id===id));
         if(op()==="loan.payment.update")fillRecord(b.loanPayments.find(x=>x.id===id));
         if(op()==="savings.update")fillRecord(b.savingsPlans.find(x=>x.id===id));

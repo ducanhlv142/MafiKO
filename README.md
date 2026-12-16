@@ -183,3 +183,6 @@ Switch explicitly between the browser ledger and account-bound SQLite. All 12 ex
 
 ### Advanced shared finance operations (Module 28B.4)
 Account-mode forms support transfers, budgets, loan payments, savings movements, manual goals, recurring occurrences and categories. See [scope and limits](docs/MODULE-28B4-ADVANCED-FINANCE.md).
+
+### Shared finance recovery (Module 28B.5)
+Additional finance commands and encrypted restore preview for initialized account ledgers, with an atomic previous-restore checkpoint. See [scope and recovery limits](docs/MODULE-28B5-RECOVERY.md).
