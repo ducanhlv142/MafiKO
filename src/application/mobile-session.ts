@@ -35,7 +35,7 @@ export class MobileSession {
             if (generation !== this.generation || controller.signal.aborted) return false;
             const { issuer, subject, expiresAt } = identity;
             const url = new URL(issuer);
-            if (url.protocol !== "https:" || url.origin !== issuer || !subject.trim() ||
+            if (url.protocol !== "https:" || (url.origin !== issuer && url.origin + "/auth/v1" !== issuer) || !subject.trim() ||
                 !Number.isFinite(expiresAt) || expiresAt <= this.now()) {
                 throw new Error("Invalid verified identity");
             }
