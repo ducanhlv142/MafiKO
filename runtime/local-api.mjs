@@ -51,6 +51,20 @@ export async function handleLocalApi(req,res,url,canonical,sessions,ai,accounts,
                 return reply(res,200,{apiVersion:API_VERSION,session:accounts.status(id),ledgerMode:"browser-independent-of-account",providers:{local:true,google:!!cloud,email:!!cloud}});
             }
             if(method!=="POST"||req.headers.origin!=="http://"+canonical)rejectRequest(req,403,"ORIGIN_REQUIRED");
+            if(path==="/api/v1/account/automation/alerts"){
+                if(!ledgers)rejectRequest(req,404,"LEDGER_DISABLED");
+                const authorize=()=>accounts.requireOwner(id,req.headers["x-mafiko-account-csrf"]);
+                authorize();
+                const input=await body(req,1024);
+                const {isISODate}=await import("../dist-web/domain/finance/validation.js");
+                if(!input||typeof input!=="object"||Array.isArray(input)||Object.keys(input).length!==1||!isISODate(input.asOf))throw new ApiError(400,"INVALID_INPUT");
+                const ledger=await ledgers.read(authorize,true);
+                if(!ledger.initialized)throw new AccountError(404,"LEDGER_NOT_INITIALIZED");
+                const {deriveFinancialAlerts}=await import("../dist-web/application/queries/financial-alerts.js");
+                const report=deriveFinancialAlerts(ledger.backup,input.asOf);
+                authorize();
+                return reply(res,200,{apiVersion:API_VERSION,revision:ledger.revision,report});
+            }
             if(path.startsWith("/api/v1/account/assistant/")){
                 if(!ledgers)rejectRequest(req,404,"LEDGER_DISABLED");
                 const authorize=()=>accounts.requireOwner(id,req.headers["x-mafiko-account-csrf"]);

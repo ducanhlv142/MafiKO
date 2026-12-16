@@ -50,6 +50,7 @@ try {
     if(!shared&&(location.pathname==="/"||location.pathname==="/index.html")){
         void import("./dist-web/presentation/shared/account-panel.js").then(m=>m.initAccountPanel(bootLang)).catch(error=>console.warn("MafiKO account panel:",error));
         void import("./runtime-client.js").then(m=>m.initRuntimePanel(bootLang)).catch(error=>console.warn("MafiKO runtime panel:",error));
+        void import("./dist-web/presentation/shared/automation-panel.js").then(m=>m.mountAutomation(bootLang)).catch(error=>console.warn("MafiKO reminders:",error));
         void import("./dist-web/presentation/shared/ai-panel.js").then(m=>m.initAiPanel(bootLang)).catch(error=>console.warn("MafiKO AI panel:",error));
     }
 } catch(error) {
