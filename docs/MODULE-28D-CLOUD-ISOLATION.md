@@ -1,0 +1,12 @@
+# Module 28D — Session-bound cloud access
+
+Cloud identity access tokens are retained only in process memory, bound to the exact MafiKO session that obtained them through the verified Google PKCE or email OTP flow. No refresh token retained; no auto-refresh. The local account session remains bounded by the provider lifetime (at most one hour) and 30-minute inactivity. Reauthentication is required after expiry or restart. Session removal, rotation, logout or revocation drops the token reference and aborts in-flight cloud requests; a periodic sweep drops expired cloud sessions. An abort cannot undo a request already processed remotely. No token returned in HTTP responses, IndexedDB, localStorage, finance backups or Git.
+
+Explicit dashboard "Check cloud storage connection" uses POST /api/v1/account/cloud/probe, requiring current account cookie and CSRF, with no caller-supplied owner. It checks the configured issuer, fetches /auth/v1/user with the session's access token, requires the same verified subject and confirmed email, then selects only owner_id/revision/digest/updated_at from the RLS-protected row with a subject filter. Reject mismatched identity/row and invalidate local session; recheck session before and after awaits. Local accounts cannot invoke cloud access. One operation at a time per session; bounded response and timeout. No finance data sent/read, no encryption password, no write. No probe automatically at sign-in. A configured project may lack the migration, resulting in an unavailable probe without changing the ledger.
+
+Local and provider identities remain distinct (issuer + subject); no email-based linking, silent reassignment or cross-owner migration. Explicit backup/import of the old local ledger into a verified cloud account must be separately designed and confirmed in Module 29B. No remote logout across devices or live JWT revocation guarantee; Supabase access tokens can remain valid until expiration. This module prevents reuse through MafiKO's revoked local session, not reuse of a stolen external token. Remote session management, refresh and mobile HTTPS authorization remain deferred. No live project configuration, cloud sync or actual migration performed. SQL RLS remains the independent storage boundary. CI uses mocked provider endpoints and existing disposable PostgreSQL RLS test. No new dependencies.
+
+References:
+- https://supabase.com/docs/guides/auth/sessions
+- https://supabase.com/docs/reference/javascript/auth-getuser
+- https://supabase.com/docs/guides/auth/signout

@@ -6,11 +6,21 @@ import {join} from "node:path";
 import {once} from "node:events";
 import {request} from "node:http";
 import {createLocalServer} from "./serve.mjs";
+import {createAccountService,AccountError} from "../runtime/accounts/account-service.mjs";
 import {cloudConfig,createCloudAuth} from "../runtime/accounts/cloud-auth.mjs";
 const config={url:"https://abcdefghijklmnopqrst.supabase.co",key:"sb_publishable_synthetic_mock"};
 const id="12345678-1234-4234-8234-123456789abc";
-let challenge,provider="google",confirmed=true,calls=0;
+let challenge,provider="google",confirmed=true,calls=0,wrongOwner=false,wrongUser=false,restCalls=0;
+const otherId="87654321-4321-4321-8321-cba987654321";
 const mock=async(url,options)=>{
+    if(url.startsWith(config.url+"/rest/v1/")){
+        restCalls++;const u=new URL(url);
+        assert.equal(u.searchParams.get("select"),"owner_id,revision,digest,updated_at");
+        assert.equal(u.searchParams.get("owner_id"),"eq."+id);
+        assert.equal(options.headers.Authorization,"Bearer synthetic-access");
+        assert.equal(options.body,undefined);
+        return Response.json([{owner_id:wrongOwner?otherId:id,revision:3,digest:"a".repeat(64),updated_at:"2026-12-16T08:00:00Z"}]);
+    }
     assert.ok(url.startsWith(config.url+"/auth/v1/"));
     assert.equal(options.redirect,"error");assert.equal(options.headers.apikey,config.key);
     const data=options.body?JSON.parse(options.body):undefined;
@@ -20,7 +30,7 @@ const mock=async(url,options)=>{
         calls++;provider="google";
     }else if(url.endsWith("/otp")){assert.deepEqual(data,{email:"user@example.test",create_user:true});return Response.json({});}
     else if(url.endsWith("/verify")){assert.equal(data.type,"email");if(data.token!=="123456")return Response.json({}, {status:400});provider="email";}
-    else if(url.endsWith("/user")){assert.equal(options.headers.Authorization,"Bearer synthetic-access");return Response.json({id,email:"user@example.test",email_confirmed_at:confirmed?"2026-01-01":null,is_anonymous:false,app_metadata:{provider},created_at:"2026-01-01"});}
+    else if(url.endsWith("/user")){assert.equal(options.headers.Authorization,"Bearer synthetic-access");return Response.json({id:wrongUser?otherId:id,email:"user@example.test",email_confirmed_at:confirmed?"2026-01-01":null,is_anonymous:false,app_metadata:{provider},created_at:"2026-01-01"});}
     else throw Error("Unexpected URL");
     return Response.json({access_token:"synthetic-access",refresh_token:"synthetic-refresh",token_type:"bearer",expires_in:600,user:{id:"untrusted"}});
 };
@@ -63,7 +73,15 @@ try{
     assert.ok(!JSON.stringify(session).includes("synthetic-access"));
     assert.equal((await callback(target,flowCookie)).headers.get("location"),"/index.html?account=failed");assert.equal(calls,1);
     assert.equal((await api("cloud/email/send",{cookie:account,input:{email:"user@example.test"}})).status,409);
+    assert.equal((await api("cloud/probe",{input:{}})).status,401);
+    assert.equal((await api("cloud/probe",{cookie:account,csrf:"bad",input:{}})).status,403);
+    assert.equal((await api("cloud/probe",{cookie:account,csrf:session.csrf,input:{owner:otherId}})).status,409);
+    assert.equal(restCalls,0);
+    const probe=await api("cloud/probe",{cookie:account,csrf:session.csrf,input:{}});
+    assert.equal(probe.status,200);assert.equal(probe.data.storage.revision,3);assert.equal(restCalls,1);
+    assert.ok(!JSON.stringify(probe.data).includes("synthetic-access"));assert.equal(probe.data.storage.owner_id,undefined);
     assert.equal((await api("logout",{cookie:account,csrf:session.csrf,input:{}})).status,200);
+    assert.equal((await api("cloud/probe",{cookie:account,csrf:session.csrf,input:{}})).status,401);assert.equal(restCalls,1);
     assert.equal((await api("cloud/email/send",{input:{email:"invalid"}})).status,400);
     assert.equal((await api("cloud/email/send",{input:{email:"user@example.test"}})).status,200);
     assert.equal((await api("cloud/email/verify",{input:{email:"user@example.test",code:"wrong"}})).status,400);
@@ -74,6 +92,30 @@ try{
     assert.ok(!JSON.stringify(email.data).includes("synthetic-refresh"));
     const status=await api("status",{cookie:cookieOf(email)});assert.equal(status.data.ledgerMode,"browser-independent-of-account");
     assert.equal((await api("status")).data.session.active,false);
+    wrongOwner=true;
+    assert.equal((await api("cloud/probe",{cookie:cookieOf(email),csrf:email.data.session.csrf,input:{}})).status,401);
+    assert.equal((await api("status",{cookie:cookieOf(email)})).data.session.active,false);wrongOwner=false;
+    const again=await api("cloud/email/verify",{input:{email:"user@example.test",code:"123456"}});
+    wrongUser=true;const before=restCalls;
+    assert.equal((await api("cloud/probe",{cookie:cookieOf(again),csrf:again.data.session.csrf,input:{}})).status,401);
+    assert.equal(restCalls,before);wrongUser=false;
+    // Independent in-memory credentials; revoked operations cannot return stale data.
+    let time=0;const svc=createAccountService({dir:join(dir,"scope"),now:()=>time});
+    const verified=(subject,accessToken)=>({user:{id:subject,issuer:config.url+"/auth/v1",handle:"synthetic",provider:"email",createdAt:0},accessToken,lifetime:600000});
+    try{
+        const a=svc.acceptVerified(verified(id,"token-a")),b=svc.acceptVerified(verified(otherId,"token-b"));
+        assert.equal(await svc.withCloudAccess(a.id,a.session.csrf,async x=>x.accessToken==="token-a"&&x.subject===id),true);
+        assert.equal(await svc.withCloudAccess(b.id,b.session.csrf,async x=>x.accessToken==="token-b"&&x.subject===otherId),true);
+        await assert.rejects(svc.withCloudAccess(a.id,b.session.csrf,async()=>true),{code:"CSRF_INVALID"});
+        let release,signal;const pending=svc.withCloudAccess(a.id,a.session.csrf,async x=>{signal=x.signal;await new Promise(r=>release=r);return "stale";});
+        await assert.rejects(svc.withCloudAccess(a.id,a.session.csrf,async()=>true),{code:"TRY_LATER"});
+        svc.logout(a.id,a.session.csrf);assert.equal(signal.aborted,true);release();
+        await assert.rejects(pending,{code:"ACCOUNT_REQUIRED"});
+        assert.equal(svc.status(b.id).active,true);
+        time=600001;await assert.rejects(svc.withCloudAccess(b.id,b.session.csrf,async()=>true),{code:"ACCOUNT_REQUIRED"});
+        const local=await svc.register({handle:"localuser",password:"synthetic local password"});
+        await assert.rejects(svc.withCloudAccess(local.id,local.session.csrf,async()=>true),{code:"CLOUD_REAUTH_REQUIRED"});
+    }finally{await svc.close();}
     let now=0;const expired=createCloudAuth({config,fetcher:mock,now:()=>now});
     const a=expired.startGoogle("127.0.0.1:8000"),url=new URL(new URL(a.url).searchParams.get("redirect_to"));url.searchParams.set("code","synthetic-code");now=600001;
     await assert.rejects(expired.finishGoogle(a.id,url.searchParams,"127.0.0.1:8000"),{code:"CLOUD_AUTH_FAILED"});

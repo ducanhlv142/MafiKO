@@ -2,7 +2,7 @@ import {mountSharedLedger} from "./shared-ledger-panel.js";
 type Profile={id:string;handle:string;createdAt:number;provider:"local"|"google"|"email";issuer?:string};
 type AccountSession={active:false}|{active:true;user:Profile;csrf:string;expiresAt:number};
 type SessionInfo={ref:string;current:boolean;expiresAt:number;idleExpiresAt:number};
-type ResponseData={sessions?:SessionInfo[];apiVersion:1;session:AccountSession;error?:string;providers?:{local:boolean;google:boolean;email:boolean};authorizationUrl?:string};
+type ResponseData={storage?:{connected:boolean;initialized:boolean;revision:number};sessions?:SessionInfo[];apiVersion:1;session:AccountSession;error?:string;providers?:{local:boolean;google:boolean;email:boolean};authorizationUrl?:string};
 export function initAccountPanel(language:"vi"|"en",options:{sharedWorkspace?:boolean}={}){
     const main=document.querySelector("main");if(!main)return;
     const say=(vi:string,en:string)=>language==="en"?en:vi;
@@ -40,6 +40,11 @@ export function initAccountPanel(language:"vi"|"en",options:{sharedWorkspace?:bo
     const newPassword=passwordField("identity-new-password",say("Mật khẩu mới","New password"),"new-password");
     const confirmPassword=passwordField("identity-confirm-password",say("Nhập lại mật khẩu mới","Confirm new password"),"new-password");
     const changeButton=button("identity-change-password",say("Đổi mật khẩu và đăng xuất mọi phiên","Change password and sign out all sessions"),changeForm);changeButton.type="submit";
+    const probe=button("identity-cloud-probe",say("Kiểm tra kết nối kho cloud","Check cloud storage connection"),security);probe.hidden=true;
+    const probeStatus=document.createElement("p");probeStatus.id="identity-cloud-probe-status";probeStatus.setAttribute("role","status");security.append(probeStatus);
+    let probeGeneration=0;
+    function clearProbe(){probeGeneration++;probeStatus.textContent="";delete probeStatus.dataset.state;}
+    document.addEventListener("visibilitychange",()=>{if(document.hidden)clearProbe();});window.addEventListener("pagehide",clearProbe);
     security.prepend(securityTitle);security.append(list,changeForm);
     let enabled={google:false,email:false};
     let current:AccountSession={active:false},busy=false;
@@ -49,6 +54,7 @@ export function initAccountPanel(language:"vi"|"en",options:{sharedWorkspace?:bo
         google.textContent=enabled.google?say("Tiếp tục với Google","Continue with Google"):say("Google — chưa cấu hình","Google — not configured");
         email.textContent=enabled.email?say("Tiếp tục với Email","Continue with Email"):say("Email — chưa cấu hình","Email — not configured");
         if(current.active||!enabled.email)cloudForm.hidden=true;
+        probe.hidden=!current.active||current.user.provider==="local";probe.disabled=busy;
         security.hidden=!current.active;changeForm.hidden=!current.active||current.user.provider!=="local";
         if(!current.active)list.replaceChildren();
         for(const item of [cloudEmail,cloudCode,sendCode,verifyCode,listButton,revokeButton,changeButton,oldPassword,newPassword,confirmPassword])item.disabled=busy;
@@ -64,16 +70,26 @@ export function initAccountPanel(language:"vi"|"en",options:{sharedWorkspace?:bo
         return data;
     }
     async function run(fn:()=>Promise<void>){
-        if(busy)return;shared.reset();busy=true;for(const item of [login,register,check,logout,handle,password])item.disabled=true;controls();
+        if(busy)return;clearProbe();shared.reset();busy=true;for(const item of [login,register,check,logout,handle,password])item.disabled=true;controls();
         try{await fn();}catch(error){
             const code=error instanceof Error?error.message:"UNAVAILABLE";
-            const messages:Record<string,string>={ACCOUNT_REQUIRED:say("Phiên đã hết hạn. Kiểm tra tài khoản hoặc đăng nhập lại.","Session expired. Check account or sign in again."),PASSWORD_UNCHANGED:say("Mật khẩu mới phải khác mật khẩu hiện tại.","New password must differ from the current password."),CREDENTIAL_CONFLICT:say("Mật khẩu đã thay đổi ở phiên khác. Đăng nhập lại.","Password changed in another session. Sign in again."),LOGIN_FAILED:say("Tên đăng nhập hoặc mật khẩu không đúng.","Incorrect username or password."),HANDLE_UNAVAILABLE:say("Tên này đã được sử dụng.","Username unavailable."),INVALID_CREDENTIALS:say("Kiểm tra tên đăng nhập và mật khẩu.","Check username and password."),TRY_LATER:say("Quá nhiều lần thử, thử lại sau một phút.","Too many attempts, retry in a minute."),ACCOUNT_DISABLED:say("Backend tài khoản chưa bật trên bản này.","Account backend is not enabled in this build.")};
-            if(code==="ACCOUNT_REQUIRED"){current={active:false};shared.reset();}
+            const messages:Record<string,string>={CLOUD_STORAGE_UNAVAILABLE:say("Không đọc được metadata cloud. Kiểm tra cấu hình hoặc migration Supabase.","Cloud metadata unavailable. Check Supabase configuration or migration."),CLOUD_IDENTITY_MISMATCH:say("Định danh cloud không khớp. Đăng nhập lại.","Cloud identity mismatch. Sign in again."),CLOUD_AUTH_FAILED:say("Phiên cloud không còn hợp lệ. Đăng nhập lại.","Cloud session no longer valid. Sign in again."),ACCOUNT_REQUIRED:say("Phiên đã hết hạn. Kiểm tra tài khoản hoặc đăng nhập lại.","Session expired. Check account or sign in again."),PASSWORD_UNCHANGED:say("Mật khẩu mới phải khác mật khẩu hiện tại.","New password must differ from the current password."),CREDENTIAL_CONFLICT:say("Mật khẩu đã thay đổi ở phiên khác. Đăng nhập lại.","Password changed in another session. Sign in again."),LOGIN_FAILED:say("Tên đăng nhập hoặc mật khẩu không đúng.","Incorrect username or password."),HANDLE_UNAVAILABLE:say("Tên này đã được sử dụng.","Username unavailable."),INVALID_CREDENTIALS:say("Kiểm tra tên đăng nhập và mật khẩu.","Check username and password."),TRY_LATER:say("Quá nhiều lần thử, thử lại sau một phút.","Too many attempts, retry in a minute."),ACCOUNT_DISABLED:say("Backend tài khoản chưa bật trên bản này.","Account backend is not enabled in this build.")};
+            if(["ACCOUNT_REQUIRED","CLOUD_AUTH_FAILED","CLOUD_IDENTITY_MISMATCH"].includes(code)){render({active:false});}
             cloudCode.value="";status.dataset.state="error";status.textContent=messages[code]??say("Không truy cập được backend tài khoản. Sổ hiện tại không bị thay đổi.","Account backend unavailable. Existing ledger is unchanged.");
         }finally{password.value="";clearSecrets();busy=false;for(const item of [login,register,check,logout,handle,password])item.disabled=false;controls();}
     }
     async function refresh(){const data=await api("status");enabled=data.providers??{google:false,email:false};render(data.session);}
     check.onclick=()=>void run(refresh);
+    probe.onclick=()=>void run(async()=>{
+        if(!current.active||current.user.provider==="local")return;
+        const generation=probeGeneration,csrf=current.csrf;
+        const data=await api("cloud/probe",{},csrf);
+        if(!current.active||current.csrf!==csrf||generation!==probeGeneration||document.hidden)return;
+        if(data.storage?.connected!==true)throw Error("CLOUD_STORAGE_UNAVAILABLE");
+        render(data.session);
+        probeStatus.dataset.state="ready";
+        probeStatus.textContent=data.storage.initialized?say("Kho cloud kết nối được · revision ","Cloud storage connected · revision ")+data.storage.revision:say("Kho cloud kết nối được; chưa có sổ cloud.","Cloud storage connected; no cloud ledger yet.");
+    });
     function clearSecrets(){oldPassword.value=newPassword.value=confirmPassword.value="";}
     async function sessions(){
         if(!current.active)return;
