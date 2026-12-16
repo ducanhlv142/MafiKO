@@ -216,6 +216,8 @@ try{
     assert.equal(mockCloudRow.revision,1);
     await change("#cloud-sync-password","synthetic browser sync passphrase");await click("#cloud-sync-preview");
     await until(()=>js("document.querySelector('#cloud-sync-status').dataset.state==='identical'"),"Cloud sync readback mismatch",30000);
+    await js("window.confirm=()=>true;document.querySelector('#cloud-sync-save-base').click()");
+    await until(()=>js("document.querySelector('#cloud-sync-status').dataset.state==='base-saved'"),"Common sync base save failed");
     await screenshot("cloud-sync-verified");
     await click("#identity-logout");
     await until(()=>js("document.querySelector('#identity-status').dataset.state==='inactive'"),"Mock cloud logout failed");

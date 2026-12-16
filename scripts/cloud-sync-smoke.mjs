@@ -67,6 +67,14 @@ try{
     assert.equal((await api(laptop,"ledger/initialize",{confirm:true,backup},b)).status,201);
     assertMigrationMatch(fixture,(await api(laptop,"ledger/read",{},b)).data.ledger.backup);
     assert.equal((await read(pc,other)).data.cloud.initialized,false);
+    const baseInput={localRevision:local.revision,localDigest:local.digest,cloudRevision:1,cloudDigest:digest(encrypted)};
+    assert.equal((await api(pc,"cloud/sync/save-base",{...baseInput,localRevision:99},a)).status,409);
+    assert.equal((await api(pc,"cloud/sync/save-base",baseInput,a)).status,200);
+    assert.equal((await api(pc,"cloud/sync/base",{},a)).data.cloud.envelope,encrypted);
+    assert.equal((await api(pc,"cloud/sync/base",{},other)).data.cloud.initialized,false);
+    assert.equal((await api(laptop,"cloud/sync/base",{},b)).data.cloud.initialized,false);
+    assert.equal((await api(laptop,"cloud/sync/save-base",baseInput,b)).status,200);
+    assert.equal((await api(laptop,"cloud/sync/base",{},b)).data.cloud.digest,digest(encrypted));
     assert.equal((await write(pc,a,input)).status,409);
     const localB=(await api(laptop,"ledger/read",{},b)).data.ledger;
     const next={...input,expectedRevision:1,expectedDigest:digest(encrypted),localRevision:localB.revision,localDigest:localB.digest};

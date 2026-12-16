@@ -198,3 +198,6 @@ Initialize a shared account ledger with a verified encrypted safety backup and e
 
 ### Manual cloud sync (Module 29C)
 Compare account-bound PC and cloud snapshots, verify an encrypted destination backup, explicitly push or pull, and reconcile readback. Requires configured Supabase and verified Google/email account. No background sync or automatic merge. See [scope](docs/MODULE-29C-MANUAL-SYNC.md).
+
+### Conservative conflict resolution (Module 29D)
+Save a verified common base and preview audited three-way merge of independent changes. Conflicts block merging; apply to PC first, then compare before any manual cloud upload. See [scope](docs/MODULE-29D-CONFLICT-RESOLUTION.md).
