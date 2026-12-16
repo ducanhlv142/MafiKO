@@ -10,8 +10,8 @@ function ownerParts(owner){
     return [owner.issuer,owner.subject];
 }
 export async function openLedgerStore(dir){
-    const [{DatabaseSync},{parseBackup},{inspectFinanceIntegrity},{buildFinanceOverview},{BACKUP_STORES},{applySharedCommand},{DomainError}]=await Promise.all([
-        import("node:sqlite"),import("../../dist-web/storage/restore.js"),import("../../dist-web/storage/integrity.js"),import("../../dist-web/domain/finance/finance-overview.js"),import("../../dist-web/storage/backup.js"),import("../../dist-web/application/commands/shared-ledger-command.js"),import("../../dist-web/domain/finance/errors.js")
+    const [{DatabaseSync},{parseBackup},{inspectFinanceIntegrity},{buildFinanceOverview},{BACKUP_STORES},{applySharedCommand},{DomainError},{assertMigrationMatch}]=await Promise.all([
+        import("node:sqlite"),import("../../dist-web/storage/restore.js"),import("../../dist-web/storage/integrity.js"),import("../../dist-web/domain/finance/finance-overview.js"),import("../../dist-web/storage/backup.js"),import("../../dist-web/application/commands/shared-ledger-command.js"),import("../../dist-web/domain/finance/errors.js"),import("../../dist-web/storage/verified-migration.js")
     ]);
     await mkdir(dir,{recursive:true,mode:0o700});
     const file=join(dir,"finance.sqlite"),handle=await open(file,"a",0o600);await handle.close();
@@ -67,8 +67,11 @@ export async function openLedgerStore(dir){
             try{
                 if(lookup.get(...parts))throw new AccountError(409,"LEDGER_EXISTS");
                 insert.run(...parts,payload,sha,updatedAt);
-                const result=view(lookup.get(...parts));
-                db.exec("COMMIT;");return result;
+                const result=view(lookup.get(...parts),true);
+                // Verify the persisted records before committing the initial copy.
+                try{assertMigrationMatch(input,result.backup);}catch{throw new AccountError(400,"MIGRATION_MISMATCH");}
+                const {backup:_private,...summary}=result;
+                db.exec("COMMIT;");return summary;
             }catch(error){db.exec("ROLLBACK;");throw error;}
         },
         command(owner,expectedRevision,input){
