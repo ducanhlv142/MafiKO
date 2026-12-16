@@ -19,7 +19,7 @@ async function walk(dir,prefix=""){
         const path=join(dir,name),relative=prefix+"/"+name,stat=await lstat(path);
         assert.ok(!stat.isSymbolicLink(),"Symbolic link in release");
         if(stat.isDirectory()){await walk(path,relative);continue;}
-        assert.ok(stat.isFile()&&expected.has(relative)&&publicPattern.test(relative)&&!relative.includes(".."),"Unexpected release file: "+relative);
+        assert.ok(stat.isFile()&&expected.has(relative)&&(publicPattern.test(relative)||relative==="/dist-web/vendor/exceljs.min.js")&&!relative.includes(".."),"Unexpected release file: "+relative);
         const content=await readFile(path);bytes+=content.length;seen.add(relative);
         if(Object.hasOwn(assets,relative))assert.equal(createHash("sha256").update(content).digest("hex"),assets[relative],"Digest mismatch: "+relative);
     }
