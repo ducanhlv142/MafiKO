@@ -37,8 +37,8 @@ export function mountCloudSync(parent:HTMLElement,language:"vi"|"en",getSession:
     const pushing=()=>direction.value==="push";
     const needsBackup=()=>!!plan&&(pushing()?plan.remote.initialized:plan.local.initialized);
     function controls(){
-        const available=!!plan&&!plan.identical&&direction.options.length>0;
-        direction.hidden=!available;confirmation.parentElement!.hidden=!available||!pushing();
+        const hasChoices=!!plan&&!plan.identical&&direction.options.length>0,available=hasChoices&&["push","pull"].includes(direction.value);
+        direction.hidden=!hasChoices;confirmation.parentElement!.hidden=!available||!pushing();
         safety.hidden=saved.parentElement!.hidden=verify.hidden=!available||!needsBackup();
         apply.hidden=!available;apply.disabled=busy||!available||needsBackup()&&!verified;
         for(const el of [password,previewButton,direction,confirmation,safety,saved])el.disabled=busy;
@@ -78,6 +78,7 @@ export function mountCloudSync(parent:HTMLElement,language:"vi"|"en",getSession:
         if(l.initialized)describe(l.backup,"PC");if(cloudBackup)describe(cloudBackup,"Cloud");
         if(diff)for(const d of diff.stores)add(d.store+" (PC → Cloud): +"+d.added+" / ~"+d.changed+" / −"+d.removed);
         if(plan.identical){report("identical",say("Hai sổ khớp toàn bộ bản ghi.","All records match."));return;}
+        if(l.initialized&&r.initialized)direction.add(new Option(say("Chọn hướng đồng bộ","Choose sync direction"),""));
         if(l.initialized)direction.add(new Option(say("PC → Cloud","PC → Cloud"),"push"));
         if(r.initialized)direction.add(new Option(say("Cloud → PC","Cloud → PC"),"pull"));
         report("preview",direction.options.length?say("Chọn hướng rõ ràng. Nếu sổ đích đã tồn tại, cần xác minh backup trước.","Choose a direction explicitly. Existing destination requires a verified backup."):say("Cả hai chưa có sổ. Hãy khởi tạo sổ PC trước.","Both ledgers are empty. Initialize a PC ledger first."));
@@ -85,7 +86,7 @@ export function mountCloudSync(parent:HTMLElement,language:"vi"|"en",getSession:
     direction.onchange=()=>{checkpoint="";verified=false;saved.value=password.value=confirmation.value="";controls();};
     saved.onchange=()=>{verified=false;controls();};
     safety.onclick=()=>void run(async(_s,valid)=>{
-        if(!plan||!needsBackup())return;const secret=password.value;password.value=confirmation.value=saved.value="";checkpoint="";verified=false;
+        if(!plan||!["push","pull"].includes(direction.value)||!needsBackup())return;const secret=password.value;password.value=confirmation.value=saved.value="";checkpoint="";verified=false;
         let file:Blob,digest:string;
         if(pushing()&&plan.remote.initialized){file=new Blob([plan.remote.envelope],{type:"application/json"});digest=plan.remote.digest;}
         else if(plan.local.initialized){const result=await createRestoreCheckpoint(plan.local.backup,secret);file=result.file;digest=result.digest;}else return;
@@ -96,7 +97,7 @@ export function mountCloudSync(parent:HTMLElement,language:"vi"|"en",getSession:
     verify.onclick=()=>void run(async(_s,valid)=>{const file=saved.files?.[0];if(!file||!checkpoint)return;const match=await verifyCheckpointFile(file,checkpoint);if(valid()){verified=match;report(match?"verified":"mismatch",match?say("Backup đích đã xác minh.","Destination backup verified."):say("File không khớp.","File does not match."));}});
     apply.onclick=()=>void run(async(s,valid)=>{
         const p=plan,upload=pushing(),secret=password.value,repeat=confirmation.value;password.value=confirmation.value="";
-        if(!p||p.identical||needsBackup()&&!verified)return;
+        if(!p||p.identical||!["push","pull"].includes(direction.value)||needsBackup()&&!verified)return;
         if(upload&&(secret!==repeat||secret.length<12)){report("preview",say("Nhập hai mật khẩu mã hóa giống nhau.","Enter matching encryption passphrases."));return;}
         if(!window.confirm(say("Xác nhận sao chép snapshot "+(upload?"PC → Cloud":"Cloud → PC")+" cho tài khoản "+(s.active?s.user.handle:"")+"? Không gộp dữ liệu.","Confirm snapshot copy "+(upload?"PC → Cloud":"Cloud → PC")+" for "+(s.active?s.user.handle:"")+"? No merge.")))return;
         const l=await local(s),r=await remote(s);if(!valid())return;
