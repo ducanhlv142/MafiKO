@@ -1,0 +1,16 @@
+# Module 28C — Encrypted cloud storage foundation
+
+Opt-in snapshot transport, not a deployed sync service. The PostgreSQL migration creates one encrypted envelope per Supabase Auth subject. RLS allows only the authenticated subject to read its row; no direct client insert/update/delete. A narrowly scoped SECURITY DEFINER RPC derives the subject from auth.uid(), rejects anonymous identities, checks revision AND digest and performs an atomic compare-and-swap write. No service-role key in application code. The server checks the envelope structure and limits, not finance semantics or cryptographic authenticity. Treat the RPC as opaque storage; an authenticated malicious owner can still submit invalid ciphertext for their own row. The client validates finance integrity before encryption and after decryption, verifies SHA-256 and returned revision. No automatic merge or retry. A response lost after commit is an ambiguous outcome; future sync must read and reconcile before retrying.
+
+Cloud transport is not wired into any UI, server endpoint or background process. The current PC identity adapter discards provider tokens; its local cookie is not a Supabase access token. Module 28D/29C must design a live, owner-bound token lifecycle (including mobile HTTPS authorization), local-to-cloud identity mapping with explicit consent, encryption password/key management, conflict resolution and backup/recovery. Passwords are never sent to Supabase by this transport. Losing the encryption password loses access to the cloud envelope; use a strong separate passphrase, retain an offline encrypted backup. Cloud service sees owner ID, revision, timestamps and ciphertext length. No claim of protection from a compromised endpoint, malicious client or rollback by a privileged database operator. SQLite remains unchanged and unencrypted at rest.
+
+The transport uses existing AES-256-GCM/PBKDF2 envelope, capped at 4 MiB encoded (approximately 3 MiB plaintext or less). Larger ledgers remain supported locally within existing backup limits; cloud chunking is deferred. No extra npm dependency. Free plan quotas can change and may be inadequate for large snapshots; no project or billing changes made.
+
+## Test and deployment
+CI runs the migration on actual disposable PostgreSQL 16, using mock auth.uid/auth.jwt and role grants (not a real Supabase JWT gateway). Tests cover RLS, grant denial, anonymous identity, owner isolation, stale revision/digest, size and envelope shape. Unit tests mock REST, use real Web Crypto and validate roundtrip. For an actual Supabase project, review the migration, use a fresh test project and apply with Supabase CLI migrations after confirming the target. Do NOT apply the CI bootstrap script to a hosted project. Verify live Google/email authorization, API/RPC behavior, policies and revocation with two synthetic users before allowing any real data. No project has been linked, created or deployed here.
+
+References:
+- https://supabase.com/docs/guides/database/postgres/row-level-security
+- https://supabase.com/docs/guides/database/functions
+- https://supabase.com/docs/guides/local-development/database-migrations
+- https://supabase.com/docs/guides/getting-started/api-keys
