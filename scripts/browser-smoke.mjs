@@ -9,8 +9,17 @@ import {resolve,extname,sep,join} from "node:path";
 import {once} from "node:events";
 const identityDir=await mkdtemp(join(tmpdir(),"mafiko-browser-identity-"));
 const mockCloudConfig={url:"https://abcdefghijklmnopqrst.supabase.co",key:"sb_publishable_synthetic_mock"};
+let mockCloudRow;
 const mockCloud=async(url,options)=>{
-    if(url.startsWith(mockCloudConfig.url+"/rest/v1/")){assert.equal(options.headers.Authorization,"Bearer synthetic-browser-token");return Response.json([]);}
+    if(url.startsWith(mockCloudConfig.url+"/rest/v1/")){
+        assert.equal(options.headers.Authorization,"Bearer synthetic-browser-token");
+        if(url.endsWith("/rpc/mafiko_write_ledger")){
+            const input=JSON.parse(options.body);assert.equal(input.expected_revision,mockCloudRow?.revision??0);
+            mockCloudRow={owner_id:"12345678-1234-4234-8234-123456789abc",revision:input.expected_revision+1,digest:createHash("sha256").update(input.encrypted_envelope).digest("hex"),updated_at:"2026-12-16T00:00:00Z",envelope:input.encrypted_envelope};
+            return Response.json([{revision:mockCloudRow.revision,digest:mockCloudRow.digest,updated_at:mockCloudRow.updated_at}]);
+        }
+        return Response.json(mockCloudRow?[mockCloudRow]:[]);
+    }
     assert.ok(url.startsWith(mockCloudConfig.url+"/auth/v1/"));
     if(url.endsWith("/otp"))return Response.json({});
     if(url.endsWith("/verify")){
@@ -197,9 +206,22 @@ try{
     await until(()=>js("document.querySelector('#identity-cloud-probe-status').dataset.state==='ready'"),"Cloud storage probe failed");
     assert.match(await js("document.querySelector('#identity-cloud-probe-status').textContent"),/no cloud ledger yet/);
     await screenshot("account-identity-email");
+    // Synthetic test setup initializes only this cloud identity's SQLite ledger.
+    assert.equal(await js(`(async()=>{const s=(await (await fetch('/api/v1/account/status',{headers:{'X-MafiKO-Client':'1'}})).json()).session;const {openDatabase}=await import('/dist-web/storage/database.js');const {createBackup}=await import('/dist-web/storage/backup.js');const db=await openDatabase();const b=await createBackup(db);db.close();return (await fetch('/api/v1/account/ledger/initialize',{method:'POST',headers:{'X-MafiKO-Client':'1','Content-Type':'application/json','X-MafiKO-Account-CSRF':s.csrf},body:JSON.stringify({confirm:true,backup:b})})).status;})()`),201);
+    await click("#cloud-sync-preview");
+    await until(()=>js("document.querySelector('#cloud-sync-status').dataset.state==='preview'"),"Cloud sync preview missing");
+    await change("#cloud-sync-password","synthetic browser sync passphrase");await change("#cloud-sync-confirm-password","synthetic browser sync passphrase");
+    await js("window.confirm=()=>true;document.querySelector('#cloud-sync-apply').click()");
+    await until(()=>js("document.querySelector('#cloud-sync-status').dataset.state==='synced'"),"Cloud sync upload failed",30000);
+    assert.equal(mockCloudRow.revision,1);
+    await change("#cloud-sync-password","synthetic browser sync passphrase");await click("#cloud-sync-preview");
+    await until(()=>js("document.querySelector('#cloud-sync-status').dataset.state==='identical'"),"Cloud sync readback mismatch",30000);
+    await screenshot("cloud-sync-verified");
     await click("#identity-logout");
     await until(()=>js("document.querySelector('#identity-status').dataset.state==='inactive'"),"Mock cloud logout failed");
     assert.equal(await js("document.querySelector('#identity-cloud-probe-status').textContent"),"");
+    assert.equal(await js("document.querySelector('#cloud-sync').hidden"),true);
+    assert.equal(await js("document.querySelector('#cloud-sync-summary').children.length"),0);
     await screenshot("dashboard-empty");
     await navigate("account-demo.html");
     await until(()=>js("!document.querySelector('#save').disabled"),"Account form not ready");

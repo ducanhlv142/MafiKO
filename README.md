@@ -195,3 +195,6 @@ A cloud account can explicitly probe storage metadata using its own in-memory pr
 
 ### Verified migration (Module 29B)
 Initialize a shared account ledger with a verified encrypted safety backup and exact twelve-store reconciliation, or an existing encrypted source file. Original data remains intact. See [migration limits](docs/MODULE-29B-VERIFIED-MIGRATION.md).
+
+### Manual cloud sync (Module 29C)
+Compare account-bound PC and cloud snapshots, verify an encrypted destination backup, explicitly push or pull, and reconcile readback. Requires configured Supabase and verified Google/email account. No background sync or automatic merge. See [scope](docs/MODULE-29C-MANUAL-SYNC.md).

@@ -38,6 +38,8 @@ jobs:
         run: npm run check:cloud-auth
       - name: Account-bound SQLite finance smoke
         run: npm run check:ledger
+      - name: Encrypted multi-device sync (mock provider)
+        run: npm run check:cloud-sync
       - name: Real browser smoke test
         run: node scripts/browser-smoke.mjs
       - name: Upload UI previews (synthetic test data)
