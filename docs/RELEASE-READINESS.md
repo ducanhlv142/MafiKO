@@ -1,0 +1,59 @@
+# MafiKO v1.0.0-rc.1 — Release readiness
+
+Audit baseline: main `41a1a5598e0071c8642609eda834b0c26fffa034`, 16 December 2026. CI #101 at the immediately preceding PR head `4d390ad060d09e3a3b70e061d76c24975bab7233` completed successfully: 496 tests / 52 files, real Chromium desktop and mobile emulation, PostgreSQL 16 RLS/CAS, local account and SQLite contracts, security, mocked cloud and AI. npm audit: five reviewed moderate findings, zero high/critical; see Module 25 for the bounded exception. These are historical results, not the new RC CI result. See https://github.com/ducanhlv142/MafiKO/actions/runs/49767683654.
+
+## Candidate decisions
+
+- Change package and lock metadata to 1.0.0-rc.1; private npm package. No tag, deployment or stable GitHub release created merely by this change.
+- Windows/Node 22 LTS only as the tested desktop support baseline, 22.13+ with latest patch recommended. SQLite became unflagged in 22.13; see https://nodejs.org/download/release/v22.13.0/docs/api/cli.html.
+- Keep all existing data formats and canonical origin. No migration of actual personal data, schema change or new dependencies.
+- Add preflight (memory-only SQLite and required runtime APIs), Windows clean/cached launcher check, Windows local API/identity/ledger checks, static package exact inventory and precache digest gate.
+- Update README and roadmap; ignore common secret, backup, database and generated artifact paths. Git ignore is not a secret scanner and cannot remove previously committed data.
+
+## Acceptance gates
+
+| Area | Evidence / remaining gate |
+| --- | --- |
+| Financial engine | Prior CI green; RC full CI must pass |
+| Browser persistence | Prior migration/backup/offline tests; verify on a separate synthetic ledger and existing user's backup |
+| Account SQLite | Prior owner/CAS/restore checks; Windows contracts and local restart acceptance pending |
+| Windows launcher | New CI checks clean and cached build; manual double-click/browser opening and Ctrl+C on user's PC still pending |
+| Mobile | Static package + Chromium emulation; real Android/iOS HTTPS install and offline use pending |
+| Security | Prior loopback/CSP/session checks; residual risks below; no external pentest |
+| Supabase | PostgreSQL and mock provider CI only; actual project/Auth/REST/RLS two-user acceptance pending |
+| Direct ChatGPT | Mock OAuth/inference only; real eligible account, scope, model and denial/quota acceptance pending |
+| Cost | No mandatory new service for local core; no project billing or credit purchase |
+| UI/UX | Synthetic screenshots and responsive smoke; human visual acceptance and large-ledger performance pending |
+| Release | RC PR must pass all jobs; stable version/tag only after owner acceptance of explicit scope and outstanding risk |
+
+## Residual technical debt and boundaries
+
+- Local IndexedDB and SQLite are plaintext at rest. Login gates account API access, not the OS filesystem, extensions or a compromised runtime. Browser guest ledger is independent of login. Audit is not tamper-proof.
+- SQLite shared mode is intentionally not full legacy parity. Account deletion with history, arbitrary splits, individual trash recovery, some edits and Excel/CSV parity remain limited; use verified backup transfer where appropriate, not blind cross-workspace edits.
+- OAuth callback/session switching races need dedicated concurrent-flow review before live cloud promotion. Provider sessions expire; no refresh token persistence or cross-device revocation guarantee. Mobile HTTPS identity flow is absent.
+- Cloud is encrypted opaque snapshot storage, not an authoritative server-side finance engine. Honest-client plaintext equivalence, size limit (4 MiB), no distributed lock or auto-retry, manual conflict handling and offline backup requirements remain. Supabase project not provisioned.
+- AI has independent authorization; guest manual text/experimental guest direct request is not a server-enforced aggregate-only endpoint. Account preview regeneration is constrained; revocation cannot undo sent data. Plan eligibility/charges/limits and remote retention need live confirmation; no paid fallback.
+- Reviewed npm advisories remain; bundled ExcelJS may have separate supply-chain exposure. Avoid untrusted spreadsheets. No full source security audit, fuzzing, penetration test, accessibility certification or realistic large-ledger benchmark is claimed.
+- Node SQLite is an evolving API; pinned major support and tests reduce but do not eliminate upgrade risk. Downgrades across schema v3 are not supported by older binaries.
+- Reminder refresh is read-only, no background delivery. Duplicate heuristic can produce false positives.
+- Public licensing/distribution decision remains with owner; existing ISC metadata is not a new legal license determination.
+
+## Owner acceptance sequence (synthetic first)
+
+1. Export encrypted backups from each existing Browser/Account workspace. Verify decryption and exact record reconciliation; keep an offline copy outside the repository. Do not delete existing data.
+2. Confirm clean git working tree, pull the accepted main commit, run `Start-MafiKO.bat --check`, then start normally. Verify fixed origin and current data before editing. In a separate browser profile create a synthetic local account and initialize a synthetic ledger. Verify same account across profiles, restart, sign-out and restore using test data.
+3. Exercise all relevant finance operations and compare net worth per currency, budgets, debt, refunds and audit history. Try concurrent edits. Check UI at actual desktop/mobile sizes, language and dark/light themes. Keep cloud and AI disabled initially.
+4. Package static PWA and test real phone installation on an intentionally configured HTTPS origin. Never expose the desktop server.
+5. Optional: configure separate test Supabase project, apply only the versioned migration, validate two test users, encrypted push/pull and conflict handling; then test official ChatGPT authorization with synthetic aggregate preview. No real financial data until accepted. No new billing or automatic credit purchase.
+6. Record exact commit, CI links, OS/browser/Node versions, results, screenshots (synthetic), and any failures. Stable release decision must explicitly identify supported vs experimental features. Roll back app code only with compatible schema; do not downgrade or overwrite a newer DB without verified recovery plan.
+
+## Commands
+
+```powershell
+git status --short
+git pull --ff-only origin main
+.\Start-MafiKO.bat --check
+.\Start-MafiKO.bat
+```
+
+For candidate CI: `npm run check`, `npm run check:security`, `npm run audit:deps`, `npm run package:mobile`, `npm run check:release-package`. Full suite is in the workflow. Actual acceptance is not yet complete. Do not mark this document as a stable release certificate.
