@@ -331,6 +331,12 @@ try{
     // Account mode uses the same route set, but never imports the old controllers.
     await navigate("index.html?workspace=shared");
     await until(()=>js("document.querySelector('#shared-ledger-status')?.dataset.revision==='2'"),"Shared workspace did not load");
+    await click("#ai-prepare");
+    await until(()=>js("!document.querySelector('#ai-preview').hidden"),"Shared AI preview missing");
+    assert.match(await js("document.querySelector('#ai-preview').value"),/"netWorth": "890000"/);
+    assert.ok(!(await js("document.querySelector('#ai-preview').value")).includes("SQLite-only expense"));
+    await click("#ai-clear");
+    assert.equal(await js("document.querySelector('#ai-preview').value"),"");
     assert.equal(await js("document.body.dataset.workspace"),"shared");
     assert.equal(await js("document.querySelector('#worth')"),null);
     assert.match(await js("document.querySelector('#shared-ledger-summary').textContent"),/890000 VND/);

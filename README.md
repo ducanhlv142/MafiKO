@@ -201,3 +201,6 @@ Compare account-bound PC and cloud snapshots, verify an encrypted destination ba
 
 ### Conservative conflict resolution (Module 29D)
 Save a verified common base and preview audited three-way merge of independent changes. Conflicts block merging; apply to PC first, then compare before any manual cloud upload. See [scope](docs/MODULE-29D-CONFLICT-RESOLUTION.md).
+
+### Workspace-aware assistant (Module 30)
+Read-only finance aggregates from the chosen workspace with month selection, explicit sharing and revision-verified account-mode direct requests. See [scope and limits](docs/MODULE-30-AI-WORKSPACE.md).
