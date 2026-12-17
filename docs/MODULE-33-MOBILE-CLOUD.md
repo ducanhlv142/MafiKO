@@ -44,3 +44,14 @@ The mobile account page uses a separate IndexedDB database (mafiko-mobile-accoun
 The mobile workspace uses the same encrypted envelope and PostgreSQL CAS RPC as PC. Reads filter by the authenticated subject and reject mismatched owner metadata. The cloud passphrase never leaves the browser. Each apply reads fresh local and remote revisions, compares records, requires explicit direction and consent, and verifies the decrypted destination backup if the destination exists. Both versions are checked again before writing; the destination CAS prevents concurrent replacement. A successful response must be followed by exact readback. No retry on ambiguous failure. Divergent ledgers are not automatically merged: retain both encrypted backups, choose a direction explicitly, or perform the existing desktop three-way merge with a verified base and then pull the resulting cloud snapshot. No background sync. A change on the source after comparison may require a new sync; no distributed transaction.
 
 The account panel supports the existing shared command engine for ordinary finance and supported advanced commands, with mobile-specific labels and explicit read-before-edit CAS. Legacy guest pages remain independent. After sync, read the account ledger again before editing. Local data and checkpoint are plaintext at rest. Token and passphrases are memory-only; refresh/page exit requires reauthentication. Guest offline behavior is unchanged; authenticated account work is locked after session expiry. Real OAuth redirect, iOS/Android installed-app behavior, live provider data and hosting remain external acceptance gates. The default package is cloud-disabled. No service fees or new dependencies introduced.
+
+## 33.7 — Quality and session hardening
+
+The account and sync panels share one in-page operation lease; the existing CAS
+still handles other tabs/devices. A pull invalidates the visible local snapshot
+even when the result is uncertain. The first successful initialization renders
+the editors immediately. Navigating away during setup or verification must not
+restore a stale session. The browser smoke treats the standalone account page
+separately from the guest shell and exercises its mounted editors against a
+synthetic authenticated identity; production HTTP remains locked. These checks
+do not substitute for configured HTTPS OAuth or real-device acceptance.

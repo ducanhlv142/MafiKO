@@ -1,3 +1,4 @@
+import { MobileWorkspaceGate } from "./mobile-workspace-gate.js";
 import type { MobileAuthController } from "../application/mobile-auth-controller.js";
 import { MobileAccountLedger } from "../infrastructure/indexeddb/mobile-account-ledger.js";
 import { createEncryptedLedgerTransport } from "../infrastructure/cloud/encrypted-ledger.js";
@@ -7,7 +8,7 @@ import { parseBackup } from "../storage/restore.js";
 import { BACKUP_STORES } from "../storage/backup.js";
 import { buildFinanceOverview } from "../domain/finance/finance-overview.js";
 import { minorToDecimalString } from "../domain/finance/money.js";
-export function mountMobileSync(auth:MobileAuthController,config:{url:string;key:string}){
+export function mountMobileSync(auth:MobileAuthController,config:{url:string;key:string},gate=new MobileWorkspaceGate(),invalidateLocal:()=>void=()=>{}){
     const root=document.querySelector<HTMLElement>("#mobile-sync")!,status=document.querySelector<HTMLElement>("#mobile-sync-status")!;
     const pass=document.querySelector<HTMLInputElement>("#mobile-sync-password")!,repeat=document.querySelector<HTMLInputElement>("#mobile-sync-repeat")!;
     const safety=document.querySelector<HTMLInputElement>("#mobile-sync-safety")!,backupPass=document.querySelector<HTMLInputElement>("#mobile-sync-backup-password")!;
@@ -16,12 +17,13 @@ export function mountMobileSync(auth:MobileAuthController,config:{url:string;key
     const transport=createEncryptedLedgerTransport({url:config.url,publishableKey:config.key});
     let busy=false,epoch=0,active=false;
     const clear=()=>{pass.value=repeat.value=backupPass.value=safety.value="";};
-    function update(){const next=auth.state.status==="verified";if(!next&&active){epoch++;busy=false;clear();status.textContent="";}active=next;root.hidden=!active;for(const e of [pass,repeat,safety,backupPass,direction,compare,download,apply])e.disabled=!active||busy;}
+    function update(){const next=auth.state.status==="verified";if(!next&&active){epoch++;busy=false;clear();status.textContent="";}active=next;root.hidden=!active;for(const e of [pass,repeat,safety,backupPass,direction,compare,download,apply])e.disabled=!active||busy||gate.busy;}
     function run(action:"compare"|"backup"|"apply"){
         if(!active||busy)return;
         const secret=pass.value,chosen=direction.value==="push"?"push":"pull",file=safety.files?.[0],bp=backupPass.value;
         if(secret.length<12){status.textContent="Mật khẩu cloud ít nhất 12 ký tự / Cloud passphrase ≥12 characters";return;}
         if(action==="apply"&&chosen==="push"&&secret!==repeat.value){status.textContent="Nhập lại mật khẩu cloud / Repeat cloud passphrase";return;}
+        const release=gate.acquire();if(!release)return;
         const version=epoch;
         busy=true;update();status.textContent="Đang kiểm tra / Checking…";
         void auth.withAuthorization(async(identity,token,signal)=>{
@@ -46,13 +48,15 @@ export function mountMobileSync(auth:MobileAuthController,config:{url:string;key
             signal.throwIfAborted();
             if(auth.state.status!=="verified"||epoch!==version||document.hidden)throw Error("Session changed");
             if(!window.confirm(report+"\n\n"+(chosen==="push"?"Mobile → Cloud":"Cloud → Mobile")+"\nReplace destination only if backup matches? / Xác nhận đồng bộ theo hướng này?"))return {message:"Đã hủy / Cancelled"};
+            // Even an uncertain pull may have committed; do not keep stale private editors visible.
+            if(chosen==="pull")invalidateLocal();
             const result=await applyMobileSync(local,remote,plan,chosen,verified,true,signal);
             return {message:"Đã đối chiếu bản ghi đích / Destination verified · r"+result.revision};
         }).then(result=>{
             if(epoch!==version||auth.state.status!=="verified")return;
             if(result.envelope){const url=URL.createObjectURL(new Blob([result.envelope],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download="MafiKO-destination-backup.json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
             status.textContent=result.message;
-        }).catch(()=>{if(epoch===version&&auth.state.status==="verified")status.textContent="Không xác minh được kết quả. So sánh lại hai sổ trước khi thử lại. / Not verified; compare both ledgers before retrying.";}).finally(()=>{if(epoch===version){busy=false;clear();update();}});
+        }).catch(()=>{if(epoch===version&&auth.state.status==="verified")status.textContent="Không xác minh được kết quả. So sánh lại hai sổ trước khi thử lại. / Not verified; compare both ledgers before retrying.";}).finally(()=>{if(epoch===version){busy=false;clear();update();}release();});
     }
-    compare.onclick=()=>run("compare");download.onclick=()=>run("backup");apply.onclick=()=>run("apply");update();return {update};
+    compare.onclick=()=>run("compare");download.onclick=()=>run("backup");apply.onclick=()=>run("apply");gate.observe(update);update();return {update};
 }

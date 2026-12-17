@@ -823,7 +823,8 @@ try{
     await writeFile("ui-smoke/portability-evidence.json",JSON.stringify({storesCompared:12,emptyTargetImport:true,nonemptyCheckpointRequired:true,downloadedEncryptedFile:true,wrongFileRejected:true,actualFileVerified:true,checkpointBalance:889000,replacementBalance:890000,offline:true},null,2));
     console.log("Data portability smoke PASS: encrypted safety file downloaded and verified offline before replacing independent ledger.");
     await cdp("Network.emulateNetworkConditions",{offline:false,latency:0,downloadThroughput:-1,uploadThroughput:-1});
-    await navigate("mobile-cloud.html",mobileOrigin);
+    // The account workspace is standalone; it does not mount the 12-page guest shell.
+    await cdp("Page.navigate",{url:mobileOrigin+"/mobile-cloud.html"});
     await until(()=>js("document.querySelector('#cloud-status')?.textContent.includes('HTTPS required')"),"Mobile cloud must fail closed on HTTP");
     assert.equal(await js("document.querySelector('#google-login').disabled"),true);
     assert.equal(await js("document.querySelector('#mobile-ledger').hidden&&document.querySelector('#mobile-sync').hidden"),true);
@@ -863,6 +864,49 @@ try{
     })()`);
     assert.deepEqual(accountSync,{equal:true,isolated:true,revoked:true,plaintext:false});
     console.log("Mobile account smoke PASS: default HTTP locked, real browser IndexedDB account isolation and encrypted CAS with mock cloud.");
+    // Mount the real UI with a synthetic, correlated session only inside the
+    // test page. The production entry point above must remain locked on HTTP.
+    await js(`(async()=>{
+        const {MobileAuthController}=await import('/dist-web/application/mobile-auth-controller.js');
+        const {MobileOAuthFlow}=await import('/dist-web/application/mobile-oauth-flow.js');
+        const {mountMobileLedgerPanel}=await import('/dist-web/presentation/mobile-ledger-panel.js');
+        const issuer='https://abcdefghijklmnopqrst.supabase.co/auth/v1';
+        const redirect='https://mobile.example.test/mobile-cloud.html';
+        let subject='32345678-1234-1234-1234-123456789abc';
+        const auth=new MobileAuthController(new MobileOAuthFlow(sessionStorage,redirect),{
+            authorize:(target,state)=>target+'?state='+state+'&code=synthetic',
+            exchange:async()=>({identity:{issuer,subject,expiresAt:Date.now()+120000},accessToken:'synthetic.token'})
+        });
+        const panel=mountMobileLedgerPanel(auth);
+        const signIn=async()=>{if(!await auth.finishGoogle(await auth.startGoogle(),()=>{}))throw Error('Synthetic login failed');panel.update();};
+        await signIn();
+        window.confirm=()=>true;
+        window.__mobileTestSwitch=async()=>{auth.signOut();panel.update();subject='42345678-1234-1234-1234-123456789abc';await signIn();};
+        const input=document.querySelector('#mobile-ledger-file'),transfer=new DataTransfer();
+        transfer.items.add(new File([${JSON.stringify(encrypted)}],'mobile-test.json',{type:'application/json'}));
+        input.files=transfer.files;
+        document.querySelector('#mobile-ledger-password').value='mobile transfer smoke password';
+        document.querySelector('#mobile-ledger-init').click();
+    })()`);
+    await until(()=>js("document.querySelector('#mobile-ledger-status').textContent.includes('Initialized and verified')"),"Account initialization did not complete");
+    assert.equal(await js("document.querySelector('#shared-command-form').closest('section').hidden"),false,"Editor should render immediately after initialization");
+    assert.ok(await js("!document.querySelector('#advanced-ledger-editor').hidden && document.querySelector('#advanced-command-type').options.length>20"),"Advanced mobile commands missing");
+    await change("#shared-command-type","account.rename");
+    await change("#shared-command-name","Synthetic mobile edit");
+    await click("#shared-command-submit");
+    await until(()=>js("document.querySelector('#mobile-ledger-status').textContent.includes('Saved · r2')"),"Mobile edit failed");
+    assert.ok(await js("document.querySelector('#shared-account-balances').textContent.includes('Synthetic mobile edit')"));
+    await viewport(320,720,true);
+    assert.ok(await js("document.documentElement.scrollWidth<=innerWidth+2"),"Account workspace overflows at 320px");
+    await screenshot("mobile-account-synthetic");
+    await js("window.__mobileTestSwitch()");
+    assert.equal(await js("document.querySelector('#shared-account-balances').textContent"),"");
+    assert.equal(await js("document.querySelector('#advanced-ledger-editor').hidden"),true);
+    await click("#mobile-ledger-read");
+    await until(()=>js("document.querySelector('#mobile-ledger-status').textContent.includes('No initialized ledger')"),"New owner saw previous account or did not load");
+    assert.equal(await js("document.querySelector('#mobile-ledger-details').textContent"),"");
+    console.log("Mobile account UI smoke PASS: initialization renders editors, edit verified, narrow layout, sign-out and owner switch cleared private records.");
+
     await viewport(844,390,true);await navigate("index.html",mobileOrigin);
     const landscape=await js("({viewport:document.documentElement.clientWidth,body:document.documentElement.scrollWidth})");
     assert.ok(landscape.body<=landscape.viewport+2,"Landscape overflow "+JSON.stringify(landscape));

@@ -63,6 +63,25 @@ describe("mobile cross device snapshot sync",()=>{
         await applyMobileSync(s.local,s.remote,fresh,"pull",third,true,s.signal.signal);
         expect((await s.local.readCheckpoint())?.backup.accounts[0].name).toBe("New local");
     },30000);
+    it("does not replace cloud data without consent and a matching destination backup",async()=>{
+        const s=setup(),local=makeFinanceFixture(),remote=makeFinanceFixture();
+        local.accounts[0].name="Mobile edit";remote.accounts[0].name="Existing cloud";
+        await s.local.write(local,{revision:0,digest:""},true);
+        await s.remote.write(remote,{revision:0,digest:""});
+        const plan=await compareMobileSync(s.local,s.remote,s.signal.signal);
+        expect(plan.state).toBe("conflict");
+        await expect(applyMobileSync(s.local,s.remote,plan,"push",remote,false,s.signal.signal)).rejects.toThrow("SYNC_NOT_ALLOWED");
+        await expect(applyMobileSync(s.local,s.remote,plan,"push",undefined,true,s.signal.signal)).rejects.toThrow("BACKUP_REQUIRED");
+        await expect(applyMobileSync(s.local,s.remote,plan,"push",local,true,s.signal.signal)).rejects.toThrow();
+        expect(s.writes()).toBe(1);
+        expect((await s.remote.read())?.backup.accounts[0].name).toBe("Existing cloud");
+        await applyMobileSync(s.local,s.remote,plan,"push",remote,true,s.signal.signal);
+        expect(s.writes()).toBe(2);
+        expect((await s.remote.read())?.backup.accounts[0].name).toBe("Mobile edit");
+        const equal=await compareMobileSync(s.local,s.remote,s.signal.signal);
+        await expect(applyMobileSync(s.local,s.remote,equal,"push",local,true,s.signal.signal)).rejects.toThrow("SYNC_NOT_ALLOWED");
+        expect(s.writes()).toBe(2);
+    },30000);
     it("does not retry ambiguous remote commit and rejects wrong owner",async()=>{
         const s=setup();await s.local.write(makeFinanceFixture(),{revision:0,digest:""},true);
         const plan=await compareMobileSync(s.local,s.remote,s.signal.signal);s.lose();

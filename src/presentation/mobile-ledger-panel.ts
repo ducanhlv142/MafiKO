@@ -1,3 +1,4 @@
+import { MobileWorkspaceGate } from "./mobile-workspace-gate.js";
 import { mountLedgerEditor } from "./shared/shared-ledger-editor.js";
 import { mountAdvancedEditor } from "./shared/advanced-ledger-editor.js";
 import { applySharedCommand } from "../application/commands/shared-ledger-command.js";
@@ -10,7 +11,7 @@ import { assertMigrationMatch, assertMigrationSource } from "../storage/verified
 import { assertFileSize, MAX_PROTECTED_BYTES, protectBackup, unlockBackup } from "../storage/protected-backup.js";
 import type { FinanceBackup } from "../storage/backup.js";
 
-export function mountMobileLedgerPanel(auth:MobileAuthController){
+export function mountMobileLedgerPanel(auth:MobileAuthController,gate=new MobileWorkspaceGate()){
     const panel=document.querySelector<HTMLElement>("#mobile-ledger")!;
     const status=document.querySelector<HTMLElement>("#mobile-ledger-status")!;
     const details=document.querySelector<HTMLElement>("#mobile-ledger-details")!;
@@ -27,11 +28,11 @@ export function mountMobileLedgerPanel(auth:MobileAuthController){
     const advanced=mountAdvancedEditor(editors,"vi","mobile-cloud.html",submit);
     function display(snapshot:MobileLedgerSnapshot|null){
         displayed=snapshot;
-        if(snapshot){editor.render(snapshot.backup);advanced.render(snapshot.backup);}
-        else{editor.clear();advanced.clear();}
+        if(snapshot){editor.render(snapshot.backup);advanced?.render(snapshot.backup);}
+        else{editor.clear();advanced?.clear();}
     }
     function submit(command:unknown){
-        const expected=displayed;if(!expected)return;
+        const expected=displayed;if(!expected||document.hidden)return;
         run(async(repo,signal)=>{
             const current=await repo.read();
             if(!current||current.revision!==expected.revision||current.digest!==expected.digest)throw Error("Stale ledger");
@@ -47,8 +48,8 @@ export function mountMobileLedgerPanel(auth:MobileAuthController){
     }
     function controls(){
         panel.hidden=!unlocked;
-        editor.busy(!unlocked||busy);advanced.busy(!unlocked||busy);
-        for(const control of [file,password,repeat,read,initialize,exportButton])control.disabled=!unlocked||busy;
+        editor.busy(!unlocked||busy||gate.busy);advanced?.busy(!unlocked||busy||gate.busy);
+        for(const control of [file,password,repeat,read,initialize,exportButton])control.disabled=!unlocked||busy||gate.busy;
     }
     function lock(){
         generation++;unlocked=false;busy=false;
@@ -65,12 +66,13 @@ export function mountMobileLedgerPanel(auth:MobileAuthController){
     }
     function run<T>(operation:(repo:MobileAccountLedger,signal:AbortSignal)=>Promise<T>,complete:(result:T)=>void){
         if(!unlocked||busy||auth.state.status!=="verified")return;
+        const release=gate.acquire();if(!release)return;
         const epoch=generation;
         busy=true;display(null);details.textContent="";status.textContent="Đang xử lý / Working…";controls();
         void auth.withAuthorization((identity,_token,signal)=>operation(new MobileAccountLedger(identity,signal),signal))
             .then(result=>{if(epoch===generation&&auth.state.status==="verified")complete(result);})
             .catch(()=>{if(epoch===generation&&auth.state.status==="verified")status.textContent="Thao tác không hoàn tất. Đọc lại sổ trước khi thử lại. / Operation failed or uncertain. Read ledger before retrying.";})
-            .finally(()=>{if(epoch===generation){busy=false;password.value="";repeat.value="";file.value="";update();controls();}});
+            .finally(()=>{if(epoch===generation){busy=false;password.value="";repeat.value="";file.value="";update();controls();}release();});
     }
     read.addEventListener("click",()=>run(repo=>repo.read(),snapshot=>{
         status.textContent=snapshot?"Revision "+snapshot.revision+" · "+snapshot.updatedAt:"Chưa khởi tạo sổ / No initialized ledger";
@@ -85,7 +87,7 @@ export function mountMobileLedgerPanel(auth:MobileAuthController){
             const backup=parseBackup(await unlockBackup(await selected.text(),pass));
             assertMigrationSource(backup);
             signal.throwIfAborted();
-            if(auth.state.status!=="verified")throw Error("Expired");
+            if(auth.state.status!=="verified"||document.hidden)throw Error("Expired or hidden");
             const confirmed=window.confirm("Khởi tạo sổ tài khoản đang đăng nhập từ bản sao mã hóa? Sổ khách không bị thay đổi. / Initialize current account from encrypted backup? Guest data stays unchanged.\n\n"+summary(backup));
             if(!confirmed)return null;
             signal.throwIfAborted();
@@ -95,6 +97,7 @@ export function mountMobileLedgerPanel(auth:MobileAuthController){
             assertMigrationMatch(backup,readback.backup);
             return readback;
         },snapshot=>{
+            display(snapshot);
             status.textContent=snapshot?"Đã khởi tạo và đối chiếu / Initialized and verified":"Đã hủy / Cancelled";
             details.textContent=snapshot?summary(snapshot.backup):"";
         });
@@ -118,6 +121,11 @@ export function mountMobileLedgerPanel(auth:MobileAuthController){
             status.textContent="Đã yêu cầu tải bản sao mã hóa. Giữ file và mật khẩu riêng. / Encrypted download requested. Keep the file and password safe.";
         });
     });
-    lock();
-    return {update,lock};
+    function invalidate(){
+        display(null);details.textContent="";
+        if(unlocked)status.textContent="Đọc lại sổ sau khi đồng bộ / Read ledger again after sync";
+        controls();
+    }
+    gate.observe(controls);lock();
+    return {update,lock,invalidate};
 }

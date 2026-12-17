@@ -1,3 +1,4 @@
+import { MobileWorkspaceGate } from "./mobile-workspace-gate.js";
 import { mountMobileSync } from "./mobile-sync-panel.js";
 import { mountMobileLedgerPanel } from "./mobile-ledger-panel.js";
 import { MobileAuthController } from "../application/mobile-auth-controller.js";
@@ -18,6 +19,7 @@ let ledgerPanel: ReturnType<typeof mountMobileLedgerPanel> | undefined;
 let syncPanel:ReturnType<typeof mountMobileSync>|undefined;
 let busy=false;
 let leavingForProvider=false;
+let pageGeneration=0;
 function render(message?:string):void {
     const state=controller?.state.status;
     const signedIn=state==="verified";
@@ -29,24 +31,29 @@ function render(message?:string):void {
 }
 async function boot():Promise<void>{
     if(location.protocol!=="https:"){render("Cần HTTPS / HTTPS required");return;}
+    const generation=pageGeneration;
     try{
         const response=await fetch("/mobile-cloud-config.html",{cache:"no-store",redirect:"error",credentials:"same-origin"});
         if(!response.ok)throw Error("Missing configuration");
         const config=new DOMParser().parseFromString(await response.text(),"text/html");
         const url=config.querySelector<HTMLMetaElement>('meta[name="mafiko-supabase-url"]')?.content??"";
         const key=config.querySelector<HTMLMetaElement>('meta[name="mafiko-supabase-key"]')?.content??"";
+        if(generation!==pageGeneration)return;
         if(!url||!key)throw Error("Cloud not configured");
         controller=new MobileAuthController(new MobileOAuthFlow(sessionStorage,redirect),new MobileSupabaseAuth({url,key}));
-        ledgerPanel=mountMobileLedgerPanel(controller);
-        syncPanel=mountMobileSync(controller,{url,key});
+        const gate=new MobileWorkspaceGate();
+        ledgerPanel=mountMobileLedgerPanel(controller,gate);
+        syncPanel=mountMobileSync(controller,{url,key},gate,()=>ledgerPanel?.invalidate());
         if(hasCallback){
             busy=true;render("Đang xác minh / Verifying…");
             const ok=await controller.finishGoogle(callback,()=>{});
+            if(generation!==pageGeneration)return;
             busy=false;render(ok?undefined:"Xác thực thất bại / Sign-in failed");
         }else render();
     }catch{
+        if(generation!==pageGeneration)return;
         try{sessionStorage.removeItem("mafiko.mobile.oauth.pending.v1");}catch{}
-        controller?.signOut();ledgerPanel?.lock();syncPanel?.update();syncPanel?.update();controller=undefined;busy=false;render("Cloud chưa được cấu hình hoặc không khả dụng / Cloud unavailable");
+        controller?.signOut();ledgerPanel?.lock();syncPanel?.update();controller=undefined;busy=false;render("Cloud chưa được cấu hình hoặc không khả dụng / Cloud unavailable");
     }
 }
 login.addEventListener("click",async()=>{
@@ -59,9 +66,9 @@ login.addEventListener("click",async()=>{
     }catch{leavingForProvider=false;busy=false;render("Không thể đăng nhập / Could not sign in");}
 });
 logout.addEventListener("click",()=>{controller?.signOut();busy=false;render();});
-document.querySelector("#guest-link")?.addEventListener("click",()=>{controller?.signOut();ledgerPanel?.lock();});
+document.querySelector("#guest-link")?.addEventListener("click",()=>{controller?.signOut();busy=false;render();});
 // Do not clear the pending PKCE verifier on navigation to Google; it is needed on return.
-window.addEventListener("pagehide",()=>{if(!leavingForProvider){controller?.signOut();busy=false;render();}});
+window.addEventListener("pagehide",()=>{pageGeneration++;if(!leavingForProvider){controller?.signOut();busy=false;render();}});
 window.addEventListener("pageshow",event=>{if(event.persisted){leavingForProvider=false;controller?.signOut();busy=false;}if(controller&&!busy)render();});
 window.setInterval(()=>{if(controller&&controller.state.status==="expired")render();},1000);
 void boot();
