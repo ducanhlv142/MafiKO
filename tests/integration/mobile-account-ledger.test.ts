@@ -1,6 +1,7 @@
 import {describe,expect,it} from "vitest";
 import {IDBFactory} from "fake-indexeddb";
 import {makeFinanceFixture} from "../fixtures/finance.fixture.js";
+import {protectBackup} from "../../src/storage/protected-backup.js";
 import {MobileAccountLedger} from "../../src/infrastructure/indexeddb/mobile-account-ledger.js";
 const identity={issuer:"https://abcdefghijklmnopqrst.supabase.co/auth/v1",subject:"12345678-1234-1234-1234-123456789abc",expiresAt:5000};
 const first={revision:0,digest:""};
@@ -50,6 +51,44 @@ describe("owner scoped mobile IndexedDB ledger",()=>{
         bad.transactions[0].accountId="missing-account";
         await expect(repo.write(bad,first,true)).rejects.toMatchObject({code:"INVALID"});
         expect(await repo.read()).toBeNull();
+    });
+    it("upgrades a v1 database in place without replacing the previous ledger",async()=>{
+        const factory=new IDBFactory(),controller=new AbortController();
+        const payload=JSON.stringify(makeFinanceFixture());
+        const hash=async(s:string)=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s))),b=>b.toString(16).padStart(2,"0")).join("");
+        const digest=await hash(payload),updatedAt="2026-12-16T08:00:00.000Z";
+        await new Promise<void>((resolve,reject)=>{
+            const request=factory.open("mafiko-mobile-accounts",1);
+            request.onupgradeneeded=()=>{
+                for(const name of ["ledgers","checkpoints"])request.result.createObjectStore(name,{keyPath:["issuer","subject"]});
+                request.transaction!.objectStore("ledgers").put({issuer:identity.issuer,subject:identity.subject,revision:1,digest,payload,updatedAt});
+            };
+            request.onerror=()=>reject(request.error);
+            request.onsuccess=()=>{request.result.close();resolve();};
+        });
+        const repo=new MobileAccountLedger(identity,controller.signal,factory,()=>1000);
+        const before=await repo.read();
+        expect(before?.digest).toBe(digest);
+        expect(await repo.readCommonBase()).toBeNull();
+        const envelope=await protectBackup(payload,"synthetic migration password");
+        const base={revision:1,digest:await hash(envelope),updatedAt,envelope};
+        await expect(repo.writeCommonBase(base,first)).rejects.toMatchObject({code:"CONFLICT"});
+        await repo.writeCommonBase(base,before!);
+        expect(await repo.readCommonBase()).toEqual(base);
+        expect((await repo.read())?.digest).toBe(digest);
+        // No plaintext backup, identifier or password is persisted in the base row.
+        const raw=await new Promise<unknown>((resolve,reject)=>{
+            const request=factory.open("mafiko-mobile-accounts",2);
+            request.onerror=()=>reject(request.error);
+            request.onsuccess=()=>{
+                const db=request.result,tx=db.transaction(["sync-bases"],"readonly");
+                const get=tx.objectStore("sync-bases").get([identity.issuer,identity.subject]);
+                get.onerror=()=>reject(get.error);get.onsuccess=()=>resolve(get.result);
+                tx.oncomplete=()=>db.close();
+            };
+        });
+        expect(Object.keys(raw as object).sort()).toEqual(["digest","envelope","issuer","revision","subject","updatedAt"]);
+        expect(JSON.stringify(raw)).not.toContain("wallet-jpy");
     });
     it("blocks expired and revoked access without deleting the ledger",async()=>{
         const {repo,factory,controller,expire}=setup();

@@ -5,7 +5,8 @@ import {protectBackup,unlockBackup} from "../../storage/protected-backup.js";
 
 export const MAX_CLOUD_ENVELOPE_BYTES=4*1024*1024;
 export type CloudRevision={revision:number;digest:string;updatedAt:string};
-export type CloudSnapshot=CloudRevision&{backup:FinanceBackup};
+export type EncryptedCloudSnapshot=CloudRevision&{envelope:string};
+export type CloudSnapshot=EncryptedCloudSnapshot&{backup:FinanceBackup};
 export class CloudLedgerError extends Error{
     constructor(readonly code:"CONFIG"|"AUTH"|"CONFLICT"|"INVALID"|"SIZE"|"UNAVAILABLE"){super(code);this.name="CloudLedgerError";}
 }
@@ -21,6 +22,17 @@ function meta(row:unknown):CloudRevision{
     const r=row as Record<string,unknown>;
     if(typeof r.revision!=="number"||!Number.isSafeInteger(r.revision)||r.revision<1||typeof r.digest!=="string"||!/^[a-f0-9]{64}$/.test(r.digest)||typeof r.updated_at!=="string"||!Number.isFinite(Date.parse(r.updated_at)))throw new CloudLedgerError("INVALID");
     return {revision:r.revision,digest:r.digest,updatedAt:r.updated_at};
+}
+// The same checked ciphertext can be kept as an encrypted, owner-scoped merge base.
+export async function decodeCloudSnapshot(snapshot:EncryptedCloudSnapshot,password:string,signal?:AbortSignal):Promise<CloudSnapshot>{
+    signal?.throwIfAborted();
+    const m=meta({revision:snapshot.revision,digest:snapshot.digest,updated_at:snapshot.updatedAt});
+    if(typeof snapshot.envelope!=="string")throw new CloudLedgerError("INVALID");
+    size(snapshot.envelope);
+    if(await hash(snapshot.envelope)!==m.digest)throw new CloudLedgerError("INVALID");
+    const backup=validBackup(parseBackup(await unlockBackup(snapshot.envelope,password)));
+    signal?.throwIfAborted();
+    return {...m,envelope:snapshot.envelope,backup};
 }
 // No global session, credential persistence, UI wiring or background network.
 // A future sync controller must supply a live provider access token and explicit consent.
@@ -48,9 +60,7 @@ export function createEncryptedLedgerTransport(config:{url:string;publishableKey
             const rows=await request(owner===undefined?"mafiko_ledgers?select=revision,digest,updated_at,envelope":"mafiko_ledgers?"+new URLSearchParams({select:"owner_id,revision,digest,updated_at,envelope",owner_id:"eq."+owner,limit:"2"}),accessToken,undefined,signal);
             if(!Array.isArray(rows)||rows.length>1)throw new CloudLedgerError("INVALID");if(!rows.length)return null;
             const r=rows[0],m=meta(r);if(owner!==undefined&&r.owner_id!==owner)throw new CloudLedgerError("AUTH");if(typeof r.envelope!=="string")throw new CloudLedgerError("INVALID");
-            size(r.envelope);if(await hash(r.envelope)!==m.digest)throw new CloudLedgerError("INVALID");
-            const backup=validBackup(parseBackup(await unlockBackup(r.envelope,password)));
-            signal?.throwIfAborted();return {...m,backup};
+            return decodeCloudSnapshot({...m,envelope:r.envelope},password,signal);
         },
         async write(accessToken:string,password:string,backup:FinanceBackup,expected:{revision:number;digest:string},confirm:boolean,signal?:AbortSignal):Promise<CloudRevision>{
             if(confirm!==true||!Number.isSafeInteger(expected.revision)||expected.revision<0||expected.revision>=Number.MAX_SAFE_INTEGER||(expected.revision===0?expected.digest!=="":!/^[a-f0-9]{64}$/.test(expected.digest)))throw new CloudLedgerError("INVALID");

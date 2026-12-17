@@ -55,3 +55,33 @@ restore a stale session. The browser smoke treats the standalone account page
 separately from the guest shell and exercises its mounted editors against a
 synthetic authenticated identity; production HTTP remains locked. These checks
 do not substitute for configured HTTPS OAuth or real-device acceptance.
+
+## 33.8 — Mobile common base and explicit three-way merge
+
+On the mobile account page, compare the two ledgers and use **Save common
+base when equal** only after the local and cloud records match exactly. This
+stores the verified remote ciphertext, digest, revision and timestamp in the
+owner-scoped IndexedDB `sync-bases` store, not the password or decoded backup.
+The v2 database migration retains the v1 ledger and checkpoint stores. The
+base write rechecks the compared local revision transactionally; the app also
+re-reads both sources before it writes and verifies the saved encrypted record.
+
+After changes on both devices, Compare reports whether the existing audited
+record histories can be merged against that base. Independent changes are
+combined; concurrent edits to the same record, duplicate-like cash flows,
+rewound/unaudited histories, invalid finance invariants, missing bases and
+wrong passwords block the merge. A merge preview is not an authorization to
+write: choose Merge locally, download and reselect a protected mobile
+destination backup, review the result again and confirm. The application
+re-reads both versions, re-decrypts the base, recomputes the merge, verifies
+the destination backup and performs a local CAS write plus exact readback.
+The cloud is not changed by merge; compare and explicitly push with a
+verified cloud backup, then save a new common base when both ledgers match.
+Existing manual push/pull remains supported. This is not real-time or
+background synchronization and there is no distributed transaction.
+
+The private HTTPS preview initially uses the default cloud-disabled PWA
+package. Live provider setup and actual Android/iOS testing remain gates.
+The Google/Supabase project needs the exact dedicated HTTPS callback allowed
+and the existing SQL migration; do not place OAuth client secrets or
+service-role keys in the PWA. Public project URL and publishable key only.

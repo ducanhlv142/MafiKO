@@ -22,11 +22,12 @@
 </section>
 <section id="mobile-sync" hidden aria-labelledby="mobile-sync-title">
 <h2 id="mobile-sync-title">Đồng bộ PC ↔ Mobile / Cloud sync</h2>
-<p>Đối chiếu hai sổ, chọn hướng rõ ràng. Nếu sổ đích đã có dữ liệu, tải backup mã hóa của sổ đích rồi chọn lại file và nhập mật khẩu để xác minh. Không tự hợp nhất hoặc chạy nền. / Compare, choose a direction, and verify an encrypted destination backup before replacement. No automatic merge or background sync.</p>
+<p>Đối chiếu hai sổ, chọn hướng rõ ràng. Nếu sổ đích đã có dữ liệu, tải backup mã hóa của sổ đích rồi chọn lại file và nhập mật khẩu để xác minh. Chỉ hợp nhất khi có mốc chung đã lưu và không xung đột; kết quả ghi vào mobile, cloud không đổi. Không chạy nền. / Compare, select a direction, verify an encrypted destination backup. Merge only with a saved common base and no conflicts; apply locally, cloud unchanged. No background sync.</p>
 <label>Mật khẩu cloud / Cloud passphrase <input id="mobile-sync-password" type="password" maxlength="1024" autocomplete="off"></label>
 <label>Nhập lại khi tải lên / Repeat for upload <input id="mobile-sync-repeat" type="password" maxlength="1024" autocomplete="off"></label>
 <button id="mobile-sync-compare" type="button">So sánh / Compare</button>
-<label>Hướng / Direction <select id="mobile-sync-direction"><option value="pull">Cloud → Mobile</option><option value="push">Mobile → Cloud</option></select></label>
+<button id="mobile-sync-save-base" type="button">Lưu mốc chung khi khớp / Save common base when equal</button>
+<label>Hướng / Direction <select id="mobile-sync-direction"><option value="pull">Cloud → Mobile</option><option value="push">Mobile → Cloud</option><option value="merge">Hợp nhất → Mobile / Merge locally</option></select></label>
 <label>Mật khẩu backup sổ đích / Destination backup password <input id="mobile-sync-backup-password" type="password" maxlength="1024" autocomplete="off"></label>
 <button id="mobile-sync-backup" type="button">Tải backup sổ đích / Download destination backup</button>
 <label>Chọn lại backup / Reselect backup <input id="mobile-sync-safety" type="file" accept=".json,application/json"></label>

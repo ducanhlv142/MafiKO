@@ -1,15 +1,18 @@
 import type { VerifiedIdentity } from "../../application/mobile-session.js";
 import type { FinanceBackup } from "../../storage/backup.js";
 import { parseBackup } from "../../storage/restore.js";
+import { MAX_CLOUD_ENVELOPE_BYTES, type EncryptedCloudSnapshot } from "../cloud/encrypted-ledger.js";
 import { inspectFinanceIntegrity } from "../../storage/integrity.js";
 
 const DB_NAME="mafiko-mobile-accounts";
 const STORE="ledgers";
 const CHECKPOINT="checkpoints";
+const BASE="sync-bases";
 const MAX_BYTES=32*1024*1024;
 export type MobileLedgerRevision=Readonly<{revision:number;digest:string}>;
 export type MobileLedgerSnapshot=MobileLedgerRevision&{backup:FinanceBackup;updatedAt:string};
 type Row={issuer:string;subject:string;revision:number;digest:string;payload:string;updatedAt:string};
+type BaseRow=EncryptedCloudSnapshot&{issuer:string;subject:string};
 export class MobileLedgerError extends Error {
     constructor(readonly code:"AUTH"|"CONFLICT"|"INVALID"|"STORAGE"){super(code);this.name="MobileLedgerError";}
 }
@@ -29,12 +32,12 @@ function validate(input:string):FinanceBackup{
 }
 function open(factory:IDBFactory):Promise<IDBDatabase>{
     return new Promise((resolve,reject)=>{
-        const request=factory.open(DB_NAME,1);
+        const request=factory.open(DB_NAME,2);
         let blocked=false;
         request.onblocked=()=>{blocked=true;reject(new MobileLedgerError("STORAGE"));};
         request.onupgradeneeded=()=>{
             const db=request.result;
-            for(const name of [STORE,CHECKPOINT])db.createObjectStore(name,{keyPath:["issuer","subject"]});
+            for(const name of [STORE,CHECKPOINT,BASE])if(!db.objectStoreNames.contains(name))db.createObjectStore(name,{keyPath:["issuer","subject"]});
         };
         request.onerror=()=>reject(new MobileLedgerError("STORAGE"));
         request.onsuccess=()=>{
@@ -100,6 +103,52 @@ export class MobileAccountLedger {
     }
     read():Promise<MobileLedgerSnapshot|null>{return this.readStore(STORE);}
     readCheckpoint():Promise<MobileLedgerSnapshot|null>{return this.readStore(CHECKPOINT);}
+    private async verifyBase(row:BaseRow):Promise<EncryptedCloudSnapshot>{
+        this.assertActive();
+        const {issuer,subject,revision,digest:hash,updatedAt,envelope}=row;
+        if(issuer!==this.identity.issuer||subject!==this.identity.subject||
+            !Number.isSafeInteger(revision)||revision<1||typeof hash!=="string"||!/^[a-f0-9]{64}$/.test(hash)||
+            typeof updatedAt!=="string"||!Number.isFinite(Date.parse(updatedAt))||typeof envelope!=="string"||
+            new TextEncoder().encode(envelope).length>MAX_CLOUD_ENVELOPE_BYTES||await digest(envelope)!==hash)
+            throw new MobileLedgerError("INVALID");
+        this.assertActive();
+        return {revision,digest:hash,updatedAt,envelope};
+    }
+    async readCommonBase():Promise<EncryptedCloudSnapshot|null>{
+        const row=await this.transaction<BaseRow|undefined>("readonly",[BASE],(tx,finish)=>{
+            const req=tx.objectStore(BASE).get(this.key);req.onsuccess=()=>finish(req.result as BaseRow|undefined);
+        });
+        return row===undefined?null:this.verifyBase(row);
+    }
+    // Application layer must first compare decrypted local and cloud snapshots.
+    // Persist only the verified remote ciphertext and metadata, never the backup or password.
+    async writeCommonBase(base:EncryptedCloudSnapshot,expectedLocal:MobileLedgerRevision):Promise<EncryptedCloudSnapshot>{
+        this.assertActive();
+        const checked=await this.verifyBase({...base,issuer:this.identity.issuer,subject:this.identity.subject});
+        const row:BaseRow={...checked,issuer:this.identity.issuer,subject:this.identity.subject};
+        await this.transaction<void>("readwrite",[STORE,BASE],(tx,finish,fail)=>{
+            const get=tx.objectStore(STORE).get(this.key);
+            get.onsuccess=()=>{
+                try{
+                    this.assertActive();
+                    const current=get.result as Row|undefined;
+                    if(!current||current.revision!==expectedLocal.revision||current.digest!==expectedLocal.digest)
+                        throw new MobileLedgerError("CONFLICT");
+                    const store=tx.objectStore(BASE),prior=store.get(this.key);
+                    prior.onsuccess=()=>{
+                        try{
+                            this.assertActive();
+                            const old=prior.result as BaseRow|undefined;
+                            if(old&&(old.revision>row.revision||old.revision===row.revision&&old.digest!==row.digest))
+                                throw new MobileLedgerError("CONFLICT");
+                            store.put(row);finish(undefined);
+                        }catch(e){fail(e);}
+                    };
+                }catch(e){fail(e);}
+            };
+        });
+        return this.verifyBase(row);
+    }
     // First initialization and explicit replacement only; UI backup/consent gate is separate.
     async write(backup:FinanceBackup,expected:MobileLedgerRevision,confirm:boolean):Promise<MobileLedgerSnapshot>{
         this.assertActive();
