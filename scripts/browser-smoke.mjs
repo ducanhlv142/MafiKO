@@ -823,6 +823,144 @@ try{
     await writeFile("ui-smoke/portability-evidence.json",JSON.stringify({storesCompared:12,emptyTargetImport:true,nonemptyCheckpointRequired:true,downloadedEncryptedFile:true,wrongFileRejected:true,actualFileVerified:true,checkpointBalance:889000,replacementBalance:890000,offline:true},null,2));
     console.log("Data portability smoke PASS: encrypted safety file downloaded and verified offline before replacing independent ledger.");
     await cdp("Network.emulateNetworkConditions",{offline:false,latency:0,downloadThroughput:-1,uploadThroughput:-1});
+    // The account workspace is standalone; it does not mount the 12-page guest shell.
+    await cdp("Page.navigate",{url:mobileOrigin+"/mobile-cloud.html"});
+    await until(()=>js("document.querySelector('#cloud-status')?.textContent.includes('HTTPS required')"),"Mobile cloud must fail closed on HTTP");
+    assert.equal(await js("document.querySelector('#google-login').disabled"),true);
+    assert.equal(await js("document.querySelector('#mobile-ledger').hidden&&document.querySelector('#mobile-sync').hidden"),true);
+    const accountSync=await js(`(async()=>{
+        const {MobileAccountLedger}=await import('/dist-web/infrastructure/indexeddb/mobile-account-ledger.js');
+        const {createEncryptedLedgerTransport}=await import('/dist-web/infrastructure/cloud/encrypted-ledger.js');
+        const {compareMobileSync,applyMobileSync}=await import('/dist-web/application/mobile-sync.js');
+        const {parseBackup}=await import('/dist-web/storage/restore.js');
+        const {unlockBackup}=await import('/dist-web/storage/protected-backup.js');
+        const config={url:'https://abcdefghijklmnopqrst.supabase.co',publishableKey:'sb_publishable_synthetic_mock'};
+        const subject='12345678-1234-1234-1234-123456789abc';
+        const identity={issuer:config.url+'/auth/v1',subject,expiresAt:Date.now()+60000};
+        const controller=new AbortController(),signal=controller.signal;
+        const local=new MobileAccountLedger(identity,signal);
+        const other=new MobileAccountLedger({...identity,subject:'22345678-1234-1234-1234-123456789abc'},signal);
+        const b=parseBackup(await unlockBackup(${JSON.stringify(encrypted)},'mobile transfer smoke password'));
+        const password='synthetic mobile cloud passphrase';
+        let row=null,plaintext=false;
+        const mock=async(input,opts)=>{
+            if(opts.method==='GET')return Response.json(row?[row]:[]);
+            const payload=JSON.parse(opts.body);
+            plaintext=opts.body.includes(password)||opts.body.includes(b.accounts[0].id);
+            if(payload.expected_revision!==(row?.revision??0)||payload.expected_digest!==(row?.digest??''))return Response.json({}, {status:409});
+            const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(payload.encrypted_envelope))),x=>x.toString(16).padStart(2,'0')).join('');
+            row={owner_id:subject,revision:payload.expected_revision+1,digest:hash,updated_at:new Date().toISOString(),envelope:payload.encrypted_envelope};
+            return Response.json([{revision:row.revision,digest:row.digest,updated_at:row.updated_at}]);
+        };
+        const cloud=createEncryptedLedgerTransport(config,mock);
+        const remote={read:()=>cloud.read('synthetic.token',password,subject,signal),write:(data,expected)=>cloud.write('synthetic.token',password,data,expected,true,signal)};
+        await local.write(b,{revision:0,digest:''},true);
+        const plan=await compareMobileSync(local,remote,signal);
+        await applyMobileSync(local,remote,plan,'push',undefined,true,signal);
+        const equal=(await compareMobileSync(local,remote,signal)).state==='equal';
+        const isolated=(await other.read())===null;
+        controller.abort();let revoked=false;try{await local.read();}catch{revoked=true;}
+        return {equal,isolated,revoked,plaintext};
+    })()`);
+    assert.deepEqual(accountSync,{equal:true,isolated:true,revoked:true,plaintext:false});
+    console.log("Mobile account smoke PASS: default HTTP locked, real browser IndexedDB account isolation and encrypted CAS with mock cloud.");
+    // Mount the real UI with a synthetic, correlated session only inside the
+    // test page. The production entry point above must remain locked on HTTP.
+    await js(`(async()=>{
+        const {MobileAuthController}=await import('/dist-web/application/mobile-auth-controller.js');
+        const {MobileOAuthFlow}=await import('/dist-web/application/mobile-oauth-flow.js');
+        const {mountMobileLedgerPanel}=await import('/dist-web/presentation/mobile-ledger-panel.js');
+        const {mountMobileSync}=await import('/dist-web/presentation/mobile-sync-panel.js');
+        const {MobileWorkspaceGate}=await import('/dist-web/presentation/mobile-workspace-gate.js');
+        const {MobileAccountLedger}=await import('/dist-web/infrastructure/indexeddb/mobile-account-ledger.js');
+        const {createEncryptedLedgerTransport}=await import('/dist-web/infrastructure/cloud/encrypted-ledger.js');
+        const {applySharedCommand}=await import('/dist-web/application/commands/shared-ledger-command.js');
+        const issuer='https://abcdefghijklmnopqrst.supabase.co/auth/v1';
+        const redirect='https://mobile.example.test/mobile-cloud.html';
+        let subject='32345678-1234-1234-1234-123456789abc';
+        const auth=new MobileAuthController(new MobileOAuthFlow(sessionStorage,redirect),{
+            authorize:(target,state)=>target+'?state='+state+'&code=synthetic',
+            exchange:async()=>({identity:{issuer,subject,expiresAt:Date.now()+120000},accessToken:'synthetic.token'})
+        });
+        const gate=new MobileWorkspaceGate();
+        const panel=mountMobileLedgerPanel(auth,gate);
+        const config={url:'https://abcdefghijklmnopqrst.supabase.co',key:'sb_publishable_synthetic_mock'};
+        const pass='synthetic mobile merge password';
+        let row=null;
+        const mock=async(input,opts)=>{
+            if(opts.method==='GET')return Response.json(row&&new URL(input).searchParams.get('owner_id')==='eq.'+row.owner_id?[row]:[]);
+            const payload=JSON.parse(opts.body);
+            if(payload.expected_revision!==(row?.revision??0)||payload.expected_digest!==(row?.digest??''))return Response.json({}, {status:409});
+            const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(payload.encrypted_envelope))),x=>x.toString(16).padStart(2,'0')).join('');
+            row={owner_id:subject,revision:payload.expected_revision+1,digest,updated_at:new Date().toISOString(),envelope:payload.encrypted_envelope};
+            return Response.json([{revision:row.revision,digest:row.digest,updated_at:row.updated_at}]);
+        };
+        const client=createEncryptedLedgerTransport({url:config.url,publishableKey:config.key},mock);
+        const sync=mountMobileSync(auth,config,gate,()=>panel.invalidate(),mock);
+        const signIn=async()=>{if(!await auth.finishGoogle(await auth.startGoogle(),()=>{}))throw Error('Synthetic login failed');panel.update();sync.update();};
+        await signIn();
+        window.confirm=()=>true;
+        window.__mobileTestSwitch=async()=>{auth.signOut();panel.update();sync.update();subject='42345678-1234-1234-1234-123456789abc';await signIn();};
+        window.__mobileTestSeed=()=>auth.withAuthorization(async(identity,token,signal)=>{
+            const snapshot=await new MobileAccountLedger(identity,signal).read();
+            await client.write(token,pass,snapshot.backup,{revision:0,digest:''},true,signal);
+        });
+        window.__mobileTestCloudEdit=()=>auth.withAuthorization(async(identity,token,signal)=>{
+            const cloud=await client.read(token,pass,identity.subject,signal);
+            const now=new Date(),day=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
+            const changed=applySharedCommand(cloud.backup,{type:'transaction.create',accountId:cloud.backup.accounts[0].id,kind:'income',amountMinor:111,date:day,note:'Synthetic PC merge income',categoryId:null},{at:now.toISOString(),maxDate:day,id:()=>crypto.randomUUID()});
+            await client.write(token,pass,changed,cloud,true,signal);
+        });
+        window.__mobileTestMergeCheck=()=>auth.withAuthorization(async(identity,token,signal)=>{
+            const local=await new MobileAccountLedger(identity,signal).read(),cloud=await client.read(token,pass,identity.subject,signal);
+            return {localName:local.backup.accounts[0].name,cloudName:cloud.backup.accounts[0].name,localIncome:local.backup.transactions.some(t=>t.note==='Synthetic PC merge income'),cloudRevision:cloud.revision};
+        });
+        const input=document.querySelector('#mobile-ledger-file'),transfer=new DataTransfer();
+        transfer.items.add(new File([${JSON.stringify(encrypted)}],'mobile-test.json',{type:'application/json'}));
+        input.files=transfer.files;
+        document.querySelector('#mobile-ledger-password').value='mobile transfer smoke password';
+        document.querySelector('#mobile-ledger-init').click();
+    })()`);
+    await until(()=>js("document.querySelector('#mobile-ledger-status').textContent.includes('Initialized and verified')"),"Account initialization did not complete");
+    assert.equal(await js("document.querySelector('#shared-command-form').closest('section').hidden"),false,"Editor should render immediately after initialization");
+    assert.ok(await js("!document.querySelector('#advanced-ledger-editor').hidden && document.querySelector('#advanced-command-type').options.length>20"),"Advanced mobile commands missing");
+    await change("#shared-command-type","account.rename");
+    await change("#shared-command-name","Synthetic mobile edit");
+    await click("#shared-command-submit");
+    await until(()=>js("document.querySelector('#mobile-ledger-status').textContent.includes('Saved · r2')"),"Mobile edit failed");
+    assert.ok(await js("document.querySelector('#shared-account-balances').textContent.includes('Synthetic mobile edit')"));
+    await viewport(320,720,true);
+    assert.ok(await js("document.documentElement.scrollWidth<=innerWidth+2"),"Account workspace overflows at 320px");
+    await screenshot("mobile-account-synthetic");
+    // Real UI: save an equal encrypted base, change both branches, verify a
+    // downloaded local checkpoint, merge locally and leave cloud untouched.
+    await js("window.__mobileTestSeed()");
+    await change("#mobile-sync-password","synthetic mobile merge password");await click("#mobile-sync-save-base");
+    await until(()=>js("document.querySelector('#mobile-sync-status').textContent.includes('Encrypted common base saved')"),"Mobile common base save failed");
+    await change("#shared-command-type","account.rename");await change("#shared-command-name","Synthetic merged wallet");await click("#shared-command-submit");
+    await until(()=>js("document.querySelector('#mobile-ledger-status').textContent.includes('Saved · r3')"),"Second mobile edit failed");
+    await js("window.__mobileTestCloudEdit()");
+    await change("#mobile-sync-direction","merge");await change("#mobile-sync-password","synthetic mobile merge password");await click("#mobile-sync-compare");
+    await until(()=>js("document.querySelector('#mobile-sync-status').textContent.includes('Mergeable: 1 mobile / 1 cloud')"),"Safe merge preview missing");
+    await change("#mobile-sync-password","synthetic mobile merge password");await change("#mobile-sync-backup-password","synthetic destination backup password");await click("#mobile-sync-backup");
+    const mergeBackup=await until(async()=>{const names=await readdir(downloads);return names.find(name=>name==="MafiKO-destination-backup.json");},"Mobile merge backup was not downloaded",30000);
+    await until(()=>js("!document.querySelector('#mobile-sync-password').disabled"),"Mobile backup operation still busy");
+    const {root:mobileMergeDoc}=await cdp("DOM.getDocument");const {nodeId:mobileMergeInput}=await cdp("DOM.querySelector",{nodeId:mobileMergeDoc.nodeId,selector:"#mobile-sync-safety"});
+    await cdp("DOM.setFileInputFiles",{nodeId:mobileMergeInput,files:[join(downloads,mergeBackup)]});
+    await change("#mobile-sync-password","synthetic mobile merge password");await change("#mobile-sync-backup-password","synthetic destination backup password");
+    await click("#mobile-sync-apply");
+    await until(()=>js("document.querySelector('#mobile-sync-status').textContent.includes('Merged locally · r4')"),"Mobile merge did not finish");
+    assert.equal(await js("document.querySelector('#shared-ledger-editor').hidden"),true,"Merge should invalidate stale editors");
+    assert.deepEqual(await js("window.__mobileTestMergeCheck()"),{localName:"Synthetic merged wallet",cloudName:"Synthetic mobile edit",localIncome:true,cloudRevision:2});
+    await screenshot("mobile-merge-synthetic");
+    await js("window.__mobileTestSwitch()");
+    assert.equal(await js("document.querySelector('#shared-account-balances').textContent"),"");
+    assert.equal(await js("document.querySelector('#advanced-ledger-editor').hidden"),true);
+    await click("#mobile-ledger-read");
+    await until(()=>js("document.querySelector('#mobile-ledger-status').textContent.includes('No initialized ledger')"),"New owner saw previous account or did not load");
+    assert.equal(await js("document.querySelector('#mobile-ledger-details').textContent"),"");
+    console.log("Mobile account UI smoke PASS: initialization, edit, encrypted base, verified backup, local-only merge, narrow layout, sign-out and owner switch.");
+
     await viewport(844,390,true);await navigate("index.html",mobileOrigin);
     const landscape=await js("({viewport:document.documentElement.clientWidth,body:document.documentElement.scrollWidth})");
     assert.ok(landscape.body<=landscape.viewport+2,"Landscape overflow "+JSON.stringify(landscape));

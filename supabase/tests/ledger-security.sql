@@ -7,6 +7,10 @@ $$;
 do $$
 begin
     if has_table_privilege('anon','public.mafiko_ledgers','select') or has_function_privilege('anon','public.mafiko_write_ledger(bigint,text,text)','execute') then raise exception 'anon grant'; end if;
+    if (select prosecdef from pg_proc where oid='public.mafiko_write_ledger(bigint,text,text)'::regprocedure) then raise exception 'public definer'; end if;
+    if not (select prosecdef from pg_proc where oid='mafiko_private.mafiko_write_ledger(bigint,text,text)'::regprocedure) then raise exception 'private CAS privilege'; end if;
+    if has_schema_privilege('anon','mafiko_private','usage') or has_function_privilege('anon','mafiko_private.mafiko_write_ledger(bigint,text,text)','execute') then raise exception 'private anon grant'; end if;
+    if has_function_privilege('service_role','public.mafiko_write_ledger(bigint,text,text)','execute') then raise exception 'service RPC grant'; end if;
     if has_table_privilege('authenticated','public.mafiko_ledgers','insert') or has_table_privilege('authenticated','public.mafiko_ledgers','update') or has_table_privilege('authenticated','public.mafiko_ledgers','delete') then raise exception 'direct write grant'; end if;
 end $$;
 set role authenticated;
