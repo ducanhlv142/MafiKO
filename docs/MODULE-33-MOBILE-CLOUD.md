@@ -85,3 +85,25 @@ package. Live provider setup and actual Android/iOS testing remain gates.
 The Google/Supabase project needs the exact dedicated HTTPS callback allowed
 and the existing SQL migration; do not place OAuth client secrets or
 service-role keys in the PWA. Public project URL and publishable key only.
+
+## 33.9 — Provider database acceptance
+
+An empty owner-controlled test project was provisioned at the quoted $0/month
+cost. The encrypted-ledger migration and private write-RPC hardening migration
+were applied. The public RPC remains an invoker wrapper with the same REST
+signature; the authenticated owner-checking definer is in `mafiko_private`
+(not an exposed API schema). `anon` has no table-read or RPC access and
+`authenticated` has no direct write grants. The Security Advisor returned
+no findings. The `supabase/tests/hosted-empty-project-probe.sql` synthetic
+owner isolation, stale CAS, plaintext rejection, direct-write and anonymous
+checks passed inside a rolled-back subtransaction, followed by a zero-row
+check of both `auth.users` and `mafiko_ledgers`. Do not run this probe on a
+project containing real users. CI also applies all migrations in order.
+
+Hosted MCP application records server-generated migration version timestamps;
+check `list_migrations` by name and content before running a CLI migration push,
+and reconcile migration history deliberately rather than applying a duplicate.
+The provider endpoint and publishable key were retrieved, but the default
+package remains cloud-disabled pending Google OAuth provider configuration,
+exact redirect verification, and real user/device acceptance. No real ledger
+or authentication secrets are in the repository or hosted preview.
