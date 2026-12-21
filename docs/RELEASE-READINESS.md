@@ -5,7 +5,7 @@ Audit baseline: main `41a1a5598e0071c8642609eda834b0c26fffa034`, 16 December 202
 ## Candidate decisions
 
 - Change package and lock metadata to 1.0.0-rc.1; private npm package. No tag, deployment or stable GitHub release created merely by this change.
-- Windows/Node 22 LTS only as the tested desktop support baseline, 22.13+ with latest patch recommended. SQLite became unflagged in 22.13; see https://nodejs.org/download/release/v22.13.0/docs/api/cli.html.
+- Windows/Node 22 LTS (22.13+) was the initial desktop support baseline. The runtime upgrade adds Node 24 LTS while retaining Node 22 support; the latest patch of either line is recommended. CI exercises both majors on Linux and Windows. SQLite became unflagged in 22.13; see https://nodejs.org/download/release/v22.13.0/docs/api/cli.html.
 - Keep all existing data formats and canonical origin. No migration of actual personal data, schema change or new dependencies.
 - Add preflight (memory-only SQLite and required runtime APIs), Windows clean/cached launcher check, Windows local API/identity/ledger checks, static package exact inventory and precache digest gate.
 - Update README and roadmap; ignore common secret, backup, database and generated artifact paths. Git ignore is not a secret scanner and cannot remove previously committed data.

@@ -47,7 +47,7 @@ echo Usage: Start-MafiKO.bat [--check ^| --ai]
 exit /b 2
 
 :missing
-echo Node.js and npm are required. Install Node.js 22 LTS from https://nodejs.org/
+echo Node.js and npm are required. Install Node.js 22 LTS (22.13+) or 24 LTS from https://nodejs.org/
 goto :failed
 
 :failed
