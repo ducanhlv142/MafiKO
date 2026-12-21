@@ -15,11 +15,10 @@
 
 ## Quick start — Windows
 
-1. Install the latest patched [Node.js LTS](https://nodejs.org/): Node.js 24 recommended, or Node.js 22 (at least 22.13.0). Other Node major versions are outside the tested support policy.
-2. Clone or download this repository to a writable local folder.
-3. Double-click **Start-MafiKO.bat**.
+1. Clone or download this repository to a writable local folder.
+2. Double-click **Start-MafiKO.bat**. No manual Node.js or npm setup is needed on supported Windows x64/ARM64 systems.
 
-The launcher checks required APIs, installs locked dependencies when necessary, builds the app and opens **http://127.0.0.1:8000** after the server starts. Keep the window open. Initial installation needs Internet; later builds can work offline with matching installed dependencies. Do not switch origin or clear site data to fix a startup error.
+The launcher reuses a compatible installed Node.js 22.13+ or 24.x with its paired npm; otherwise it downloads the official Node.js 24 LTS ZIP over HTTPS, verifies the published SHA-256, and extracts a per-user portable runtime to `%LOCALAPPDATA%\MafiKO\runtime`. It never uninstalls or upgrades system-wide Node.js or changes the global PATH. No administrator required. It checks required APIs, installs locked dependencies when necessary, builds the app and opens **http://127.0.0.1:8000** after the server starts. Keep the window open. Initial installation needs Internet access to nodejs.org and the npm registry; later starts reuse the cached runtime and matching installed dependencies offline. If cached dependencies cause a build failure, the launcher attempts one locked reinstall. Windows PowerShell 5.1 is used by the launcher. Do not switch origin or clear site data to fix a startup error.
 
 | Command | Purpose |
 | --- | --- |

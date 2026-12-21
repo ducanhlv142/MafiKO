@@ -21,3 +21,5 @@ backups/
 exports/
 mafiko-*.json
 MafiKO-*.json
+
+.mafiko-launch.lock

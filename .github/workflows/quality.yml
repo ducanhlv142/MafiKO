@@ -102,11 +102,18 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: npm
       - name: Windows launcher clean install and build
-        shell: cmd
-        run: call Start-MafiKO.bat --check
+        shell: powershell
+        run: |
+          & $env:ComSpec /d /c 'call Start-MafiKO.bat --check' | Tee-Object -Variable output
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (($output -join "`n").Contains('Using installed Node.js v${{ matrix.node }}.'))) { throw 'Expected the preinstalled Node version, not a portable fallback.' }
+          if (-not (($output -join "`n").Contains('MafiKO check PASS'))) { throw 'Launcher did not complete all steps.' }
       - name: Windows launcher cached dependency build
-        shell: cmd
-        run: call Start-MafiKO.bat --check
+        shell: powershell
+        run: |
+          & $env:ComSpec /d /c 'call Start-MafiKO.bat --check' | Tee-Object -Variable output
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (($output -join "`n").Contains('Locked dependencies are ready.'))) { throw 'Launcher did not reuse cached dependencies.' }
       - name: Windows runtime and SQLite contracts
         run: |
           npm run check:runtime
@@ -115,3 +122,12 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           npm run check:ledger
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+  windows-portable-bootstrap:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Windows one-click launcher without preinstalled Node or npm
+        shell: powershell
+        run: .\scripts\windows-launcher-smoke.ps1
