@@ -100,6 +100,18 @@ try{
     }
     await cdp("Page.enable");await cdp("Runtime.enable");
     const viewport=async(width,height,mobile=false)=>cdp("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile});
+    const assertKuvkoFooter=async()=>{
+        await until(()=>js(`(() => {
+            const footer=document.querySelector('footer.kuvko-footer');
+            if(!footer||footer.getAttribute('aria-label')!=='by KUVKO'||footer.textContent.trim()!=='by KUVKO')return false;
+            const images=[...footer.querySelectorAll('img')];
+            const visible=images.filter(img=>getComputedStyle(img).display!=='none');
+            const dark=getComputedStyle(document.documentElement).colorScheme==='dark';
+            return images.length===2&&visible.length===1&&visible[0].naturalWidth>0&&
+                visible[0].getAttribute('src')==='/assets/brand/svg/kuvko-symbol-small-'+(dark?'on-dark':'color')+'.svg'&&
+                visible[0].getBoundingClientRect().width===24;
+        })()`),"KUVKO footer missing, incorrect theme variant, or broken image");
+    };
     const navigationMetrics=[];
     const navigate=async(path,base=origin)=>{
         const previous=await js("performance.timeOrigin");
@@ -108,6 +120,9 @@ try{
         await delay(200);
         assert.equal(await js("document.querySelectorAll('#app-nav a[aria-current=page]').length"),1,path+" active navigation");
         assert.equal(await js("document.querySelectorAll('#app-nav .nav-link').length"),12,path+" nav entries");
+        await assertKuvkoFooter();
+        assert.equal(await js("document.querySelector('.brand-logo').getAttribute('src')"),"./assets/mafiko-mark.svg");
+        assert.equal(await js("document.querySelector('link[rel=icon]').getAttribute('href')"),"./assets/mafiko-mark.svg");
         const duplicate=await js("Array.from(document.querySelectorAll('[id]')).map(e=>e.id).filter((id,i,a)=>a.indexOf(id)!==i)");
         assert.deepEqual(duplicate,[],path+" duplicate IDs");
         navigationMetrics.push({path,...await js("(()=>{const n=performance.getEntriesByType('navigation')[0];return {width:innerWidth,language:document.documentElement.lang,loadMs:n.loadEventEnd,domInteractiveMs:n.domInteractive,resourceBytes:performance.getEntriesByType('resource').reduce((sum,r)=>sum+r.transferSize,0)}})()")});
@@ -416,6 +431,7 @@ try{
     assert.equal(await js("document.querySelectorAll('#worth-chart .worth-line').length"),1);
     await screenshot("dashboard-light-desktop");
     await change("#app-theme","dark");assert.equal(await js("document.documentElement.dataset.theme"),"dark");
+    await assertKuvkoFooter();
     await screenshot("dashboard-dark-desktop");
     assert.equal(await js("getComputedStyle(document.querySelector('#status')).display"),"none");
     await click("#app-search");
@@ -616,6 +632,7 @@ try{
     for(const path of pages)assert.ok(precache.keys.includes("/"+path),path+" not precached");
     assert.ok(precache.keys.includes("/dist-web/vendor/exceljs.min.js"));
     assert.ok(precache.keys.includes("/dist-web/storage/protected-backup.js"));
+    for(const variant of ["color","on-dark"])assert.ok(precache.keys.includes("/assets/brand/svg/kuvko-symbol-small-"+variant+".svg"));
     assert.equal(precache.containsUserData,false);
     assert.equal(precache.manifest.display,"standalone");
     assert.equal(precache.manifest.start_url,"/index.html");
@@ -714,6 +731,7 @@ try{
     await until(()=>js("document.title==='MafiKO recovery'"),"Missing cache did not show recovery page");
     await cdp("Page.navigate",{url:origin+"/offline-repair.html"});
     await until(()=>js("typeof document.querySelector('#repair-shell')?.onclick==='function'"),"Recovery page not ready");
+    await assertKuvkoFooter();
     await js("window.confirm=()=>true;document.querySelector('#repair-shell').click()");
     await until(()=>js("document.querySelector('#repair-result').textContent.includes('Shell cache repaired')"),"Repair action failed");
     const repaired=await js("caches.keys()");
@@ -826,6 +844,7 @@ try{
     // The account workspace is standalone; it does not mount the 12-page guest shell.
     await cdp("Page.navigate",{url:mobileOrigin+"/mobile-cloud.html"});
     await until(()=>js("document.querySelector('#cloud-status')?.textContent.includes('HTTPS required')"),"Mobile cloud must fail closed on HTTP");
+    await assertKuvkoFooter();
     assert.equal(await js("document.querySelector('#google-login').disabled"),true);
     assert.equal(await js("document.querySelector('#mobile-ledger').hidden&&document.querySelector('#mobile-sync').hidden"),true);
     const accountSync=await js(`(async()=>{

@@ -22,5 +22,11 @@
 <div class="panels"><section class="panel"><h2 data-dash="budgets" data-panel-icon="chart">Ngân sách</h2><div id="budgets"></div><a href="./budgets.html" data-dash="openBudgets">Quản lý ngân sách</a></section><section class="panel"><h2 data-dash="goals" data-panel-icon="target">Mục tiêu tài chính</h2><div id="goals"></div><a href="./goals.html" data-dash="openGoals">Quản lý mục tiêu</a></section></div>
 <section class="panel"><h2 data-dash="due" data-panel-icon="calendar">Đến hạn trong 30 ngày và quá hạn</h2><p class="muted" data-dash="dueNote">Kỳ định kỳ chưa xử lý sớm nhất; khoản vay hiển thị gốc còn lại, không phải số tiền trả góp dự kiến.</p><div class="table-scroll"><table id="due"></table></div></section>
 <section class="panel"><h2 data-dash="health" data-panel-icon="shield">Chỉ số tài chính</h2><div class="metrics" id="health"></div><p class="muted" data-dash="healthNote">Chỉ số mô tả dữ liệu đã ghi, không phải điểm tín dụng hay khuyến nghị đầu tư. Không quy đổi ngoại tệ.</p></section>
-</div></main><script type="module" src="./app-bootstrap.js" data-controller="./dist-web/storage/dashboard-browser.js"></script>
+</div></main>
+<footer class="kuvko-footer" aria-label="by KUVKO">
+  <img class="kuvko-symbol kuvko-symbol-light" src="/assets/brand/svg/kuvko-symbol-small-color.svg" width="24" height="21" alt="">
+  <img class="kuvko-symbol kuvko-symbol-dark" src="/assets/brand/svg/kuvko-symbol-small-on-dark.svg" width="24" height="21" alt="">
+  <span>by KUVKO</span>
+</footer>
+<script type="module" src="./app-bootstrap.js" data-controller="./dist-web/storage/dashboard-browser.js"></script>
 </body></html>

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {once} from "node:events";
 import {request} from "node:http";
 import {createLocalServer} from "./serve.mjs";
+import {kuvkoPublicAssets} from "./kuvko-brand.mjs";
 const server=createLocalServer();
 server.listen(0,"127.0.0.1");await once(server,"listening");
 const port=server.address().port;
@@ -33,6 +34,10 @@ try{
     const manifest=await send("/manifest.webmanifest");assert.equal(manifest.status,200);assert.equal(manifest.headers["content-type"],"application/manifest+json");
     assert.equal((await send("/scripts/sw-template.js")).status,404);
     assert.equal((await send("/offline-repair.html")).status,200);
+    for(const path of kuvkoPublicAssets){
+        const logo=await send("/"+path);assert.equal(logo.status,200,path);assert.equal(logo.headers["content-type"],"image/svg+xml");
+    }
+    for(const path of ["/assets/brand/svg/kuvko-logo-horizontal-color.svg","/assets/brand/brand.json","/assets/brand/svg/unknown.svg"])assert.equal((await send(path)).status,404,path);
     const asset=await send("/app-shell.css");
     assert.equal(asset.status,200);assert.ok(asset.headers.etag);
     const cached=await send("/app-shell.css",{"If-None-Match":asset.headers.etag});

@@ -1,5 +1,6 @@
 import {parseMobileCloudHtml,mobileCloudCsp,validateMobileCloud} from "./mobile-cloud-config.mjs";
 import {securityHeaders} from "./serve.mjs";
+import {isKuvkoPublicAsset,kuvkoPublicAssets,verifyKuvkoBrand} from "./kuvko-brand.mjs";
 import assert from "node:assert/strict";
 import {readFile,readdir,lstat} from "node:fs/promises";
 import {resolve,join} from "node:path";
@@ -21,13 +22,18 @@ async function walk(dir,prefix=""){
         const path=join(dir,name),relative=prefix+"/"+name,stat=await lstat(path);
         assert.ok(!stat.isSymbolicLink(),"Symbolic link in release");
         if(stat.isDirectory()){await walk(path,relative);continue;}
-        assert.ok(stat.isFile()&&expected.has(relative)&&(publicPattern.test(relative)||relative==="/dist-web/vendor/exceljs.min.js")&&!relative.includes(".."),"Unexpected release file: "+relative);
+        assert.ok(stat.isFile()&&expected.has(relative)&&(publicPattern.test(relative)||isKuvkoPublicAsset(relative.slice(1))||relative==="/dist-web/vendor/exceljs.min.js")&&!relative.includes(".."),"Unexpected release file: "+relative);
         const content=await readFile(path);bytes+=content.length;seen.add(relative);
         if(Object.hasOwn(assets,relative))assert.equal(createHash("sha256").update(content).digest("hex"),assets[relative],"Digest mismatch: "+relative);
     }
 }
 await walk(pub);assert.deepEqual([...seen].sort(),[...expected].sort());
 assert.equal(bytes,info.publicBytes);
+await verifyKuvkoBrand(resolve("."));
+for(const path of kuvkoPublicAssets){
+    assert.ok(seen.has("/"+path),"Missing KUVKO symbol: "+path);
+    assert.deepEqual(await readFile(join(pub,path)),await readFile(join("frontend",path)),"KUVKO asset bytes changed: "+path);
+}
 const headers=await readFile(join(pub,"_headers"),"utf8");
 for(const required of ["Content-Security-Policy","X-Content-Type-Options","Cache-Control: no-store"])assert.ok(headers.toLowerCase().includes(required.toLowerCase()),"Missing header "+required);
 for(const path of ["/mobile-cloud.html","/mobile-cloud-config.html","/dist-web/presentation/mobile-cloud-page.js"])assert.ok(Object.hasOwn(assets,path),"Missing mobile cloud shell asset "+path);

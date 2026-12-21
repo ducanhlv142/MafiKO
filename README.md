@@ -1,4 +1,6 @@
 <div align="center">
+  <img src="frontend/assets/brand/svg/kuvko-logo-horizontal-color.svg" width="180" alt="KUVKO">
+  <br>
   <img src="frontend/assets/mafiko-mark.svg" width="88" alt="MafiKO logo">
   <h1>MafiKO</h1>
   <p><strong>Your money. Your data. Your decisions.</strong></p>

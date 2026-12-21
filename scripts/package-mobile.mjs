@@ -1,5 +1,6 @@
 import {parseMobileCloudHtml,mobileCloudCsp} from "./mobile-cloud-config.mjs";
 import {sourcePath} from "./frontend-layout.mjs";
+import {isKuvkoPublicAsset} from "./kuvko-brand.mjs";
 // Build an explicit, verified static-only release for a dedicated HTTPS origin.
 // Never copy a working directory, backups, .git, node_modules or source maps.
 import {readFile,writeFile,mkdir,rm} from "node:fs/promises";
@@ -25,7 +26,7 @@ async function write(path,bytes){
     bytesTotal+=Buffer.byteLength(bytes);
 }
 for(const [path,digest] of Object.entries(assets)){
-    if((!allowed.test(path)&&path!=="/dist-web/vendor/exceljs.min.js")||path.includes("..")||path.includes("//"))throw Error("Non-public asset "+path);
+    if((!allowed.test(path)&&!isKuvkoPublicAsset(path.slice(1))&&path!=="/dist-web/vendor/exceljs.min.js")||path.includes("..")||path.includes("//"))throw Error("Non-public asset "+path);
     const bytes=await readFile(resolve(root,sourcePath(path.slice(1))));
     if(hash(bytes)!==digest)throw Error("Asset changed after build: "+path);
     await write(path,bytes);

@@ -18,5 +18,11 @@
 <label>Hạn hoàn thành<input name="deadline" type="date"></label><label>Ghi chú<input name="note" maxlength="300"></label></div>
 <p><small>Mục tiêu thủ công không chuyển tiền. Mục tiêu liên kết phản ánh toàn bộ số dư dương hiện tại; một nguồn chỉ liên kết một mục tiêu.</small></p><div class="actions"><button type="submit">Lưu mục tiêu</button><button type="button" id="cancel">Hủy chỉnh sửa</button></div></fieldset></form>
 </section><section class="workspace-panel"><h2>Danh sách mục tiêu</h2><label>Trạng thái <select id="filter"><option value="all">Tất cả</option><option value="active">Đang thực hiện</option><option value="completed">Đạt mục tiêu</option><option value="overdue">Quá hạn</option></select></label><p id="summary"></p><div id="goals" class="cards"></div></section></div></main>
+<footer class="kuvko-footer" aria-label="by KUVKO">
+  <img class="kuvko-symbol kuvko-symbol-light" src="/assets/brand/svg/kuvko-symbol-small-color.svg" width="24" height="21" alt="">
+  <img class="kuvko-symbol kuvko-symbol-dark" src="/assets/brand/svg/kuvko-symbol-small-on-dark.svg" width="24" height="21" alt="">
+  <span>by KUVKO</span>
+</footer>
+
 <script type="module" src="./app-bootstrap.js" data-controller="./dist-web/storage/goal-browser.js"></script>
 </body></html>
