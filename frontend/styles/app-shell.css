@@ -1,6 +1,7 @@
 /* MafiKO Design System: local assets, semantic tokens, native controls. */
 :root {
   color-scheme:light;
+  --kuvko-black: #080B12; --kuvko-violet: #7357FF; --kuvko-white: #F5F7FA;
   --bg:#f3f6f8;--surface:#fff;--surface-alt:#f5f8fa;--surface-raised:#fff;
   --ink:#152a32;--muted:#546974;--border:#dce5e9;--strong-border:#b9cbd3;
   --accent:#087e73;--accent-hover:#06675f;--accent-ink:#fff;--accent-soft:#e1f4ef;
@@ -311,3 +312,27 @@ html[data-theme] .nav-link,html[data-theme] button,html[data-theme] .quick-creat
 }
 @media(max-width:360px){.shell-ready .breadcrumb{display:none}.shell-ready .app-header{justify-content:space-between;gap:3px}.mobile-tab{font-size:10px}}
 @media(max-width:600px) and (max-height:450px) and (orientation:landscape){.mobile-tabs{position:static}.shell-ready main{padding-bottom:24px}}
+
+
+/* KUVKO v1.0.0 ecosystem endorsement — preserve the MafiKO product theme. */
+.kuvko-footer {
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  padding:16px max(18px,env(safe-area-inset-right,0px)) 24px max(18px,env(safe-area-inset-left,0px));
+  border-top:1px solid var(--border);color:var(--muted);font-size:13px;
+}
+.kuvko-symbol{display:block;width:24px;height:auto;flex-shrink:0}
+.kuvko-symbol-dark{display:none}
+:root[data-theme="dark"] .kuvko-symbol-light{display:none}
+:root[data-theme="dark"] .kuvko-symbol-dark{display:block}
+@media(prefers-color-scheme:dark){
+  :root:not([data-theme]) .kuvko-symbol-light{display:none}
+  :root:not([data-theme]) .kuvko-symbol-dark{display:block}
+}
+.shell-ready main:has(+ .kuvko-footer){padding-bottom:24px}
+@media(min-width:901px){.shell-ready .kuvko-footer{margin-left:var(--sidebar)}}
+@media(max-width:600px){
+  .shell-ready .kuvko-footer{padding-bottom:calc(var(--mobile-tabs-height) + env(safe-area-inset-bottom,0px) + 16px)}
+}
+@media(max-width:600px) and (max-height:450px) and (orientation:landscape){
+  .shell-ready .kuvko-footer{padding-bottom:24px}
+}

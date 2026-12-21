@@ -4,6 +4,7 @@ import {setAccountCookie} from "../runtime/accounts/account-service.mjs";
 import {createAccountService} from "../runtime/accounts/account-service.mjs";
 import {createInteractiveAi} from "../runtime/ai-interactive.mjs";
 import {sourcePath} from "./frontend-layout.mjs";
+import {isKuvkoPublicAsset} from "./kuvko-brand.mjs";
 import {spawn} from "node:child_process";
 import {handleLocalApi} from "../runtime/local-api.mjs";
 import {createSessionStore} from "../runtime/sessions.mjs";
@@ -59,7 +60,7 @@ export function createLocalServer({assetRoot=root,workerAtRoot=false,enableApi=!
             if(req.method!=="GET"&&req.method!=="HEAD"){res.writeHead(405,{Allow:"GET, HEAD"}).end();return;}
             const name=decodeURIComponent(url.pathname==="/"?"/index.html":url.pathname).slice(1);
 
-            const allowed=name==="dist-web/vendor/exceljs.min.js"||pages.has(name)||/^assets\/(?:mafiko-mark|finance-orbit|flag-vn|flag-gb)\.svg$/.test(name)||/^dist-web\/[a-zA-Z0-9_/-]+\.(js|js\.map)$/.test(name)||/^dist-web\/pwa\/icon-(?:192|512|maskable)\.png$/.test(name) ;
+            const allowed=name==="dist-web/vendor/exceljs.min.js"||pages.has(name)||isKuvkoPublicAsset(name)||/^assets\/(?:mafiko-mark|finance-orbit|flag-vn|flag-gb)\.svg$/.test(name)||/^dist-web\/[a-zA-Z0-9_/-]+\.(js|js\.map)$/.test(name)||/^dist-web\/pwa\/icon-(?:192|512|maskable)\.png$/.test(name) ;
             if(!allowed){res.writeHead(404).end("Not found");return;}
             const path=resolve(root,workerAtRoot?name:name==="sw.js"?"dist-web/pwa/sw.js":sourcePath(name));
             if(!path.startsWith(root+sep)){res.writeHead(404).end("Not found");return;}

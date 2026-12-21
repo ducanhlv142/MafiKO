@@ -1,0 +1,2 @@
+# Official KUVKO v1.0.0 SVGs must retain exact upstream bytes on every OS.
+frontend/assets/brand/svg/*.svg -text

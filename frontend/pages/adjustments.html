@@ -11,5 +11,11 @@
 <section class="workspace-panel"><label>Giao dịch gốc<select id="original"></select></label><p id="summary"></p></section><div class="workspace-columns planning-workspace"><section class="workspace-panel">
 <form id="split-form"><fieldset id="split-fields" disabled><legend>Phân bổ theo danh mục</legend><p><small>Tổng các dòng phải bằng số tiền gốc. Một dòng sẽ đưa về danh mục đơn.</small></p><div id="parts"></div><div class="actions"><button id="add-part" type="button">Thêm dòng</button><button type="submit">Lưu phân bổ</button></div></fieldset></form>
 </section><section class="workspace-panel"><form id="refund-form"><fieldset id="refund-fields" disabled><legend>Ghi nhận hoàn tiền</legend><label>Danh mục được hoàn<select name="category"></select></label><label>Số tiền hoàn<input name="amount" inputmode="decimal" required autocomplete="off"></label><label>Ngày nhận<input name="date" type="date" required></label><label>Ghi chú<input name="note" maxlength="300"></label><button type="submit">Xác nhận hoàn tiền</button></fieldset></form>
-</section></div><section class="workspace-panel"><h2>Hoàn tiền đã ghi</h2><div id="refunds"></div></section></main><script type="module" src="./app-bootstrap.js" data-controller="./dist-web/storage/adjustment-browser.js"></script>
+</section></div><section class="workspace-panel"><h2>Hoàn tiền đã ghi</h2><div id="refunds"></div></section></main>
+<footer class="kuvko-footer" aria-label="by KUVKO">
+  <img class="kuvko-symbol kuvko-symbol-light" src="/assets/brand/svg/kuvko-symbol-small-color.svg" width="24" height="21" alt="">
+  <img class="kuvko-symbol kuvko-symbol-dark" src="/assets/brand/svg/kuvko-symbol-small-on-dark.svg" width="24" height="21" alt="">
+  <span>by KUVKO</span>
+</footer>
+<script type="module" src="./app-bootstrap.js" data-controller="./dist-web/storage/adjustment-browser.js"></script>
 </body></html>
