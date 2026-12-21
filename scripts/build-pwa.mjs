@@ -1,3 +1,4 @@
+import {mobileCloudFromEnv,mobileCloudHtml} from "./mobile-cloud-config.mjs";
 import {sourcePath} from "./frontend-layout.mjs";
 import {readFile,writeFile,readdir,mkdir,rm,copyFile} from "node:fs/promises";
 import {createHash} from "node:crypto";
@@ -8,7 +9,7 @@ const root=resolve(dirname(fileURLToPath(import.meta.url)),"..");
 const dist=resolve(root,"dist-web");
 const pwa=resolve(dist,"pwa");
 const sha=bytes=>createHash("sha256").update(bytes).digest("hex");
-const fixed=["index.html","account-demo.html","transactions.html","budgets.html","loans.html","categories.html","savings.html","goals.html","recurring.html","adjustments.html","history.html","integrity.html","app-shell.css","dashboard.css","theme-init.js","app-bootstrap.js","pwa-client.js","runtime-client.js","manifest.webmanifest","assets/mafiko-mark.svg","assets/finance-orbit.svg","assets/flag-vn.svg","assets/flag-gb.svg"];
+const fixed=["index.html","mobile-cloud.html","mobile-cloud-config.html","account-demo.html","transactions.html","budgets.html","loans.html","categories.html","savings.html","goals.html","recurring.html","adjustments.html","history.html","integrity.html","app-shell.css","dashboard.css","theme-init.js","app-bootstrap.js","pwa-client.js","runtime-client.js","manifest.webmanifest","assets/mafiko-mark.svg","assets/finance-orbit.svg","assets/flag-vn.svg","assets/flag-gb.svg"];
 const crc32=bytes=>{let crc=0xffffffff;for(const b of bytes){crc^=b;for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);}return (crc^0xffffffff)>>>0;};
 function chunk(name,data){const type=Buffer.from(name),head=Buffer.alloc(4),tail=Buffer.alloc(4);head.writeUInt32BE(data.length);tail.writeUInt32BE(crc32(Buffer.concat([type,data])));return Buffer.concat([head,type,data,tail]);}
 // Rasterize the existing MafiKO mark geometry at installable icon sizes without a new dependency.
@@ -31,7 +32,10 @@ function icon(size,maskable=false){
     return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk("IHDR",header),chunk("IDAT",deflateSync(bytes)),chunk("IEND",Buffer.alloc(0))]);
 }
 async function files(dir,prefix){const out=[];for(const e of await readdir(dir,{withFileTypes:true})){if(e.name==="pwa")continue;const name=prefix+"/"+e.name;if(e.isDirectory())out.push(...await files(resolve(dir,e.name),name));else if(e.isFile()&&e.name.endsWith(".js"))out.push(name);}return out;}
+const mobileCloud=mobileCloudFromEnv();
 await rm(pwa,{recursive:true,force:true});await mkdir(pwa,{recursive:true});
+const configTemplate=await readFile(resolve(root,"frontend/pages/mobile-cloud-config.html"),"utf8");
+await writeFile(resolve(pwa,"mobile-cloud-config.html"),mobileCloudHtml(configTemplate,mobileCloud));
 await writeFile(resolve(dist,"package.json"),JSON.stringify({type:"module"})+"\n");
 await mkdir(resolve(dist,"vendor"),{recursive:true});
 await copyFile(resolve(root,"node_modules/exceljs/dist/exceljs.min.js"),resolve(dist,"vendor/exceljs.min.js"));

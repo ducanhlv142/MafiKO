@@ -1,3 +1,4 @@
+import {parseMobileCloudHtml,mobileCloudCsp} from "./mobile-cloud-config.mjs";
 import {sourcePath} from "./frontend-layout.mjs";
 // Build an explicit, verified static-only release for a dedicated HTTPS origin.
 // Never copy a working directory, backups, .git, node_modules or source maps.
@@ -31,7 +32,9 @@ for(const [path,digest] of Object.entries(assets)){
 }
 await write("/sw.js",worker);
 for(const path of ["/offline-repair.html","/offline-repair.js"])await write(path,await readFile(resolve(root,sourcePath(path.slice(1)))));
-await write("/_headers","/*\n"+Object.entries({...securityHeaders,"Cache-Control":"no-store"}).map(([k,v])=>"  "+k+": "+v).join("\n")+"\n");
+const mobileCloud=parseMobileCloudHtml(await readFile(resolve(publicDir,"mobile-cloud-config.html"),"utf8"));
+const headers={...securityHeaders,"Content-Security-Policy":mobileCloudCsp(securityHeaders["Content-Security-Policy"],mobileCloud),"Cache-Control":"no-store"};
+await write("/_headers","/*\n"+Object.entries(headers).map(([k,v])=>"  "+k+": "+v).join("\n")+"\n");
 await write("/_redirects","/ /index.html 302\n");
 const config={name:"mafiko-mobile",compatibility_date:"2025-01-01",workers_dev:true,preview_urls:false,assets:{directory:"./public",html_handling:"none",not_found_handling:"none"}};
 await writeFile(resolve(target,"wrangler.json"),JSON.stringify(config,null,2)+"\n");

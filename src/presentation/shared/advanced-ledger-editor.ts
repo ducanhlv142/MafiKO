@@ -33,7 +33,7 @@ const names:Record<string,[string,string]>={sourceKind:["Loại nguồn","Source
 };
 type Choice=readonly [string,string];
 export function mountAdvancedEditor(parent:HTMLElement,language:"vi"|"en",page:string,submit:(command:AdvancedCommand)=>void){
-    const en=language==="en",say=(vi:string,eng:string)=>en?eng:vi,ops=commands[page]??[];
+    const en=language==="en",say=(vi:string,eng:string)=>en?eng:vi,ops=page==="mobile-cloud.html"?Object.values(commands).flat():commands[page]??[];
     if(!ops.length)return undefined;
     const root=document.createElement("section");root.id="advanced-ledger-editor";root.hidden=true;
     const title=document.createElement("h4");title.textContent=say("Nghiệp vụ sổ chung","Shared ledger operations");
@@ -188,7 +188,7 @@ export function mountAdvancedEditor(parent:HTMLElement,language:"vi"|"en",page:s
                 }else if(key==="paused"||key==="archived")command[key]=raw==="true";
                 else command[key]=raw;
             }
-            if(!window.confirm(say("Xác nhận "+titles[op()][0]+" vào sổ SQLite chung?","Confirm "+titles[op()][1]+" in the shared SQLite ledger?")))return;
+            if(!window.confirm(page==="mobile-cloud.html"?say("Xác nhận "+titles[op()][0]+" vào sổ mobile?","Confirm "+titles[op()][1]+" in the mobile ledger?"):say("Xác nhận "+titles[op()][0]+" vào sổ SQLite chung?","Confirm "+titles[op()][1]+" in the shared SQLite ledger?")))return;
             submit(command);
         }catch{error.textContent=say("Kiểm tra dữ liệu, tiền tệ và số tiền.","Check data, currency and amounts.");}
     };

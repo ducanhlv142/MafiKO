@@ -1,5 +1,6 @@
 // Physical source locations are independent of stable public URLs.
 export function sourcePath(publicPath){
+    if(publicPath==="mobile-cloud-config.html")return "dist-web/pwa/mobile-cloud-config.html";
     if(publicPath.startsWith("dist-web/"))return publicPath;
     if(publicPath.startsWith("assets/"))return "frontend/"+publicPath;
     if(/^[a-z-]+\.html$/.test(publicPath))return "frontend/pages/"+publicPath;
