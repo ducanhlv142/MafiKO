@@ -15,7 +15,7 @@
 
 ## Quick start — Windows
 
-1. Install the latest patched [Node.js 22 LTS](https://nodejs.org/) (at least 22.13.0). Other Node major versions are outside the tested support policy.
+1. Install the latest patched [Node.js LTS](https://nodejs.org/): Node.js 24 recommended, or Node.js 22 (at least 22.13.0). Other Node major versions are outside the tested support policy.
 2. Clone or download this repository to a writable local folder.
 3. Double-click **Start-MafiKO.bat**.
 
