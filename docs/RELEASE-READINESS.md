@@ -7,7 +7,7 @@ Audit baseline: main `41a1a5598e0071c8642609eda834b0c26fffa034`, 16 December 202
 - Change package and lock metadata to 1.0.0-rc.1; private npm package. No tag, deployment or stable GitHub release created merely by this change.
 - Windows/Node 22 LTS (22.13+) was the initial desktop support baseline. The runtime upgrade adds Node 24 LTS while retaining Node 22 support; the latest patch of either line is recommended. CI exercises both majors on Linux and Windows. SQLite became unflagged in 22.13; see https://nodejs.org/download/release/v22.13.0/docs/api/cli.html.
 - Keep all existing data formats and canonical origin. No migration of actual personal data, schema change or new dependencies.
-- Add preflight (memory-only SQLite and required runtime APIs), Windows clean/cached launcher check, Windows local API/identity/ledger checks, static package exact inventory and precache digest gate.
+- Add preflight (memory-only SQLite and required runtime APIs), Windows one-click portable Node/npm bootstrap plus clean/cached launcher check, Windows local API/identity/ledger checks, static package exact inventory and precache digest gate.
 - Update README and roadmap; ignore common secret, backup, database and generated artifact paths. Git ignore is not a secret scanner and cannot remove previously committed data.
 
 ## Acceptance gates
@@ -17,7 +17,7 @@ Audit baseline: main `41a1a5598e0071c8642609eda834b0c26fffa034`, 16 December 202
 | Financial engine | Prior CI green; RC full CI must pass |
 | Browser persistence | Prior migration/backup/offline tests; verify on a separate synthetic ledger and existing user's backup |
 | Account SQLite | Prior owner/CAS/restore checks; Windows contracts and local restart acceptance pending |
-| Windows launcher | New CI checks clean and cached build; manual double-click/browser opening and Ctrl+C on user's PC still pending |
+| Windows launcher | CI checks installed-Node clean/cached builds, no-Node portable bootstrap, cache reuse, dependency repair, and normal loopback server startup; physical PC double-click/browser opening and Ctrl+C acceptance pending |
 | Mobile | Static package + Chromium emulation; real Android/iOS HTTPS install and offline use pending |
 | Security | Prior loopback/CSP/session checks; residual risks below; no external pentest |
 | Supabase | PostgreSQL and mock provider CI only; actual project/Auth/REST/RLS two-user acceptance pending |
