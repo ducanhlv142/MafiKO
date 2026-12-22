@@ -1,7 +1,6 @@
 import {captchaConfig,createCaptcha,serveCaptchaWidget} from "../runtime/accounts/captcha.mjs";
 import {createLedgerService} from "../runtime/finance/ledger-store.mjs";
-import {cloudConfig,createCloudAuth,flowCookie,setFlowCookie} from "../runtime/accounts/cloud-auth.mjs";
-import {setAccountCookie} from "../runtime/accounts/account-service.mjs";
+import {cloudConfig,createCloudAuth,flowCookie} from "../runtime/accounts/cloud-auth.mjs";
 import {createAccountService} from "../runtime/accounts/account-service.mjs";
 import {createInteractiveAi} from "../runtime/ai-interactive.mjs";
 import {sourcePath} from "./frontend-layout.mjs";
@@ -49,10 +48,10 @@ export function createLocalServer({assetRoot=root,workerAtRoot=false,enableApi=!
             if(cloud&&req.headers.host===canonical&&req.method==="GET"&&req.url?.startsWith("/api/v1/account/callback?")&&(!req.headers["sec-fetch-mode"]||req.headers["sec-fetch-mode"]==="navigate")&&(!req.headers["sec-fetch-dest"]||req.headers["sec-fetch-dest"]==="document")){
                 try{
                     const result=await cloud.finishGoogle(flowCookie(req.headers.cookie),new URL(req.url,"http://"+canonical).searchParams,canonical);
-                    const created=accounts.acceptVerified(result);
-                    res.setHeader("Set-Cookie",[setAccountCookie(created.id),setFlowCookie()]);
-                    res.writeHead(303,{Location:"/index.html?account=connected"}).end();
-                }catch{res.setHeader("Set-Cookie",setFlowCookie());res.writeHead(303,{Location:"/index.html?account=failed"}).end();}
+                    // Cross-site navigation cannot inspect the Strict account cookie.
+                    // Stage the verified identity; a same-origin POST checks it.
+                    res.writeHead(303,{Location:"/index.html?account=ready&receipt="+result.receipt}).end();
+                }catch{res.writeHead(303,{Location:"/index.html?account=failed"}).end();}
                 return;
             }
             if(req.headers.host!==canonical||req.headers["sec-fetch-site"]==="cross-site"||
@@ -91,7 +90,7 @@ export function createLocalServer({assetRoot=root,workerAtRoot=false,enableApi=!
             res.end(req.method==="HEAD"?undefined:content);
         }catch{res.writeHead(404).end("Not found");}
     });
-    server.on("close",()=>{void ai?.close();void accounts?.close().catch(()=>{});void ledgers?.close().catch(()=>{});});return server;
+    server.on("close",()=>{cloud?.close();void ai?.close();void accounts?.close().catch(()=>{});void ledgers?.close().catch(()=>{});});return server;
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
     try{

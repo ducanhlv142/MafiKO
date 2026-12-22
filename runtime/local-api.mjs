@@ -195,6 +195,12 @@ export async function handleLocalApi(req,res,url,canonical,sessions,ai,accounts,
                     return reply(res,200,{apiVersion:API_VERSION,session:result.session});
                 }
                 if(accounts.status(id).active||accounts.status(id).mfaRequired)rejectRequest(req,409,"SIGN_OUT_FIRST");
+                if(path==="/api/v1/account/cloud/google/complete"&&Object.keys(input).length===1&&typeof input.receipt==="string"){
+                    const verified=cloud.completeGoogle(flowCookie(req.headers.cookie),input.receipt,canonical);
+                    const created=accounts.acceptVerified(verified,id);
+                    res.setHeader("Set-Cookie",[setAccountCookie(created.id),setFlowCookie()]);
+                    return reply(res,200,{apiVersion:API_VERSION,session:created.session});
+                }
                 if(path==="/api/v1/account/cloud/google"&&Object.keys(input).length===0){
                     const attempt=cloud.startGoogle(canonical,flowCookie(req.headers.cookie));
                     res.setHeader("Set-Cookie",setFlowCookie(attempt.id));
@@ -205,8 +211,10 @@ export async function handleLocalApi(req,res,url,canonical,sessions,ai,accounts,
                     return reply(res,200,{apiVersion:API_VERSION,session:{active:false}});
                 }
                 if(path==="/api/v1/account/cloud/email/verify"&&Object.keys(input).length===2&&typeof input.email==="string"&&typeof input.code==="string"){
-                    const created=accounts.acceptVerified(await cloud.verifyEmail(input.email,input.code),id);
+                    // A newly initiated email verification supersedes an OAuth
+                    // attempt even when the provider exchange is still running.
                     cloud.cancel(flowCookie(req.headers.cookie));
+                    const created=accounts.acceptVerified(await cloud.verifyEmail(input.email,input.code),id);
                     res.setHeader("Set-Cookie",[setAccountCookie(created.id),setFlowCookie()]);
                     return reply(res,200,{apiVersion:API_VERSION,session:created.session});
                 }
@@ -242,12 +250,13 @@ export async function handleLocalApi(req,res,url,canonical,sessions,ai,accounts,
             }
             if(path==="/api/v1/account/logout"&&Object.keys(input).length===0){
                 accounts.logout(id,req.headers["x-mafiko-account-csrf"]);
-                res.setHeader("Set-Cookie",setAccountCookie());
+                const pendingFlow=flowCookie(req.headers.cookie);cloud?.cancel(pendingFlow);
+                res.setHeader("Set-Cookie",cloud&&pendingFlow?[setAccountCookie(),setFlowCookie()]:setAccountCookie());
                 return reply(res,200,{apiVersion:API_VERSION,session:{active:false}});
             }
             if((path==="/api/v1/account/register"||path==="/api/v1/account/login")&&(Object.keys(input).length===2||path.endsWith("/login")&&Object.keys(input).length===3&&typeof input.code==="string")&&typeof input.handle==="string"&&typeof input.password==="string"){
-                const created=path.endsWith("/register")?await accounts.register(input,id):await accounts.login(input,id);
                 cloud?.cancel(flowCookie(req.headers.cookie));
+                const created=path.endsWith("/register")?await accounts.register(input,id):await accounts.login(input,id);
                 res.setHeader("Set-Cookie",cloud?[setAccountCookie(created.id),setFlowCookie()]:setAccountCookie(created.id));
                 return reply(res,path.endsWith("/register")?201:200,{apiVersion:API_VERSION,session:created.session});
             }

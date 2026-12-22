@@ -74,12 +74,16 @@ try{
     const flow=google.session.cookie;
     const callbackUrl=new URL(new URL(google.data.authorizationUrl).searchParams.get("redirect_to"));
     callbackUrl.searchParams.set("code","synthetic-google-code");
-    const googleCookie=await new Promise((resolve,reject)=>{
+    const googleReceipt=await new Promise((resolve,reject)=>{
         const req=request(callbackUrl,{headers:{Cookie:flow,"Sec-Fetch-Site":"cross-site","Sec-Fetch-Mode":"navigate","Sec-Fetch-Dest":"document"}},response=>{
-            assert.equal(response.statusCode,303);assert.equal(response.headers.location,"/index.html?account=connected");
-            response.resume();response.on("end",()=>resolve(response.headers["set-cookie"][0].split(";")[0]));
+            assert.equal(response.statusCode,303);assert.equal(response.headers["set-cookie"],undefined);
+            const ready=new URL(response.headers.location,origin);assert.equal(ready.searchParams.get("account"),"ready");
+            response.resume();response.on("end",()=>resolve(ready.searchParams.get("receipt")));
         });req.on("error",reject);req.end();
     });
+    const googleComplete=await api("cloud/google/complete",{receipt:googleReceipt},{cookie:flow});
+    assert.equal(googleComplete.status,200);
+    const googleCookie=googleComplete.session.cookie;
     const googlePending=await api("status",undefined,{cookie:googleCookie});
     assert.equal(googlePending.data.session.mfaRequired,true);
     const googleFull=await confirm({cookie:googleCookie,csrf:googlePending.data.session.csrf});

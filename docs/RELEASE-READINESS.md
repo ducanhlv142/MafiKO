@@ -2,6 +2,12 @@
 
 Audit baseline: main `41a1a5598e0071c8642609eda834b0c26fffa034`, 16 December 2026. CI #101 at the immediately preceding PR head `4d390ad060d09e3a3b70e061d76c24975bab7233` completed successfully: 496 tests / 52 files, real Chromium desktop and mobile emulation, PostgreSQL 16 RLS/CAS, local account and SQLite contracts, security, mocked cloud and AI. npm audit: five reviewed moderate findings, zero high/critical; see Module 25 for the bounded exception. These are historical results, not the new RC CI result. See https://github.com/ducanhlv142/MafiKO/actions/runs/49767683654.
 
+## Updated evidence — 22 December 2026
+
+- Main `63e25ca541e541ff7b68ecbebd0096a92dd70637` (Module 36C) passed all six jobs in [CI #145](https://github.com/ducanhlv142/MafiKO/actions/runs/51001519213). 560 unit/integration tests across 63 files, desktop/mobile-emulated Chromium, Node 22/24 and Windows launcher/bootstrap. This is the previous main baseline; Module 36D requires its own green CI.
+- Mafiko-test (Singapore, approved free project): read-only live queries found zero Auth users, sessions and factors. Security and performance advisors returned no findings. The existing RLS/CAS and native AAL2 migration were already applied in prior modules. No real-user identity or finance data was used. Dashboard provider configuration is not available through the connector; live OAuth and physical authenticator/phone validation remain unverified.
+- Module 36D closes a desktop callback/session race with short-lived in-memory staging and a same-origin completion POST; see [the threat model and regression tests](MODULE-36D-OAUTH-COMPLETION.md). The fix is not a certification of the external provider or arbitrary simultaneous cross-tab authentication responses.
+
 ## Candidate decisions
 
 - Change package and lock metadata to 1.0.0-rc.1; private npm package. No tag, deployment or stable GitHub release created merely by this change.
@@ -18,9 +24,9 @@ Audit baseline: main `41a1a5598e0071c8642609eda834b0c26fffa034`, 16 December 202
 | Browser persistence | Prior migration/backup/offline tests; verify on a separate synthetic ledger and existing user's backup |
 | Account SQLite | Prior owner/CAS/restore checks; Windows contracts and local restart acceptance pending |
 | Windows launcher | CI checks installed-Node clean/cached builds, no-Node portable bootstrap, cache reuse, dependency repair, and normal loopback server startup; physical PC double-click/browser opening and Ctrl+C acceptance pending |
-| Mobile | Static package + Chromium emulation; real Android/iOS HTTPS install and offline use pending |
+| Mobile | Static package + Chromium emulation including mobile account/vault/MFA; real Android/iOS HTTPS install and offline use pending |
 | Security | Prior loopback/CSP/session checks; residual risks below; no external pentest |
-| Supabase | PostgreSQL and mock provider CI only; actual project/Auth/REST/RLS two-user acceptance pending |
+| Supabase | PostgreSQL and mock provider CI; actual project database isolation and opt-in AAL2 migration previously verified, live Auth/REST two-user acceptance pending |
 | Direct ChatGPT | Mock OAuth/inference only; real eligible account, scope, model and denial/quota acceptance pending |
 | Cost | No mandatory new service for local core; no project billing or credit purchase |
 | UI/UX | Synthetic screenshots and responsive smoke; human visual acceptance and large-ledger performance pending |
@@ -28,10 +34,10 @@ Audit baseline: main `41a1a5598e0071c8642609eda834b0c26fffa034`, 16 December 202
 
 ## Residual technical debt and boundaries
 
-- Local IndexedDB and unprotected SQLite ledgers are plaintext at rest. The opt-in SQLite vault protects current ledger and restore-checkpoint payloads only; metadata and previous copies remain outside its boundary. Login gates account API access, not the OS filesystem, extensions or a compromised runtime. Browser guest ledger is independent of login. Audit is not tamper-proof.
+- Legacy guest IndexedDB and unprotected account workspaces are plaintext at rest. The opt-in mobile account device vault encrypts current mobile snapshots and checkpoints; older copies and metadata are outside its boundary. The opt-in SQLite vault protects current ledger and restore-checkpoint payloads only; metadata and previous copies remain outside its boundary. Login gates account API access, not the OS filesystem, extensions or a compromised runtime. Browser guest ledger is independent of login. Audit is not tamper-proof.
 - SQLite shared mode is intentionally not full legacy parity. Account deletion with history, arbitrary splits, individual trash recovery, some edits and Excel/CSV parity remain limited; use verified backup transfer where appropriate, not blind cross-workspace edits.
-- OAuth callback/session switching races need dedicated concurrent-flow review before live cloud promotion. Provider sessions expire; no refresh token persistence or cross-device revocation guarantee. Mobile HTTPS identity flow is absent.
-- Cloud is encrypted opaque snapshot storage, not an authoritative server-side finance engine. Honest-client plaintext equivalence, size limit (4 MiB), no distributed lock or auto-retry, manual conflict handling and offline backup requirements remain. Supabase project not provisioned.
+- Desktop callback no longer directly creates a session; superseded exchanges are cancelled and completion is guarded by the same-origin Strict session cookie (Module 36D). New independent, cookieless concurrent same-origin sign-ins and response delivery across tabs are not globally serialized. Provider sessions expire; no refresh token persistence or immediate cross-device access-JWT revocation guarantee. Experimental mobile HTTPS identity flow exists, but real devices and provider settings are not yet verified.
+- Cloud is encrypted opaque snapshot storage, not an authoritative server-side finance engine. Honest-client plaintext equivalence, size limit (4 MiB), no distributed lock or auto-retry, manual conflict handling and offline backup requirements remain. Supabase test project provisioned; hosted database-only isolation/AAL checks were previously performed, live end-user Google authorization still pending.
 - AI has independent authorization; guest manual text/experimental guest direct request is not a server-enforced aggregate-only endpoint. Account preview regeneration is constrained; revocation cannot undo sent data. Plan eligibility/charges/limits and remote retention need live confirmation; no paid fallback.
 - Desktop CAPTCHA is opt-in with real Turnstile configuration; the public Supabase endpoint requires independent provider-side settings and live validation. Static mobile Google OAuth is unchanged. See [Module 35A](MODULE-35A-CAPTCHA.md).
 - Reviewed npm advisories remain; bundled ExcelJS may have separate supply-chain exposure. Avoid untrusted spreadsheets. No full source security audit, fuzzing, penetration test, accessibility certification or realistic large-ledger benchmark is claimed.
