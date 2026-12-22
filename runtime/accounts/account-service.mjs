@@ -30,14 +30,15 @@ export function createAccountService({dir=join(homedir(),".mafiko","accounts"),n
         if(session?.user.provider==="local"&&identityDb?.credentialStamp(session.user.id)!==session.credentialStamp){drop(key);return undefined;}
         return session;
     };
-    const view=s=>s?{active:true,user:{...s.user},csrf:s.csrf,expiresAt:s.expiresAt,idleExpiresAt:Math.min(s.expiresAt,s.lastUsedAt+IDLE)}:{active:false};
-    function create(user,previous,lifetime=LIFETIME,accessToken){
+    const view=s=>s?.cloud?.pending?{active:false,mfaRequired:true,csrf:s.csrf,factors:s.cloud.mfa.factors,expiresAt:s.expiresAt}:s?{active:true,user:{...s.user},csrf:s.csrf,expiresAt:s.expiresAt,idleExpiresAt:Math.min(s.expiresAt,s.lastUsedAt+IDLE)}:{active:false};
+    function create(user,previous,lifetime=LIFETIME,accessToken,mfa){
         prune();
         if(valid(previous))drop(hash(previous));
         if(sessions.size>=64)throw new AccountError(429,"SESSION_LIMIT");
         const {credentialStamp,...profile}=user;
         const id=token(),s={user:profile,credentialStamp,csrf:token(),expiresAt:now()+lifetime,lastUsedAt:now(),sessionRef:randomBytes(16).toString("hex")};
-        if(accessToken!==undefined)s.cloud={accessToken,controller:new AbortController(),busy:false};
+        if(accessToken!==undefined)s.cloud={accessToken,controller:new AbortController(),busy:false,mfa,pending:mfa?.enrolled&&mfa.aal!=="aal2"};
+        if(s.cloud?.pending)s.expiresAt=Math.min(s.expiresAt,now()+300000);
         sessions.set(hash(id),s);return {id,session:view(s)};
     }
     async function limited(fn){
@@ -58,10 +59,11 @@ export function createAccountService({dir=join(homedir(),".mafiko","accounts"),n
             return create(user,previous);
         });
     }
-    function authorize(id,csrf){
+    function authorize(id,csrf,allowPending=false){
         const session=get(id);
         if(!session)throw new AccountError(401,"ACCOUNT_REQUIRED");
         if(!valid(csrf)||!timingSafeEqual(Buffer.from(csrf),Buffer.from(session.csrf)))throw new AccountError(403,"CSRF_INVALID");
+        if(session.cloud?.pending&&!allowPending)throw new AccountError(403,"CLOUD_MFA_REQUIRED");
         session.lastUsedAt=now();return session;
     }
     function localSession(id,csrf){
@@ -75,7 +77,53 @@ export function createAccountService({dir=join(homedir(),".mafiko","accounts"),n
     function revokeOwner(user,except){
         for(const [key,s] of sessions)if(ownerKey(s.user)===ownerKey(user)&&key!==except)drop(key);
     }
+    async function cloudMfaOperation(id,csrf,operation){
+        const session=authorize(id,csrf,true),cloud=session.cloud;
+        if(!cloud?.accessToken||!cloud.mfa)throw new AccountError(403,"CLOUD_REAUTH_REQUIRED");
+        if(cloud.busy)throw new AccountError(429,"TRY_LATER");
+        const assertCurrent=()=>{assertCurrentSession();};
+        function assertCurrentSession(){if(get(id)!==session||cloud.controller.signal.aborted)throw new AccountError(401,"ACCOUNT_REQUIRED");}
+        cloud.busy=true;
+        try{return await operation(session,cloud,{issuer:session.user.issuer,subject:session.user.id,accessToken:cloud.accessToken,signal:cloud.controller.signal,assertCurrent});}
+        finally{cloud.busy=false;}
+    }
     return {
+        async verifyCloudAccount(id,csrf,provider){
+            const session=authorize(id,csrf);
+            if(session.cloud){
+                if(!provider)throw new AccountError(403,"CLOUD_REAUTH_REQUIRED");
+                await this.withCloudAccess(id,csrf,a=>provider.verifyCurrent(a));
+            }
+        },
+        async cloudMfaStart(id,csrf,provider){
+            return cloudMfaOperation(id,csrf,async(s,c,a)=>{
+                if(c.pending||c.mfa.enrolled)throw new AccountError(403,"CLOUD_MFA_REQUIRED");
+                if(c.enrollment)throw new AccountError(409,"MFA_SETUP_IN_PROGRESS");
+                const result=await provider.enrollMfa(a);a.assertCurrent();
+                c.enrollment={id:result.id,expiresAt:now()+300000,attempts:0};
+                return {session:view(s),enrollment:{...result,expiresAt:c.enrollment.expiresAt}};
+            });
+        },
+        async cloudMfaCancel(id,csrf,provider){
+            return cloudMfaOperation(id,csrf,async(s,c,a)=>{
+                if(c.pending||!c.enrollment)throw new AccountError(409,"MFA_SETUP_EXPIRED");
+                await provider.cancelMfa(a,c.enrollment.id);a.assertCurrent();delete c.enrollment;return view(s);
+            });
+        },
+        async cloudMfaConfirm(id,csrf,input,provider){
+            return cloudMfaOperation(id,csrf,async(s,c,a)=>{
+                if(c.pending){
+                    if(!c.mfa.factors.some(f=>f.id===input.factorId))throw new AccountError(400,"MFA_INVALID");
+                }else{
+                    const e=c.enrollment;
+                    if(!e||e.id!==input.factorId||e.expiresAt<=now()||e.attempts>=5)throw new AccountError(409,"MFA_SETUP_EXPIRED");
+                    e.attempts++;
+                }
+                const result=await provider.verifyMfa(a,input.factorId,input.code);a.assertCurrent();
+                if(c.pending)drop(hash(id));else revokeOwner(s.user);
+                return create({...result.user,mfaEnabled:true},undefined,result.lifetime,result.accessToken,result.mfa);
+            });
+        },
         status:id=>view(get(id)),
         // Tokens never enter a session view, browser response, backup or database.
         async withCloudAccess(id,csrf,operation){
@@ -159,11 +207,11 @@ export function createAccountService({dir=join(homedir(),".mafiko","accounts"),n
                 return {active:false};
             });
         },
-        acceptVerified(verified,previous){if(closed)throw new AccountError(503,"ACCOUNT_UNAVAILABLE");return create(verified.user,previous,verified.lifetime,verified.accessToken);},
+        acceptVerified(verified,previous){if(closed)throw new AccountError(503,"ACCOUNT_UNAVAILABLE");return create({...verified.user,...(verified.mfa?{mfaEnabled:verified.mfa.enrolled}:{})},previous,verified.lifetime,verified.accessToken,verified.mfa);},
         register:(input,previous)=>authenticate("register",input,previous),
         login:(input,previous)=>authenticate("login",input,previous),
         logout(id,csrf){
-            authorize(id,csrf);drop(hash(id));
+            authorize(id,csrf,true);drop(hash(id));
         },
         async close(){closed=true;clearInterval(sweep);for(const key of sessions.keys())drop(key);if(store){const opened=await store.catch(()=>undefined);while(inFlight)await new Promise(r=>setTimeout(r,10));opened?.close();}}
     };

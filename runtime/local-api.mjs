@@ -51,6 +51,10 @@ export async function handleLocalApi(req,res,url,canonical,sessions,ai,accounts,
                 return reply(res,200,{apiVersion:API_VERSION,session:accounts.status(id),ledgerMode:"browser-independent-of-account",providers:{local:true,google:!!cloud,email:!!cloud},captcha:captcha?.status()??{required:false,providerEmail:false}});
             }
             if(method!=="POST"||req.headers.origin!=="http://"+canonical)rejectRequest(req,403,"ORIGIN_REQUIRED");
+            if(path.startsWith("/api/v1/account/ledger/")||path.startsWith("/api/v1/account/assistant/")||path.startsWith("/api/v1/account/automation/")){
+                if(accounts.status(id).active&&accounts.status(id).user.provider!=="local")
+                    await accounts.verifyCloudAccount(id,req.headers["x-mafiko-account-csrf"],cloud);
+            }
             if(path==="/api/v1/account/automation/alerts"){
                 if(!ledgers)rejectRequest(req,404,"LEDGER_DISABLED");
                 const authorize=()=>accounts.requireOwner(id,req.headers["x-mafiko-account-csrf"]);
@@ -127,7 +131,7 @@ export async function handleLocalApi(req,res,url,canonical,sessions,ai,accounts,
                 const input=await body(req,path.endsWith("/write")?MAX_SYNC_ENVELOPE+4096:1024);
                 if(!input||typeof input!=="object"||Array.isArray(input))throw new ApiError(400,"INVALID_INPUT");
                 if(path==="/api/v1/account/cloud/sync/base"&&Object.keys(input).length===0)
-                    return reply(res,200,{apiVersion:API_VERSION,cloud:await accounts.withCloudAccess(id,csrf,async a=>{const b=await ledgers.syncBase(authorize);a.assertCurrent();return b;})});
+                    return reply(res,200,{apiVersion:API_VERSION,cloud:await accounts.withCloudAccess(id,csrf,async a=>{await cloud.verifyCurrent(a);const b=await ledgers.syncBase(authorize);a.assertCurrent();return b;})});
                 if(path==="/api/v1/account/cloud/sync/save-base"&&Object.keys(input).length===4&&Number.isSafeInteger(input.localRevision)&&typeof input.localDigest==="string"&&Number.isSafeInteger(input.cloudRevision)&&typeof input.cloudDigest==="string"){
                     const base=await accounts.withCloudAccess(id,csrf,async a=>{
                         const remote=await cloud.sync.read(a);a.assertCurrent();
@@ -170,7 +174,17 @@ export async function handleLocalApi(req,res,url,canonical,sessions,ai,accounts,
                     const storage=await accounts.withCloudAccess(id,req.headers["x-mafiko-account-csrf"],access=>cloud.probe(access));
                     return reply(res,200,{apiVersion:API_VERSION,session:accounts.status(id),storage});
                 }
-                if(accounts.status(id).active)rejectRequest(req,409,"SIGN_OUT_FIRST");
+                const csrf=req.headers["x-mafiko-account-csrf"];
+                if(path==="/api/v1/account/cloud/mfa/start"&&Object.keys(input).length===0)
+                    return reply(res,200,{apiVersion:API_VERSION,...await accounts.cloudMfaStart(id,csrf,cloud)});
+                if(path==="/api/v1/account/cloud/mfa/cancel"&&Object.keys(input).length===0)
+                    return reply(res,200,{apiVersion:API_VERSION,session:await accounts.cloudMfaCancel(id,csrf,cloud)});
+                if(path==="/api/v1/account/cloud/mfa/confirm"&&Object.keys(input).length===2&&typeof input.factorId==="string"&&typeof input.code==="string"){
+                    const result=await accounts.cloudMfaConfirm(id,csrf,input,cloud);
+                    res.setHeader("Set-Cookie",setAccountCookie(result.id));
+                    return reply(res,200,{apiVersion:API_VERSION,session:result.session});
+                }
+                if(accounts.status(id).active||accounts.status(id).mfaRequired)rejectRequest(req,409,"SIGN_OUT_FIRST");
                 if(path==="/api/v1/account/cloud/google"&&Object.keys(input).length===0){
                     const attempt=cloud.startGoogle(canonical,flowCookie(req.headers.cookie));
                     res.setHeader("Set-Cookie",setFlowCookie(attempt.id));

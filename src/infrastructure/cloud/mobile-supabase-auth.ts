@@ -1,4 +1,5 @@
-import type { VerifiedIdentity } from "../../application/mobile-session.js";
+import type { MobileCredential } from "../../application/mobile-auth-controller.js";
+const uuid=(value:unknown):value is string=>typeof value==="string"&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(value);
 // Mobile provider transport; callers must consume a correlated single-use callback first.
 export interface MobileCloudConfig { url: string; key: string }
 export class MobileSupabaseAuth {
@@ -22,10 +23,10 @@ export class MobileSupabaseAuth {
             code_challenge: challenge, code_challenge_method: "s256" }).toString();
         return url.href;
     }
-    private async request(path: "/token?grant_type=pkce" | "/user", signal: AbortSignal,
-        input?: Record<string,string>, token?: string): Promise<Record<string,unknown>> {
+    private async request(path: string, signal: AbortSignal,
+        input?: Record<string,string>, token?: string,method?:string): Promise<Record<string,unknown>> {
         const response = await this.fetcher(this.origin + "/auth/v1" + path, {
-            method: input ? "POST" : "GET",
+            method: method??(input ? "POST" : "GET"),
             headers: { apikey: this.key, ...(input ? {"Content-Type":"application/json"} : {}),
                 ...(token ? {Authorization:"Bearer "+token} : {}) },
             body: input ? JSON.stringify(input) : undefined, signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]),
@@ -50,10 +51,26 @@ export class MobileSupabaseAuth {
         if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw Error("Invalid authentication response");
         return parsed as Record<string,unknown>;
     }
-    async exchange(code: string, verifier: string, signal: AbortSignal): Promise<{identity: VerifiedIdentity; accessToken: string}> {
+    async exchange(code: string, verifier: string, signal: AbortSignal): Promise<MobileCredential> {
         if (!code || code.length>4096 || /[\s\x00-\x1f]/.test(code) || !/^[A-Za-z0-9._~-]{43,128}$/.test(verifier)) throw Error("Invalid authorization exchange");
         const started=this.now();
         const tokens=await this.request("/token?grant_type=pkce",signal,{auth_code:code,code_verifier:verifier});
+        return this.verified(tokens,started,signal);
+    }
+    private mfa(user:Record<string,unknown>,access:string):NonNullable<MobileCredential["mfa"]>{
+        const raw=user.factors===undefined?[]:user.factors;
+        if(!Array.isArray(raw)||raw.some(f=>!uuid(f?.id)||!["verified","unverified"].includes(f.status)||typeof f.factor_type!=="string"))throw Error("Invalid MFA factors");
+        const enrolled=raw.filter(f=>f.status==="verified");
+        let aal:"aal1"|"aal2"="aal1";
+        if(access.split(".").length===3){
+            const encoded=access.split(".")[1].replace(/-/g,"+").replace(/_/g,"/");
+            const claims=JSON.parse(atob(encoded));
+            if(claims?.sub!==user.id||claims.iss!==this.origin+"/auth/v1"||!Number.isFinite(claims.exp)||claims.exp*1000<=this.now()||!["aal1","aal2",undefined].includes(claims.aal))throw Error("Invalid verified token claims");
+            if(claims.aal==="aal2")aal="aal2";
+        }
+        return {aal,enrolled:enrolled.length>0,factors:enrolled.filter(f=>f.factor_type==="totp").map(f=>({id:f.id,label:typeof f.friendly_name==="string"?f.friendly_name.slice(0,100):"Authenticator"}))};
+    }
+    private async verified(tokens:Record<string,unknown>,started:number,signal:AbortSignal):Promise<MobileCredential>{
         const access=tokens.access_token, lifetime=tokens.expires_in;
         if(typeof access!=="string" || !access || access.length>32768 || /[\s\x00-\x1f]/.test(access) ||
             typeof lifetime!=="number" || !Number.isFinite(lifetime) || lifetime<1 ||
@@ -67,6 +84,36 @@ export class MobileSupabaseAuth {
             (user.is_anonymous!==undefined && user.is_anonymous!==false) ||
             typeof user.email_confirmed_at!=="string" || !user.email_confirmed_at ||
             metadata?.provider!=="google" || expiresAt<=this.now()) throw Error("Unverified cloud identity");
-        return {identity:Object.freeze({issuer:this.origin+"/auth/v1",subject:user.id,expiresAt}),accessToken:access};
+        return {identity:Object.freeze({issuer:this.origin+"/auth/v1",subject:user.id,expiresAt}),accessToken:access,mfa:this.mfa(user,access)};
+    }
+    private async current(credential:MobileCredential,signal:AbortSignal){
+        const user=await this.request("/user",signal,undefined,credential.accessToken);
+        if(user.id!==credential.identity.subject||(user.is_anonymous!==undefined&&user.is_anonymous!==false)||!user.email_confirmed_at||credential.identity.issuer!==this.origin+"/auth/v1")throw Error("Cloud identity changed");
+        return {user,mfa:this.mfa(user,credential.accessToken)};
+    }
+    async verifyCurrent(credential:MobileCredential,signal:AbortSignal){
+        const {mfa}=await this.current(credential,signal);
+        if(mfa.enrolled&&mfa.aal!=="aal2")throw Error("Second factor required");
+    }
+    async enrollMfa(credential:MobileCredential,signal:AbortSignal){
+        if((await this.current(credential,signal)).mfa.enrolled)throw Error("Already enrolled");
+        const result=await this.request("/factors",signal,{factor_type:"totp",issuer:"MafiKO"},credential.accessToken);
+        const secret=(result.totp as Record<string,unknown>|undefined)?.secret;
+        if(!uuid(result.id)||typeof secret!=="string"||! /^[A-Z2-7]{16,128}$/.test(secret))throw Error("Invalid setup");
+        return {id:result.id,setupKey:secret};
+    }
+    async cancelMfa(credential:MobileCredential,id:string,signal:AbortSignal){
+        const {user}=await this.current(credential,signal);
+        if(!uuid(id)||!Array.isArray(user.factors)||!user.factors.some(f=>f.id===id&&f.status==="unverified"))throw Error("Invalid factor");
+        await this.request("/factors/"+id,signal,undefined,credential.accessToken,"DELETE");
+    }
+    async verifyMfa(credential:MobileCredential,factorId:string,code:string,signal:AbortSignal):Promise<MobileCredential>{
+        if(!uuid(factorId)||!/^\d{6}$/.test(code))throw Error("Invalid code");
+        const path="/factors/"+factorId,challenge=await this.request(path+"/challenge",signal,{},credential.accessToken);
+        if(!uuid(challenge.id))throw Error("Invalid challenge");
+        const started=this.now(),tokens=await this.request(path+"/verify",signal,{challenge_id:challenge.id,code},credential.accessToken);
+        const result=await this.verified(tokens,started,signal);
+        if(result.identity.subject!==credential.identity.subject||result.identity.issuer!==credential.identity.issuer||result.mfa?.aal!=="aal2"||!result.mfa.factors.some(f=>f.id===factorId))throw Error("Second factor not verified");
+        return result;
     }
 }

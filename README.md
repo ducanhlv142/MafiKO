@@ -77,7 +77,7 @@ The Browser Workspace remains the broadest feature set; some account-mode operat
 | CSV | v3/v4 |
 | Excel | v2/v3 |
 
-Local accounts can enable [Google Authenticator-compatible two-factor authentication](docs/MODULE-36A-LOCAL-TOTP.md) with one-time recovery codes. Supabase/mobile cloud MFA is a separate milestone.
+Local accounts can enable [Google Authenticator-compatible two-factor authentication](docs/MODULE-36A-LOCAL-TOTP.md) with one-time recovery codes. [Cloud account MFA](docs/MODULE-36B-CLOUD-TOTP.md) uses Supabase TOTP for desktop Google/email and mobile Google sign-in; the database MFA migration must be installed on the configured project before cloud use.
 
 JSON is the complete backup; CSV/Excel are not. Local SQLite account ledgers support optional AES-256-GCM encryption at rest: open the shared ledger, expand Set up encryption, download and verify an independent encrypted backup, then set a separate vault passphrase. Each new login needs vault unlock. The signed-in mobile/cloud account workspace also supports an optional [device vault](docs/MODULE-34B-MOBILE-VAULT.md) for its IndexedDB ledger and checkpoint. The separate guest IndexedDB, identity metadata, existing copies and unencrypted exports are not covered. Protect your OS account, disk and backups. See [SQLite vault limitations](docs/MODULE-34A-SQLITE-VAULT.md). Local identity and finance files are outside the repository (`~/.mafiko/`); AI registration metadata is in `~/.mafiko-ai/`. Do not manually copy an open SQLite file. Keep encrypted export copies separately, with a strong passphrase stored safely. Password recovery for encrypted backups is not available.
 

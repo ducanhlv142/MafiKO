@@ -9,7 +9,9 @@ import {resolve,extname,sep,join} from "node:path";
 import {once} from "node:events";
 const identityDir=await mkdtemp(join(tmpdir(),"mafiko-browser-identity-"));
 const mockCloudConfig={url:"https://abcdefghijklmnopqrst.supabase.co",key:"sb_publishable_synthetic_mock"};
-let mockCloudRow;
+let mockCloudRow,mockCloudFactor;
+const browserFactorId="bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",browserChallenge="cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+const browserAal2=()=>"e30."+Buffer.from(JSON.stringify({sub:"12345678-1234-4234-8234-123456789abc",iss:mockCloudConfig.url+"/auth/v1",aal:"aal2",exp:Math.floor(Date.now()/1000)+600})).toString("base64url")+".synthetic";
 const mockCloud=async(url,options)=>{
     if(url.startsWith(mockCloudConfig.url+"/rest/v1/")){
         assert.equal(options.headers.Authorization,"Bearer synthetic-browser-token");
@@ -22,11 +24,22 @@ const mockCloud=async(url,options)=>{
     }
     assert.ok(url.startsWith(mockCloudConfig.url+"/auth/v1/"));
     if(url.endsWith("/otp"))return Response.json({});
+    if(url.endsWith("/factors")){
+        mockCloudFactor={id:browserFactorId,factor_type:"totp",status:"unverified"};
+        return Response.json({id:browserFactorId,totp:{secret:"JBSWY3DPEHPK3PXP"}});
+    }
+    if(url.endsWith("/challenge"))return Response.json({id:browserChallenge});
+    if(url.endsWith("/factors/"+browserFactorId+"/verify")){
+        const input=JSON.parse(options.body);assert.equal(input.challenge_id,browserChallenge);
+        if(input.code!=="123456")return Response.json({}, {status:400});
+        mockCloudFactor.status="verified";
+        return Response.json({access_token:browserAal2(),token_type:"bearer",expires_in:600});
+    }
     if(url.endsWith("/verify")){
         assert.deepEqual(JSON.parse(options.body),{email:"smoke@example.test",token:"123456",type:"email"});
         return Response.json({access_token:"synthetic-browser-token",token_type:"bearer",expires_in:600});
     }
-    if(url.endsWith("/user"))return Response.json({id:"12345678-1234-4234-8234-123456789abc",email:"smoke@example.test",email_confirmed_at:"2026-01-01",is_anonymous:false,app_metadata:{provider:"email"}});
+    if(url.endsWith("/user"))return Response.json({id:"12345678-1234-4234-8234-123456789abc",email:"smoke@example.test",email_confirmed_at:"2026-01-01",is_anonymous:false,app_metadata:{provider:"email"},factors:mockCloudFactor?[mockCloudFactor]:[]});
     throw Error("Unexpected mock cloud request");
 };
 const server=createLocalServer({enableAccounts:true,accountOptions:{dir:identityDir},enableLedger:true,ledgerOptions:{dir:join(identityDir,"finance")},cloudOptions:{config:mockCloudConfig,fetcher:mockCloud}});
@@ -303,6 +316,27 @@ try{
     assert.equal(await js("document.querySelector('#identity-cloud-probe-status').textContent"),"");
     assert.equal(await js("document.querySelector('#cloud-sync').hidden"),true);
     assert.equal(await js("document.querySelector('#cloud-sync-summary').children.length"),0);
+    // Cloud 2FA browser UI: setup with synthetic key, then require a new
+    // provider challenge on subsequent email sign-in.
+    await click("#identity-email");await change("#identity-cloud-email","smoke@example.test");await change("#identity-cloud-code","123456");await click("#identity-verify-code");
+    await until(()=>js("document.querySelector('#identity-status').dataset.state==='active'"),"Cloud MFA setup login failed");
+    await js("window.confirm=()=>true;document.querySelector('#identity-cloud-mfa-start').click()");
+    await until(()=>js("document.querySelector('#identity-cloud-mfa code').textContent==='JBSWY3DPEHPK3PXP'"),"Cloud MFA setup key unavailable");
+    await change("#identity-cloud-mfa-code","123456");await click("#identity-cloud-mfa-confirm");
+    await until(()=>js("document.querySelector('#identity-cloud-mfa-start').hidden && !document.querySelector('#identity-cloud-mfa code').textContent && document.querySelector('#identity-status').dataset.state==='active'"),"Cloud MFA setup did not confirm");
+    await click("#identity-logout");
+    await until(()=>js("document.querySelector('#identity-status').dataset.state==='inactive'"),"Cloud MFA logout failed");
+    await click("#identity-email");await change("#identity-cloud-email","smoke@example.test");await change("#identity-cloud-code","123456");await click("#identity-verify-code");
+    await until(()=>js("!document.querySelector('#identity-cloud-mfa').hidden && !document.querySelector('#identity-cloud-mfa-confirm').hidden && document.querySelector('#identity-status').dataset.state==='inactive'"),"Cloud MFA challenge missing");
+    assert.equal(await js("document.querySelector('#identity-security').hidden"),true);
+    assert.equal(await js("document.querySelector('#cloud-sync').hidden"),true);
+    await change("#identity-cloud-mfa-code","000000");await click("#identity-cloud-mfa-confirm");
+    await until(()=>js("document.querySelector('#identity-status').dataset.state==='error'"),"Wrong cloud MFA code accepted");
+    await change("#identity-cloud-mfa-code","123456");await click("#identity-cloud-mfa-confirm");
+    await until(()=>js("document.querySelector('#identity-status').dataset.state==='active'"),"Cloud MFA challenge failed");
+    await click("#identity-logout");
+    await until(()=>js("document.querySelector('#identity-status').dataset.state==='inactive'"),"Cloud MFA final logout failed");
+    console.log("Cloud MFA UI smoke PASS: enrollment, inactive pending session, wrong code and AAL2 login.");
     await screenshot("dashboard-empty");
     await navigate("account-demo.html");
     await until(()=>js("!document.querySelector('#save').disabled"),"Account form not ready");
