@@ -13,7 +13,7 @@ const sha256=bytes=>createHash("sha256").update(bytes).digest("hex");
 const mime={".html":["text/html"],".css":["text/css"],".js":["text/javascript","application/javascript"],".svg":["image/svg+xml"],".png":["image/png"],".webmanifest":["application/manifest+json","application/json"]};
 const denied=new Set([401,403]);
 const missing=new Set([403,404,410]);
-const privatePaths=["/.git/config","/.env","/src/domain/money.ts","/runtime/accounts/cloud-auth.mjs","/scripts/serve.mjs","/package.json","/package-lock.json","/ASSET-INTEGRITY.json","/BUILD-INFO.json","/RELEASE-INTEGRITY.json","/Verify-MafiKO.mjs","/wrangler.json","/_headers","/_redirects","/dist-web/vendor/exceljs.min.js.map","/api/v1/health","/mafiko-nonexistent-acceptance.html"];
+const privatePaths=["/.git/config","/.env","/src/domain/finance/money.ts","/frontend/scripts/theme-init.js","/runtime/accounts/cloud-auth.mjs","/scripts/serve.mjs","/package.json","/package-lock.json","/ASSET-INTEGRITY.json","/BUILD-INFO.json","/RELEASE-INTEGRITY.json","/Verify-MafiKO.mjs","/wrangler.json","/_headers","/_redirects","/dist-web/vendor/exceljs.min.js.map","/api/v1/health","/mafiko-nonexistent-acceptance.html"];
 export function validateHostedOrigin(input){
     let url;try{url=new URL(input);}catch{throw Error("Supply the dedicated HTTPS site origin");}
     if(url.protocol!=="https:"||url.username||url.password||url.pathname!=="/"||url.search||url.hash||url.hostname==="localhost"||url.hostname.endsWith(".localhost")||!url.hostname.includes(".")||/^\d+(?:\.\d+){3}$/.test(url.hostname))throw Error("Supply the dedicated HTTPS site origin (no path, credentials, query or IP)");
