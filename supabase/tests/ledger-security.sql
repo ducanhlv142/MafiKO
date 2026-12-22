@@ -57,3 +57,39 @@ do $$ begin
     if (select revision from public.mafiko_ledgers where owner_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')<>2 then raise exception 'lost revision'; end if;
 end $$;
 \echo PostgreSQL RLS and CAS smoke PASS
+
+-- MFA opt-in: unverified factor does not block AAL1. Verified factor blocks AAL1,
+-- missing AAL, direct private RPC and public RPC. AAL2 keeps owner isolation.
+insert into auth.mfa_factors values ('cccccccc-cccc-4ccc-8ccc-cccccccccccc','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','unverified');
+set role authenticated;
+select set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',false);
+select set_config('request.jwt.claims','{"aal":"aal1"}',false);
+do $$ begin
+    if (select count(*) from public.mafiko_ledgers)<>1 then raise exception 'unverified factor blocked'; end if;
+end $$;
+reset role;
+update auth.mfa_factors set status='verified';
+set role authenticated;
+do $$ begin
+    if (select count(*) from public.mafiko_ledgers)<>0 then raise exception 'AAL1 read bypass'; end if;
+    begin perform public.mafiko_write_ledger(0,'',public.test_envelope('A')); raise exception 'AAL1 public RPC bypass'; exception when insufficient_privilege then null; end;
+    begin perform mafiko_private.mafiko_write_ledger(0,'',public.test_envelope('A')); raise exception 'AAL1 private RPC bypass'; exception when insufficient_privilege then null; end;
+end $$;
+select set_config('request.jwt.claims','{}',false);
+do $$ begin
+    if (select count(*) from public.mafiko_ledgers)<>0 then raise exception 'missing AAL bypass'; end if;
+    begin perform public.mafiko_write_ledger(0,'',public.test_envelope('A')); raise exception 'missing AAL write'; exception when insufficient_privilege then null; end;
+end $$;
+select set_config('request.jwt.claims','{"aal":"aal2"}',false);
+do $$ declare m record; begin
+    if (select count(*) from public.mafiko_ledgers)<>1 then raise exception 'AAL2 read blocked'; end if;
+    select * into m from public.mafiko_write_ledger(2, (select digest from public.mafiko_ledgers),public.test_envelope('D'));
+    if m.revision<>3 then raise exception 'AAL2 write blocked'; end if;
+end $$;
+select set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',false);
+select set_config('request.jwt.claims','{"aal":"aal1"}',false);
+do $$ begin
+    if (select count(*) from public.mafiko_ledgers)<>1 or (select revision from public.mafiko_ledgers)<>1 then raise exception 'non-enrolled user blocked or owner bypass'; end if;
+end $$;
+reset role;
+\echo PostgreSQL cloud MFA enforcement PASS

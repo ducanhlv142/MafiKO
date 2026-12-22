@@ -6,6 +6,16 @@
 <p id="cloud-status" role="status" aria-live="polite">Đang kiểm tra cấu hình / Checking configuration…</p>
 <button id="google-login" type="button" disabled>Đăng nhập Google / Continue with Google</button>
 <button id="cloud-logout" type="button" hidden>Đăng xuất / Sign out</button>
+<section id="cloud-mfa" hidden aria-labelledby="cloud-mfa-title">
+<h2 id="cloud-mfa-title">Google Authenticator · 2FA</h2>
+<p id="cloud-mfa-hint"></p>
+<button id="cloud-mfa-start" type="button">Thiết lập Authenticator / Set up Authenticator</button>
+<select id="cloud-mfa-factor" aria-label="Thiết bị xác thực / Authenticator"></select>
+<code id="cloud-mfa-key" style="overflow-wrap:anywhere;user-select:all"></code>
+<input id="cloud-mfa-code" type="password" inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-label="Mã 6 số / Six-digit code">
+<button id="cloud-mfa-confirm" type="button">Xác minh mã / Verify code</button>
+<button id="cloud-mfa-cancel" type="button">Hủy thiết lập / Cancel setup</button>
+</section>
 <section id="cloud-verified" hidden><h2>Đã xác minh / Verified</h2><p>Đồng bộ snapshot thủ công / Manual encrypted snapshot sync.</p></section>
 <section id="mobile-ledger" hidden aria-labelledby="mobile-ledger-title">
 <h2 id="mobile-ledger-title">Sổ tài khoản / Account ledger</h2>

@@ -21,7 +21,7 @@
     "check:ai-interactive": "node scripts/ai-interactive-smoke.mjs",
     "check:accounts": "node scripts/account-smoke.mjs && node scripts/mfa-smoke.mjs",
     "check:mfa": "node scripts/mfa-smoke.mjs",
-    "check:cloud-auth": "node scripts/cloud-auth-smoke.mjs",
+    "check:cloud-auth": "node scripts/cloud-auth-smoke.mjs && node scripts/cloud-mfa-smoke.mjs",
     "check:captcha": "node scripts/captcha-smoke.mjs",
     "check:ledger": "node scripts/ledger-smoke.mjs",
     "check:cloud-sync": "node scripts/cloud-sync-smoke.mjs",
