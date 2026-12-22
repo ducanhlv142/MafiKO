@@ -1,5 +1,6 @@
 import { MobileWorkspaceGate } from "./mobile-workspace-gate.js";
 import type { MobileAuthController } from "../application/mobile-auth-controller.js";
+import { MobileVaultSession,MobileVaultLocked } from "../infrastructure/indexeddb/mobile-vault.js";
 import { MobileAccountLedger } from "../infrastructure/indexeddb/mobile-account-ledger.js";
 import { createEncryptedLedgerTransport } from "../infrastructure/cloud/encrypted-ledger.js";
 import { compareMobileSync,applyMobileSync,saveMobileCommonBase,previewMobileMerge,applyMobileMerge,type MobileMergePreview } from "../application/mobile-sync.js";
@@ -8,7 +9,7 @@ import { parseBackup } from "../storage/restore.js";
 import { BACKUP_STORES } from "../storage/backup.js";
 import { buildFinanceOverview } from "../domain/finance/finance-overview.js";
 import { minorToDecimalString } from "../domain/finance/money.js";
-export function mountMobileSync(auth:MobileAuthController,config:{url:string;key:string},gate=new MobileWorkspaceGate(),invalidateLocal:()=>void=()=>{},fetcher:typeof fetch=fetch){
+export function mountMobileSync(auth:MobileAuthController,config:{url:string;key:string},gate=new MobileWorkspaceGate(),invalidateLocal:()=>void=()=>{},fetcher:typeof fetch=fetch,vault=new MobileVaultSession()){
     const root=document.querySelector<HTMLElement>("#mobile-sync")!,status=document.querySelector<HTMLElement>("#mobile-sync-status")!;
     const pass=document.querySelector<HTMLInputElement>("#mobile-sync-password")!,repeat=document.querySelector<HTMLInputElement>("#mobile-sync-repeat")!;
     const safety=document.querySelector<HTMLInputElement>("#mobile-sync-safety")!,backupPass=document.querySelector<HTMLInputElement>("#mobile-sync-backup-password")!;
@@ -29,7 +30,7 @@ export function mountMobileSync(auth:MobileAuthController,config:{url:string;key
         busy=true;update();status.textContent="Đang kiểm tra / Checking…";
         void auth.withAuthorization(async(identity,token,signal)=>{
             if(identity.issuer!==config.url.replace(/\/$/,"")+"/auth/v1")throw Error("Wrong project");
-            const local=new MobileAccountLedger(identity,signal);
+            const local=new MobileAccountLedger(identity,signal,undefined,undefined,vault);
             const remote={read:()=>transport.read(token,secret,identity.subject,signal),write:(b:Parameters<typeof transport.write>[2],v:Parameters<typeof transport.write>[3])=>transport.write(token,secret,b,v,true,signal)};
             const plan=await compareMobileSync(local,remote,signal);
             const summary=(label:string,s:typeof plan.local|typeof plan.remote)=>label+": "+(s?"r"+s.revision+" | "+buildFinanceOverview(s.backup).currencyTotals.map(t=>minorToDecimalString(t.netWorthMinor,t.currency)+" "+t.currency).join(", ")+" | "+BACKUP_STORES.map(k=>k+":"+s.backup[k].length).join(" / "):"empty");
@@ -84,7 +85,7 @@ export function mountMobileSync(auth:MobileAuthController,config:{url:string;key
             if(epoch!==version||auth.state.status!=="verified")return;
             if(result.envelope){const url=URL.createObjectURL(new Blob([result.envelope],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download="MafiKO-destination-backup.json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
             status.textContent=result.message;
-        }).catch(()=>{if(epoch===version&&auth.state.status==="verified")status.textContent="Không xác minh được kết quả. So sánh lại hai sổ trước khi thử lại. / Not verified; compare both ledgers before retrying.";}).finally(()=>{if(epoch===version){busy=false;clear();update();}release();});
+        }).catch(error=>{if(epoch===version&&auth.state.status==="verified")status.textContent=error instanceof MobileVaultLocked?"Mở kho thiết bị trước khi đồng bộ / Unlock device vault before sync":"Không xác minh được kết quả. So sánh lại hai sổ trước khi thử lại. / Not verified; compare both ledgers before retrying.";}).finally(()=>{if(epoch===version){busy=false;clear();update();}release();});
     }
-    compare.onclick=()=>run("compare");saveBase.onclick=()=>run("save-base");download.onclick=()=>run("backup");apply.onclick=()=>run("apply");gate.observe(update);update();return {update};
+    compare.onclick=()=>run("compare");saveBase.onclick=()=>run("save-base");download.onclick=()=>run("backup");apply.onclick=()=>run("apply");gate.observe(update);update();return {update,clear:()=>{clear();status.textContent="";}};
 }

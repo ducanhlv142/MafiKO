@@ -14,3 +14,7 @@ Baseline 894400a passed both #24 (refactor) and #25 (main). Future merges requir
 ## 2026-12-22 — run #134 (PR #32)
 
 The [portable Windows bootstrap job](https://github.com/ducanhlv142/MafiKO/actions/runs/50972888993/job/157362329250) downloaded the official ZIP, verified SHA-256 and passed the Node preflight, then failed with Access Denied during the atomic directory move. The precise locking process is unknown. Add a bounded retry for transient I/O/permission errors on that same verified directory. Do not skip the hash/runtime verification, overwrite a destination, or reuse a partially installed runtime. A persistent failure remains a hard startup error.
+
+## 2026-12-22 — run #137 (PR #33)
+
+The [Node 22 browser job](https://github.com/ducanhlv142/MafiKO/actions/runs/50975854455/job/157372039419) passed application checks but failed before Chromium startup: the new mobile-vault fixture reused desktop-vault variable names in the same script scope. Use distinct mobile fixture names and run `node --check scripts/browser-smoke.mjs` in the local quality gate. No test assertions were removed or skipped.

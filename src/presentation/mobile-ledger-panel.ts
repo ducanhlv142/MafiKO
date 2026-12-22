@@ -4,6 +4,7 @@ import { mountAdvancedEditor } from "./shared/advanced-ledger-editor.js";
 import { applySharedCommand } from "../application/commands/shared-ledger-command.js";
 import type { MobileLedgerSnapshot } from "../infrastructure/indexeddb/mobile-account-ledger.js";
 import type { MobileAuthController } from "../application/mobile-auth-controller.js";
+import { MobileVaultSession,MobileVaultLocked } from "../infrastructure/indexeddb/mobile-vault.js";
 import { MobileAccountLedger } from "../infrastructure/indexeddb/mobile-account-ledger.js";
 import { BACKUP_STORES } from "../storage/backup.js";
 import { parseBackup } from "../storage/restore.js";
@@ -11,7 +12,7 @@ import { assertMigrationMatch, assertMigrationSource } from "../storage/verified
 import { assertFileSize, MAX_PROTECTED_BYTES, protectBackup, unlockBackup } from "../storage/protected-backup.js";
 import type { FinanceBackup } from "../storage/backup.js";
 
-export function mountMobileLedgerPanel(auth:MobileAuthController,gate=new MobileWorkspaceGate()){
+export function mountMobileLedgerPanel(auth:MobileAuthController,gate=new MobileWorkspaceGate(),vault=new MobileVaultSession(),clearSync:()=>void=()=>{}){
     const panel=document.querySelector<HTMLElement>("#mobile-ledger")!;
     const status=document.querySelector<HTMLElement>("#mobile-ledger-status")!;
     const details=document.querySelector<HTMLElement>("#mobile-ledger-details")!;
@@ -21,6 +22,11 @@ export function mountMobileLedgerPanel(auth:MobileAuthController,gate=new Mobile
     const read=document.querySelector<HTMLButtonElement>("#mobile-ledger-read")!;
     const initialize=document.querySelector<HTMLButtonElement>("#mobile-ledger-init")!;
     const exportButton=document.querySelector<HTMLButtonElement>("#mobile-ledger-export")!;
+    const vaultPass=document.querySelector<HTMLInputElement>("#mobile-vault-password")!;
+    const vaultRepeat=document.querySelector<HTMLInputElement>("#mobile-vault-repeat")!;
+    const vaultEnable=document.querySelector<HTMLButtonElement>("#mobile-vault-enable")!;
+    const vaultUnlock=document.querySelector<HTMLButtonElement>("#mobile-vault-unlock")!;
+    const vaultLock=document.querySelector<HTMLButtonElement>("#mobile-vault-lock")!;
     let generation=0,busy=false,unlocked=false;
     let displayed:MobileLedgerSnapshot|null=null;
     const editors=document.querySelector<HTMLElement>("#mobile-editors")!;
@@ -49,11 +55,12 @@ export function mountMobileLedgerPanel(auth:MobileAuthController,gate=new Mobile
     function controls(){
         panel.hidden=!unlocked;
         editor.busy(!unlocked||busy||gate.busy);advanced?.busy(!unlocked||busy||gate.busy);
-        for(const control of [file,password,repeat,read,initialize,exportButton])control.disabled=!unlocked||busy||gate.busy;
+        for(const control of [file,password,repeat,read,initialize,exportButton,vaultPass,vaultRepeat,vaultEnable,vaultUnlock,vaultLock])control.disabled=!unlocked||busy||gate.busy;
     }
+    function clearSecrets(){file.value=password.value=repeat.value=vaultPass.value=vaultRepeat.value="";}
     function lock(){
         generation++;unlocked=false;busy=false;
-        file.value="";password.value="";repeat.value="";
+        vault.lock();clearSecrets();
         details.textContent="";status.textContent="";display(null);
         controls();
     }
@@ -69,10 +76,10 @@ export function mountMobileLedgerPanel(auth:MobileAuthController,gate=new Mobile
         const release=gate.acquire();if(!release)return;
         const epoch=generation;
         busy=true;display(null);details.textContent="";status.textContent="Đang xử lý / Working…";controls();
-        void auth.withAuthorization((identity,_token,signal)=>operation(new MobileAccountLedger(identity,signal),signal))
+        void auth.withAuthorization((identity,_token,signal)=>operation(new MobileAccountLedger(identity,signal,undefined,undefined,vault),signal))
             .then(result=>{if(epoch===generation&&auth.state.status==="verified")complete(result);})
-            .catch(()=>{if(epoch===generation&&auth.state.status==="verified")status.textContent="Thao tác không hoàn tất. Đọc lại sổ trước khi thử lại. / Operation failed or uncertain. Read ledger before retrying.";})
-            .finally(()=>{if(epoch===generation){busy=false;password.value="";repeat.value="";file.value="";update();controls();}release();});
+            .catch(error=>{if(epoch===generation&&auth.state.status==="verified")status.textContent=error instanceof MobileVaultLocked?"Kho đang khóa. Nhập mật khẩu kho và bấm Mở kho / Vault locked. Enter passphrase and unlock.":"Thao tác không hoàn tất. Đọc lại sổ trước khi thử lại. / Operation failed or uncertain. Read ledger before retrying.";})
+            .finally(()=>{if(epoch===generation){busy=false;clearSecrets();update();controls();}release();});
     }
     read.addEventListener("click",()=>run(repo=>repo.read(),snapshot=>{
         status.textContent=snapshot?"Revision "+snapshot.revision+" · "+snapshot.updatedAt:"Chưa khởi tạo sổ / No initialized ledger";
@@ -120,6 +127,41 @@ export function mountMobileLedgerPanel(auth:MobileAuthController,gate=new Mobile
             setTimeout(()=>URL.revokeObjectURL(url),30000);
             status.textContent="Đã yêu cầu tải bản sao mã hóa. Giữ file và mật khẩu riêng. / Encrypted download requested. Keep the file and password safe.";
         });
+    });
+    vaultEnable.addEventListener("click",()=>{
+        const selected=file.files?.[0],backupPassword=password.value,secret=vaultPass.value;
+        if(!selected||!backupPassword||secret.length<12||secret!==vaultRepeat.value){
+            status.textContent="Cần backup đã chọn lại, mật khẩu backup và mật khẩu kho khớp / Reselect backup, enter backup password and matching vault passphrases";return;
+        }
+        clearSync();
+        run(async(repo,signal)=>{
+            assertFileSize(selected.size,MAX_PROTECTED_BYTES);
+            const safety=parseBackup(await unlockBackup(await selected.text(),backupPassword));
+            const before=await repo.read();
+            if(!before)throw Error("Initialize first");
+            assertMigrationMatch(before.backup,safety);
+            signal.throwIfAborted();
+            if(document.hidden||auth.state.status!=="verified")throw Error("Session changed");
+            if(!window.confirm("Mã hóa sổ và checkpoint hiện tại? Giữ bản sao độc lập và mật khẩu kho. Không có chức năng đặt lại mật khẩu. / Encrypt current ledger and checkpoint? Keep your independent backup and passphrase. No password reset."))return null;
+            return repo.enableVault(secret,safety,true);
+        },snapshot=>{
+            display(snapshot);details.textContent=snapshot?summary(snapshot.backup):"";
+            status.textContent=snapshot?"Đã bật và kiểm chứng kho / Vault enabled and verified · r"+snapshot.revision:"Đã hủy / Cancelled";
+        });
+    });
+    vaultUnlock.addEventListener("click",()=>{
+        const secret=vaultPass.value;
+        if(secret.length<12){status.textContent="Nhập mật khẩu kho / Enter vault passphrase";return;}
+        vault.lock();clearSync();
+        run(repo=>repo.unlockVault(secret),snapshot=>{
+            display(snapshot);details.textContent=summary(snapshot.backup);
+            status.textContent="Đã mở kho / Vault unlocked · r"+snapshot.revision;
+        });
+    });
+    vaultLock.addEventListener("click",()=>{
+        if(busy||gate.busy)return;
+        vault.lock();clearSecrets();clearSync();display(null);details.textContent="";
+        status.textContent="Đã xóa khóa khỏi phiên và màn hình / Session key and ledger display cleared";
     });
     function invalidate(){
         display(null);details.textContent="";
