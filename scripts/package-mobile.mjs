@@ -29,7 +29,7 @@ async function write(path,bytes){
 for(const [path,digest] of Object.entries(manifest.files)){
     const bytes=readRegularAsset(root,pathForAsset(root,path));
     if(sha256(bytes)!==digest)throw Error("Asset changed after build: "+path);
-    if(!path.endsWith(".png"))assertNoSecrets(path,bytes.toString("utf8"),{publicAsset:true});
+    if(!path.endsWith(".png") && !path.endsWith(".webp"))assertNoSecrets(path,bytes.toString("utf8"),{publicAsset:true});
     await write("/"+path,bytes);
 }
 const mobileCloud=parseMobileCloudHtml(await readFile(resolve(publicDir,"mobile-cloud-config.html"),"utf8"));

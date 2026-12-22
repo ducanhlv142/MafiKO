@@ -1,3 +1,5 @@
+import { mountAppearance } from "./shared/appearance.js";
+import { currentLanguage } from "./shared/localization.js";
 import { MobileVaultSession } from "../infrastructure/indexeddb/mobile-vault.js";
 import { MobileWorkspaceGate } from "./mobile-workspace-gate.js";
 import { mountMobileSync } from "./mobile-sync-panel.js";
@@ -34,6 +36,7 @@ const incoming=new URL(callback);
 const hasCallback=Boolean(incoming.search||incoming.hash);
 // Strip callback before loading configuration or making provider requests.
 if(hasCallback) history.replaceState(null,"",redirect);
+document.querySelector("#mobile-cloud-brand")?.append(mountAppearance(currentLanguage()));
 let controller: MobileAuthController | undefined;
 let ledgerPanel: ReturnType<typeof mountMobileLedgerPanel> | undefined;
 let syncPanel:ReturnType<typeof mountMobileSync>|undefined;

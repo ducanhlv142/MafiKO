@@ -336,3 +336,50 @@ html[data-theme] .nav-link,html[data-theme] button,html[data-theme] .quick-creat
 @media(max-width:600px) and (max-height:450px) and (orientation:landscape){
   .shell-ready .kuvko-footer{padding-bottom:24px}
 }
+
+/* Independent seasonal palette. Financial positive/negative colors are not repurposed. */
+:root[data-season="christmas"] {
+  --bg:#f2f5f0;--surface:#fffefa;--surface-alt:#f3f6f0;--surface-raised:#fffefa;
+  --ink:#19352c;--muted:#526b60;--border:#dbe4d9;--strong-border:#9db5a5;
+  --accent:#176448;--accent-hover:#104f38;--accent-soft:#e3f0e7;--focus:#176448;
+  --season-gold:#9a6a20;--shadow:0 3px 14px #153d2410;
+}
+:root[data-theme="dark"][data-season="christmas"] {
+  --bg:#0d1b17;--surface:#142822;--surface-alt:#1b332a;--surface-raised:#213a30;
+  --ink:#edf4ec;--muted:#aac2b4;--border:#30473c;--strong-border:#506e5e;
+  --accent:#8bd9af;--accent-hover:#b0e8c9;--accent-ink:#123224;--accent-soft:#254536;--focus:#a2dfbb;
+  --season-gold:#e9c57c;--shadow:0 3px 14px #0003;
+}
+@media(prefers-color-scheme:dark){
+  :root[data-season="christmas"]:not([data-theme]){
+    --bg:#0d1b17;--surface:#142822;--surface-alt:#1b332a;--surface-raised:#213a30;
+    --ink:#edf4ec;--muted:#aac2b4;--border:#30473c;--strong-border:#506e5e;
+    --accent:#8bd9af;--accent-hover:#b0e8c9;--accent-ink:#123224;--accent-soft:#254536;--focus:#a2dfbb;
+    --season-gold:#e9c57c;--shadow:0 3px 14px #0003;
+  }
+}
+/* All workspaces share a calmer hierarchy and consistent, compact controls. */
+:root{--radius:16px}
+.app-header{box-shadow:0 1px 8px #00000004}
+.nav-link{border-radius:11px}
+.local-note{border-radius:0 0 10px 10px}
+:root[data-season="christmas"] .app-nav{background:linear-gradient(155deg,var(--surface) 65%,var(--accent-soft))}
+:root[data-season="christmas"] .brand{border-bottom:1px solid var(--border)}
+:root[data-season="christmas"] .nav-link[aria-current="page"]::before{background:var(--season-gold)}
+.appearance-trigger{display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap;min-height:40px;padding:8px 10px}
+:root[data-season="christmas"] .appearance-trigger .ui-icon{color:var(--season-gold)}
+.appearance-dialog{position:fixed;width:min(416px,calc(100% - 24px));max-height:calc(100dvh - 32px);padding:22px;border:1px solid var(--border);border-radius:20px;background:var(--surface);color:var(--ink);box-shadow:var(--shadow-raised);overflow:auto}
+.appearance-dialog::backdrop{background:#091b2380;backdrop-filter:blur(3px)}
+.appearance-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
+.appearance-heading h2{margin:0;font-size:21px}
+.appearance-field{display:grid;gap:6px;margin:17px 0;color:var(--ink)}
+.appearance-field select{width:100%;color:var(--ink);background:var(--surface-alt)}
+.appearance-preview{display:flex;align-items:flex-end;gap:8px;min-height:70px;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--bg)}
+.appearance-preview span{height:44px;flex:1;border-radius:9px;border:1px solid var(--border);background:var(--surface)}
+.appearance-preview span:first-child{flex:1.7;background:var(--accent)}
+.appearance-preview span:last-child{background:var(--accent-soft)}
+:root[data-season="christmas"] .appearance-preview{background:linear-gradient(90deg,#143c2c 25%,transparent 100%),url("/assets/christmas-banner.webp") right center/cover}
+.appearance-hint{font-size:12px;color:var(--muted);margin:8px 0 0}
+#mobile-cloud-brand{display:flex;align-items:center;justify-content:space-between;gap:12px}
+@media(max-width:1250px){.appearance-label{display:none}}
+@media(max-width:900px){.appearance-trigger{min-height:44px;min-width:44px;padding:8px}}

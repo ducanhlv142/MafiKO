@@ -52,7 +52,7 @@ await writeFile(resolve(pwa,"icon-192.png"),icon(192));await writeFile(resolve(p
 const paths=[...precacheFixed,...compiled].sort();
 const hashAsset=async path=>{
     const bytes=await readFile(resolve(root,sourcePath(path)));
-    if(!path.endsWith(".png"))assertNoSecrets(path,bytes.toString("utf8"),{publicAsset:true});
+    if(!path.endsWith(".png") && !path.endsWith(".webp"))assertNoSecrets(path,bytes.toString("utf8"),{publicAsset:true});
     return sha(bytes);
 };
 const assets=Object.fromEntries(await Promise.all(paths.map(async path=>["/"+path,await hashAsset(path)])));

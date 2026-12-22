@@ -11,7 +11,7 @@ const packageRoot=resolve("dist/mobile-deploy"),manifest=(await verifyRelease(pa
 const origin="https://mafiko-preview.example",config={url:"https://abcdefghijklmnopqrst.supabase.co",key:"sb_publishable_test123456789"};
 const files=Object.keys(manifest.manifest.files).filter(p=>p.startsWith("public/")&&!["public/_headers","public/_redirects"].includes(p));
 const publicFiles=new Map(await Promise.all(files.map(async path=>[path.slice(6),await readFile(join(packageRoot,path))])));
-const types={".html":"text/html; charset=utf-8",".css":"text/css",".js":"application/javascript",".svg":"image/svg+xml",".png":"image/png",".webmanifest":"application/manifest+json"};
+const types={".html":"text/html; charset=utf-8",".css":"text/css",".js":"application/javascript",".svg":"image/svg+xml",".webp":"image/webp",".png":"image/png",".webmanifest":"application/manifest+json"};
 const actualCloud=parseMobileCloudHtml(publicFiles.get("/mobile-cloud-config.html").toString());
 const baseHeaders={...securityHeaders,"Content-Security-Policy":mobileCloudCsp(securityHeaders["Content-Security-Policy"],actualCloud),"Cache-Control":"no-store"};
 const fetched=new Set();

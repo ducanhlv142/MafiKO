@@ -4,7 +4,7 @@ import { currentLanguage, readLanguagePreference, saveLanguagePreference, transl
 import type { Language, MessageKey } from "./localization";
 import { navigation, currentPage, searchNavigation } from "./navigation.js";
 import type { NavEntry } from "./navigation";
-import { readTheme, applyTheme, saveTheme, normalizeTheme, THEME_KEY } from "./theme.js";
+import { mountAppearance } from "./appearance.js";
 import { uiIcon } from "./ui-icons.js";
 
 const lang=currentLanguage(),english=lang==="en";
@@ -14,8 +14,6 @@ const active=currentPage(location.pathname),shared=isSharedWorkspace(location.se
 const header=document.querySelector<HTMLElement>("#app-header");
 const nav=document.querySelector<HTMLElement>("#app-nav");
 const page=document.querySelector<HTMLElement>("main");
-applyTheme(readTheme());
-window.addEventListener("storage",e=>{if(e.key===THEME_KEY||e.key===null){const next=readTheme();applyTheme(next);const control=document.querySelector<HTMLSelectElement>("#app-theme");if(control)control.value=next;}});
 function element<K extends keyof HTMLElementTagNameMap>(tag:K,cls?:string,text?:string){
     const node=document.createElement(tag);if(cls)node.className=cls;if(text!==undefined)node.textContent=text;return node;
 }
@@ -25,12 +23,6 @@ function navLink(item:NavEntry,cls="nav-link"){
 }
 function button(text:string,icon:string,cls="icon-button"){
     const b=element("button",cls);b.type="button";b.setAttribute("aria-label",text);b.title=text;b.append(uiIcon(icon));return b;
-}
-function selectControl(id:string,title:string,options:readonly (readonly [string,string])[],value:string,change:(v:string)=>void){
-    const wrap=element("label","shell-control");wrap.append(element("span","sr-only",title));
-    const select=element("select");select.id=id;select.setAttribute("aria-label",title);
-    for(const [key,text] of options)select.add(new Option(text,key));
-    select.value=value;select.onchange=()=>change(select.value);wrap.append(select);return wrap;
 }
 if(nav&&header&&page){
     const workspace=page, navigationPane=nav;
@@ -76,8 +68,7 @@ if(nav&&header&&page){
     document.body.append(languageDialog);
     languageButton.onclick=()=>{languageDialog.showModal();languageButton.setAttribute("aria-expanded","true");};
     languageDialog.addEventListener("close",()=>{languageButton.setAttribute("aria-expanded","false");languageButton.focus();});
-    header.append(mobile,crumb,search,quick,languageButton,
-        selectControl("app-theme",say("Giao diện","Appearance"),[["system",say("Tự động","System")],["light",say("Sáng","Light")],["dark",say("Tối","Dark")]],readTheme(),v=>saveTheme(normalizeTheme(v))));
+    header.append(mobile,crumb,search,quick,languageButton,mountAppearance(lang));
     // Thumb-reachable mobile navigation. The sidebar still exposes every workspace.
     const bottom=element("nav","mobile-tabs");bottom.id="mobile-tabs";bottom.setAttribute("aria-label",say("Điều hướng nhanh","Quick navigation"));
     const tabLabels={home:say("Tổng quan","Overview"),accounts:say("Ví","Wallets"),transactions:say("Thu chi","Ledger"),budgets:say("Ngân sách","Budget")};
