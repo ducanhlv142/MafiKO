@@ -9,7 +9,8 @@ Audit baseline: main `41a1a5598e0071c8642609eda834b0c26fffa034`, 16 December 202
 - Module 36D closes a desktop callback/session race with short-lived in-memory staging and a same-origin completion POST; see [the threat model and regression tests](MODULE-36D-OAUTH-COMPLETION.md). The fix is not a certification of the external provider or arbitrary simultaneous cross-tab authentication responses.
 
 - Main `6366f4e73086d9b7beafd926b5fb609899099fcb` passed all six jobs in [CI #147](https://github.com/ducanhlv142/MafiKO/actions/runs/51017816298) after Module 36D.
-- Module 37 adds [release hardening](MODULE-37-RELEASE-HARDENING.md): generated JS minification, no source maps, exact public asset manifest, runtime SHA-256 enforcement, heuristic tracked/public leak gate and complete static-package verification. Module 37 requires its own CI. This is not source encryption or signed provenance.
+- Module 37 adds [release hardening](MODULE-37-RELEASE-HARDENING.md): generated JS minification, no source maps, exact public asset manifest, runtime SHA-256 enforcement, heuristic tracked/public leak gate and complete static-package verification. [PR #38 CI #149](https://github.com/ducanhlv142/MafiKO/actions/runs/51023676486) passed all six jobs before merge. This is not source encryption or signed provenance.
+- [Module 38](MODULE-38-HOSTED-ACCEPTANCE.md) records live public Auth/anon checks and rolled-back hosted RLS/CAS plus AAL1/AAL2 verification. The new anchored HTTPS gate and owner deployment guide do not attest live OAuth or phone acceptance.
 
 ## Candidate decisions
 

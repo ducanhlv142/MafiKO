@@ -135,3 +135,7 @@ See [release readiness](docs/RELEASE-READINESS.md), [current roadmap](docs/ROADM
 Maintained by **KolfLDA**. No mandatory new paid service for the local core. Optional cloud/AI/provider limits and CI usage can incur costs or require eligibility; no billing is enabled by the app. The npm package is private (not publishable); its existing ISC declaration is retained pending owner confirmation for public distribution. Third-party licenses remain applicable.
 
 Report issues via [GitHub Issues](https://github.com/ducanhlv142/MafiKO/issues). Never attach real financial records, passwords, API keys or tokens. MafiKO is not a bank or professional financial adviser.
+
+### Hosted test acceptance
+
+[Module 38 — Cloudflare Free + Supabase/Google setup and hosted acceptance](docs/MODULE-38-HOSTED-ACCEPTANCE.md) provides the owner-controlled HTTPS deployment checklist, read-only `npm run check:provider` and anchored `npm run check:hosted` gate. Live provider public/SQL checks are separate from real Google sign-in, phone installation, CAPTCHA and authenticated sync acceptance. No deployment is performed by these verification commands.

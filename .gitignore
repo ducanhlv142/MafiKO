@@ -23,3 +23,5 @@ mafiko-*.json
 MafiKO-*.json
 
 .mafiko-launch.lock
+
+.wrangler/
