@@ -35,6 +35,8 @@ jobs:
         run: npm run check:release-package
       - name: Release hardening and tamper smoke
         run: npm run check:release-hardening
+      - name: Hosted origin and provider preflight (synthetic HTTP)
+        run: npm run check:hosted-preflight
       - name: Local backend contract smoke
         run: npm run check:runtime
       - name: Local session security smoke
@@ -68,6 +70,14 @@ jobs:
           name: mafiko-mobile-pwa-node${{ matrix.node }}
           path: dist/mobile-deploy/
           if-no-files-found: error
+      - name: Verify opt-in cloud configured build (synthetic project, no deployment)
+        env:
+          MAFIKO_MOBILE_SUPABASE_URL: https://abcdefghijklmnopqrst.supabase.co
+          MAFIKO_MOBILE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_test123456789
+        run: |
+          npm run package:mobile
+          npm run check:release-package
+          npm run check:hosted-preflight
 
   postgres-cloud:
     runs-on: ubuntu-latest
@@ -127,6 +137,8 @@ jobs:
           npm run check:release-package
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           npm run check:release-hardening
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm run check:hosted-preflight
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Windows runtime and SQLite contracts
         run: |

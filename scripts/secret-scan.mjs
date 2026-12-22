@@ -27,7 +27,7 @@ export function assertNoSecrets(path,text,{publicAsset=false}={}){
 }
 export function assertSafeTrackedName(path){
     const normalized=path.toLowerCase(),base=normalized.split("/").at(-1);
-    if(normalized.split("/").some(p=>[".git",".mafiko",".mafiko-ai","backups","exports","node_modules","dist","dist-web","coverage","ui-smoke"].includes(p))||base.startsWith(".env")&&base!==".env.example"||/\.(?:pem|key|p12|pfx|sqlite3?|db)(?:-.*)?$/.test(base)||/^(?:mafiko-|backup-).*\.json$/.test(base))throw Error("Sensitive or generated path tracked: "+path);
+    if(normalized.split("/").some(p=>[".git",".mafiko",".mafiko-ai",".wrangler","backups","exports","node_modules","dist","dist-web","coverage","ui-smoke"].includes(p))||base.startsWith(".env")&&base!==".env.example"||/\.(?:pem|key|p12|pfx|sqlite3?|db)(?:-.*)?$/.test(base)||/^(?:mafiko-|backup-).*\.json$/.test(base))throw Error("Sensitive or generated path tracked: "+path);
 }
 export function scanTracked(root){
     const files=execFileSync("git",["ls-files","-z"],{cwd:root,maxBuffer:5*1024*1024}).toString("utf8").split("\0").filter(Boolean);

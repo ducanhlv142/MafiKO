@@ -60,8 +60,19 @@ const makeServer=()=>createLocalServer({enableAccounts:true,accountOptions:{dir:
 let server=makeServer();
 server.listen(0,"127.0.0.1");await once(server,"listening");
 const port=server.address().port,origin="http://127.0.0.1:"+port;
+// Test-only fixture restarts: Chromium can leave active/speculative sockets
+// open. No financial user sessions are present at the update stage. Close
+// every synthetic HTTP connection rather than waiting indefinitely.
+async function stopServer(instance){
+    if(!instance?.listening)return;
+    await new Promise((ok,fail)=>{
+        const timer=setTimeout(()=>fail(Error("Synthetic HTTP server did not close in 10s")),10000);
+        instance.close(error=>{clearTimeout(timer);error?fail(error):ok();});
+        instance.closeAllConnections();
+    });
+}
 async function restartServer(){
-    if(server.listening)await new Promise(r=>server.close(r));
+    await stopServer(server);
     server=makeServer();server.listen(port,"127.0.0.1");await once(server,"listening");
 }
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
@@ -122,8 +133,18 @@ try{
         if(m.id){const cb=pending.get(m.id);if(cb){pending.delete(m.id);m.error?cb.reject(new Error(m.error.message)):cb.resolve(m.result);}}
         if(m.method==="Runtime.exceptionThrown")exceptions.push(m.params.exceptionDetails.exception?.description??m.params.exceptionDetails.text);
     });
+    ws.addEventListener("close",()=>{
+        for(const callback of pending.values())callback.reject(Error("Chrome DevTools connection closed"));
+        pending.clear();
+    });
     const cdp=(method,params={},sessionId)=>new Promise((resolve,reject)=>{
-        const id=++seq;pending.set(id,{resolve,reject});ws.send(JSON.stringify({id,method,params,...(sessionId?{sessionId}:{})}));
+        const id=++seq;
+        // A promised CDP evaluation must not consume the entire workflow TTL.
+        const timer=setTimeout(()=>{pending.delete(id);reject(Error("Chrome DevTools timed out: "+method));},45000);
+        const finish=callback=>value=>{clearTimeout(timer);callback(value);};
+        pending.set(id,{resolve:finish(resolve),reject:finish(reject)});
+        try{ws.send(JSON.stringify({id,method,params,...(sessionId?{sessionId}:{})}));}
+        catch(error){pending.delete(id);clearTimeout(timer);reject(error);}
     });
     async function js(expression){
         const r=await cdp("Runtime.evaluate",{expression,returnByValue:true,awaitPromise:true});
@@ -823,6 +844,7 @@ try{
     await navigate("index.html");
     await until(()=>js("!document.querySelector('#result').hidden"),"Reconnected dashboard not ready");
     assert.match(await js("document.querySelector('#worth').textContent"),/890[.,\s]000/);
+    console.log("PWA offline navigation/write passed; beginning synthetic update fixtures.");
     // Simulate a second valid worker version on this isolated CI origin.
     // It must wait; existing controlled pages cannot be forced into a new shell.
     const workerPath=resolve("dist-web/pwa/sw.js");
@@ -841,7 +863,7 @@ try{
     // A running server pins its release manifest. Publish a fresh synthetic
     // release + restart on the same origin, not an in-place live code edit.
     const installFixture=async(id,workerText,css)=>{
-        if(server.listening)await new Promise(r=>server.close(r));
+        await stopServer(server);
         await writeFile(cssPath,css);await writeFile(workerPath,workerText);
         const manifest=JSON.parse(manifestBytes);manifest.build=id;manifest.files["sw.js"]=digest(workerText);manifest.files["app-shell.css"]=digest(css);
         await writeFile(manifestPath,JSON.stringify(manifest,null,2)+"\n");await restartServer();
@@ -849,6 +871,7 @@ try{
     try{
         // An incorrect asset digest must fail install and preserve the old cache.
         await installFixture(badBuild,versioned(badBuild,"0".repeat(64)),originalCss);
+        console.log("PWA bad-build fixture published and server restarted.");
         const rejected=await js(`(async()=>{
             const r=await navigator.serviceWorker.getRegistration('/');
             const outcome=new Promise(resolve=>{
@@ -867,7 +890,9 @@ try{
         await until(()=>js("(async()=>{const names=await caches.keys();return names.includes("+JSON.stringify(precache.names[0])+")&&!names.includes("+JSON.stringify(badCache)+")})()"),"Rejected update cache was not cleaned while preserving the active cache",30000);
         const afterFailure=await js("caches.keys()");
         assert.ok(afterFailure.includes(precache.names[0]));assert.ok(!afterFailure.includes(badCache));
+        console.log("PWA bad-build rejected; publishing valid update.");
         await installFixture(nextBuild,versioned(nextBuild,digest(nextCss)),nextCss);
+        console.log("PWA valid fixture published and server restarted.");
         await js("(async()=>{const r=await navigator.serviceWorker.getRegistration('/');await r.update();})()");
         await until(()=>js("(async()=>!!(await navigator.serviceWorker.getRegistration('/'))?.waiting)()"),"PWA update did not enter waiting state",30000);
         await until(()=>js("document.querySelector('#pwa-status')?.dataset.state==='update'"),"PWA update status not shown");
@@ -885,10 +910,11 @@ try{
         assert.match(await js("document.querySelector('#worth').textContent"),/890[.,\s]000/);
         assert.equal(await js("fetch('/app-shell.css').then(r=>r.text()).then(t=>t.includes('synthetic PWA update'))"),true,"New shell must use new CSS");
     }finally{
-        if(server.listening)await new Promise(r=>server.close(r));
+        await stopServer(server);
         await writeFile(workerPath,worker);await writeFile(cssPath,originalCss);await writeFile(manifestPath,manifestBytes);
         await restartServer();
     }
+    console.log("PWA valid update activated; original fixture restored.");
     // Deliberately remove only one synthetic shell entry and exercise recovery.
     await js("(async()=>{await caches.open('unrelated-test-cache');const cache=await caches.open("+JSON.stringify(nextCache)+");await cache.delete(location.origin+'/index.html');})()");
     await cdp("Page.navigate",{url:origin+"/index.html"});
@@ -1253,5 +1279,5 @@ try{
     assert.deepEqual(exceptions,[],"Uncaught browser exceptions");
     console.log("Browser smoke PASS: 12 pages at desktop and mobile, real account/expense, dashboard, navigation, search, themes and reduced motion.");
 }finally{
-    ws?.close();await stopChrome(instance);mobileServer?.close();if(captchaServer)await new Promise(r=>captchaServer.close(r));await new Promise(r=>server.close(r));await rm(identityDir,{recursive:true,force:true});
+    ws?.close();await stopChrome(instance);await stopServer(mobileServer);await stopServer(captchaServer);await stopServer(server);await rm(identityDir,{recursive:true,force:true});
 }

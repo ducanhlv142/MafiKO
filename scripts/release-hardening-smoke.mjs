@@ -24,7 +24,7 @@ assert.doesNotThrow(()=>assertNoSecrets("config.html","sb_publishable_"+"y".repe
 const signedPayload=role=>[Buffer.from(JSON.stringify({alg:"HS256",typ:"JWT"})).toString("base64url"),Buffer.from(JSON.stringify({role,iss:"supabase"})).toString("base64url"),"a".repeat(43)].join(".");
 assert.throws(()=>assertNoSecrets("config.js",signedPayload("service_role")),/private JWT/);
 assert.doesNotThrow(()=>assertNoSecrets("config.js",signedPayload("anon"),{publicAsset:true}));
-for(const path of [".env","settings/.env.production","user.sqlite","backups/finance.json","foo/private.pem","dist-web/main.js"])assert.throws(()=>assertSafeTrackedName(path),/tracked/);
+for(const path of [".env","settings/.env.production","user.sqlite","backups/finance.json","foo/private.pem",".wrangler/config.json","dist-web/main.js"])assert.throws(()=>assertSafeTrackedName(path),/tracked/);
 assert.doesNotThrow(()=>assertSafeTrackedName(".env.example"));
 
 const temp=await mkdtemp(join(tmpdir(),"mafiko-release-integrity-"));
