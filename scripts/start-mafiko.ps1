@@ -33,7 +33,7 @@ try {
     $lockHash = (Get-FileHash -LiteralPath 'package-lock.json' -Algorithm SHA256).Hash
     $fingerprint = "$lockHash|$($runtime.Version)|$($runtime.NpmVersion)|$($runtime.Architecture)"
     $stampPath = Join-Path $projectRoot 'node_modules\.mafiko-install-stamp'
-    $dependencyFiles = @('node_modules\.bin\tsc.cmd','node_modules\exceljs\dist\exceljs.min.js','node_modules\vitest\vitest.mjs')
+    $dependencyFiles = @('node_modules\.bin\tsc.cmd','node_modules\exceljs\dist\exceljs.min.js','node_modules\vitest\vitest.mjs','node_modules\rolldown\dist\utils-index.mjs')
     $missing = @($dependencyFiles | Where-Object { -not (Test-Path -LiteralPath $_ -PathType Leaf) })
     $cached = $missing.Count -eq 0 -and (Test-Path -LiteralPath $stampPath -PathType Leaf) -and ([IO.File]::ReadAllText($stampPath) -eq $fingerprint)
     Write-Host '[2/4] Checking project dependencies...'

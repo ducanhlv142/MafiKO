@@ -56,9 +56,14 @@ const mockCloud=async(url,options)=>{
     if(url.endsWith("/user"))return Response.json({id:"12345678-1234-4234-8234-123456789abc",email:"smoke@example.test",email_confirmed_at:"2026-01-01",is_anonymous:false,app_metadata:{provider:mockCloudProvider},factors:mockCloudFactors});
     throw Error("Unexpected mock cloud request");
 };
-const server=createLocalServer({enableAccounts:true,accountOptions:{dir:identityDir},enableLedger:true,ledgerOptions:{dir:join(identityDir,"finance")},cloudOptions:{config:mockCloudConfig,fetcher:mockCloud}});
+const makeServer=()=>createLocalServer({enableAccounts:true,accountOptions:{dir:identityDir},enableLedger:true,ledgerOptions:{dir:join(identityDir,"finance")},cloudOptions:{config:mockCloudConfig,fetcher:mockCloud}});
+let server=makeServer();
 server.listen(0,"127.0.0.1");await once(server,"listening");
-const origin="http://127.0.0.1:"+server.address().port;
+const port=server.address().port,origin="http://127.0.0.1:"+port;
+async function restartServer(){
+    if(server.listening)await new Promise(r=>server.close(r));
+    server=makeServer();server.listen(port,"127.0.0.1");await once(server,"listening");
+}
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 async function until(fn,message,ms=12000){
     const start=Date.now();let error;
@@ -822,6 +827,7 @@ try{
     // It must wait; existing controlled pages cannot be forced into a new shell.
     const workerPath=resolve("dist-web/pwa/sw.js");
     const worker=await readFile(workerPath,"utf8");
+    const manifestPath=resolve("dist-web/pwa/ASSET-INTEGRITY.json"),manifestBytes=await readFile(manifestPath,"utf8");
     const build=/const BUILD = "([a-f0-9]{32})";/.exec(worker)[1];
     const nextBuild=(build[0]==="0"?"1":"0")+build.slice(1);
     const nextCache="mafiko-shell-v1-"+nextBuild;
@@ -832,9 +838,17 @@ try{
     assert.ok(worker.includes(oldCssMapping));
     const versioned=(id,hash)=>worker.replace('const BUILD = "'+build+'";','const BUILD = "'+id+'";').replace(oldCssMapping,JSON.stringify("/app-shell.css")+":"+JSON.stringify(hash));
     const badBuild=(build[0]==="2"?"3":"2")+build.slice(1),badCache="mafiko-shell-v1-"+badBuild;
+    // A running server pins its release manifest. Publish a fresh synthetic
+    // release + restart on the same origin, not an in-place live code edit.
+    const installFixture=async(id,workerText,css)=>{
+        if(server.listening)await new Promise(r=>server.close(r));
+        await writeFile(cssPath,css);await writeFile(workerPath,workerText);
+        const manifest=JSON.parse(manifestBytes);manifest.build=id;manifest.files["sw.js"]=digest(workerText);manifest.files["app-shell.css"]=digest(css);
+        await writeFile(manifestPath,JSON.stringify(manifest,null,2)+"\n");await restartServer();
+    };
     try{
         // An incorrect asset digest must fail install and preserve the old cache.
-        await writeFile(workerPath,versioned(badBuild,"0".repeat(64)));
+        await installFixture(badBuild,versioned(badBuild,"0".repeat(64)),originalCss);
         const rejected=await js(`(async()=>{
             const r=await navigator.serviceWorker.getRegistration('/');
             const outcome=new Promise(resolve=>{
@@ -853,8 +867,7 @@ try{
         await until(()=>js("(async()=>{const names=await caches.keys();return names.includes("+JSON.stringify(precache.names[0])+")&&!names.includes("+JSON.stringify(badCache)+")})()"),"Rejected update cache was not cleaned while preserving the active cache",30000);
         const afterFailure=await js("caches.keys()");
         assert.ok(afterFailure.includes(precache.names[0]));assert.ok(!afterFailure.includes(badCache));
-        await writeFile(cssPath,nextCss);
-        await writeFile(workerPath,versioned(nextBuild,digest(nextCss)));
+        await installFixture(nextBuild,versioned(nextBuild,digest(nextCss)),nextCss);
         await js("(async()=>{const r=await navigator.serviceWorker.getRegistration('/');await r.update();})()");
         await until(()=>js("(async()=>!!(await navigator.serviceWorker.getRegistration('/'))?.waiting)()"),"PWA update did not enter waiting state",30000);
         await until(()=>js("document.querySelector('#pwa-status')?.dataset.state==='update'"),"PWA update status not shown");
@@ -871,7 +884,11 @@ try{
         await until(()=>js("!document.querySelector('#result').hidden"),"Updated dashboard not ready");
         assert.match(await js("document.querySelector('#worth').textContent"),/890[.,\s]000/);
         assert.equal(await js("fetch('/app-shell.css').then(r=>r.text()).then(t=>t.includes('synthetic PWA update'))"),true,"New shell must use new CSS");
-    }finally{await writeFile(workerPath,worker);await writeFile(cssPath,originalCss);}
+    }finally{
+        if(server.listening)await new Promise(r=>server.close(r));
+        await writeFile(workerPath,worker);await writeFile(cssPath,originalCss);await writeFile(manifestPath,manifestBytes);
+        await restartServer();
+    }
     // Deliberately remove only one synthetic shell entry and exercise recovery.
     await js("(async()=>{await caches.open('unrelated-test-cache');const cache=await caches.open("+JSON.stringify(nextCache)+");await cache.delete(location.origin+'/index.html');})()");
     await cdp("Page.navigate",{url:origin+"/index.html"});

@@ -8,6 +8,9 @@ Audit baseline: main `41a1a5598e0071c8642609eda834b0c26fffa034`, 16 December 202
 - Mafiko-test (Singapore, approved free project): read-only live queries found zero Auth users, sessions and factors. Security and performance advisors returned no findings. The existing RLS/CAS and native AAL2 migration were already applied in prior modules. No real-user identity or finance data was used. Dashboard provider configuration is not available through the connector; live OAuth and physical authenticator/phone validation remain unverified.
 - Module 36D closes a desktop callback/session race with short-lived in-memory staging and a same-origin completion POST; see [the threat model and regression tests](MODULE-36D-OAUTH-COMPLETION.md). The fix is not a certification of the external provider or arbitrary simultaneous cross-tab authentication responses.
 
+- Main `6366f4e73086d9b7beafd926b5fb609899099fcb` passed all six jobs in [CI #147](https://github.com/ducanhlv142/MafiKO/actions/runs/51017816298) after Module 36D.
+- Module 37 adds [release hardening](MODULE-37-RELEASE-HARDENING.md): generated JS minification, no source maps, exact public asset manifest, runtime SHA-256 enforcement, heuristic tracked/public leak gate and complete static-package verification. Module 37 requires its own CI. This is not source encryption or signed provenance.
+
 ## Candidate decisions
 
 - Change package and lock metadata to 1.0.0-rc.1; private npm package. No tag, deployment or stable GitHub release created merely by this change.

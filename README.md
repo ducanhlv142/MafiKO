@@ -85,6 +85,8 @@ MafiKO binds to loopback only. Do not expose the desktop server to the Internet 
 
 ## Optional integrations
 
+**Release protection:** the normal build minifies generated JavaScript, preserves finance/API fields, pins an exact public inventory and verifies bytes before serving. The mobile package includes a complete SHA-256 manifest and standalone verifier. See [Module 37](docs/MODULE-37-RELEASE-HARDENING.md). This is source hardening, not encryption or code signing.
+
 **Mobile PWA:** `npm run package:mobile`, then `npm run preview:mobile`. Deploy only the generated static public directory on a dedicated HTTPS origin. No automatic deployment or hosted finance API. See [mobile guide](docs/MODULE-23-MOBILE.md).
 
 **Supabase:** [configuration](docs/MODULE-27C-CLOUD-AUTH.md), [SQL migration](docs/MODULE-28C-POSTGRES-CLOUD.md), [session boundary](docs/MODULE-28D-CLOUD-ISOLATION.md), [manual sync](docs/MODULE-29C-MANUAL-SYNC.md), [conflict resolution](docs/MODULE-29D-CONFLICT-RESOLUTION.md). No project or billing configuration supplied. Cloud snapshots are limited to 4 MiB encrypted. No automatic background sync or automatic account linking. Live tests with synthetic accounts are required before real financial data.
@@ -120,6 +122,8 @@ npm run check:captcha
 npm run audit:deps
 npm run package:mobile
 npm run check:release-package
+npm run check:source-secrets
+npm run check:release-hardening
 ~~~
 
 CI also runs account/SQLite, session, mocked OAuth/sync/AI, disposable PostgreSQL RLS and real Chromium smoke tests. Windows launcher clean/cached builds and local contracts are included in the release candidate gate. The screenshots and static mobile package are generated from synthetic fixtures. A green CI run does not prove safety on real data or external provider acceptance.

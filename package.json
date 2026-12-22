@@ -26,7 +26,9 @@
     "check:ledger": "node scripts/ledger-smoke.mjs",
     "check:cloud-sync": "node scripts/cloud-sync-smoke.mjs",
     "check:runtime-version": "node scripts/check-runtime.mjs",
-    "check:release-package": "node scripts/check-release-package.mjs"
+    "check:release-package": "node scripts/check-release-package.mjs",
+    "check:source-secrets": "node scripts/secret-scan.mjs",
+    "check:release-hardening": "node scripts/release-hardening-smoke.mjs"
   },
   "repository": {
     "type": "git",
@@ -42,6 +44,7 @@
   "homepage": "https://github.com/ducanhlv142/MafiKO#readme",
   "devDependencies": {
     "fake-indexeddb": "^6.2.8",
+    "rolldown": "1.2.19",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
   },

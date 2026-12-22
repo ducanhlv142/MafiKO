@@ -22,6 +22,8 @@ jobs:
           cache: npm
       - run: npm run check:runtime-version
       - run: npm ci
+      - name: Tracked source leak gate
+        run: npm run check:source-secrets
       - run: npm run check
       - name: Local runtime security smoke
         run: npm run check:security
@@ -31,6 +33,8 @@ jobs:
         run: node scripts/package-mobile.mjs
       - name: Verify exact static release contents
         run: npm run check:release-package
+      - name: Release hardening and tamper smoke
+        run: npm run check:release-hardening
       - name: Local backend contract smoke
         run: npm run check:runtime
       - name: Local session security smoke
