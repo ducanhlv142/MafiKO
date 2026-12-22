@@ -53,7 +53,7 @@ async function launchChrome(){
     // Retry only process startup, never a failed assertion. Fresh profile per attempt.
     for(let attempt=1;attempt<=2;attempt++){
         const profile=await mkdtemp(join(tmpdir(),"mafiko-ui-"));
-        const child=spawn(process.env.CHROME_BIN||"google-chrome",["--headless=new","--no-sandbox","--disable-dev-shm-usage","--disable-background-networking","--no-first-run","--no-default-browser-check","--user-data-dir="+profile,"--remote-debugging-port=0","about:blank"],{stdio:["ignore","ignore","pipe"]});
+        const child=spawn(process.env.CHROME_BIN||"google-chrome",["--headless=new","--no-sandbox","--disable-dev-shm-usage","--disable-background-networking","--host-resolver-rules=MAP challenges.cloudflare.com ~NOTFOUND","--no-first-run","--no-default-browser-check","--user-data-dir="+profile,"--remote-debugging-port=0","about:blank"],{stdio:["ignore","ignore","pipe"]});
         let stderr="",spawnError;
         child.stderr.on("data",chunk=>{stderr=(stderr+chunk.toString()).slice(-16000);});
         child.on("error",e=>{spawnError=e;});
@@ -78,7 +78,7 @@ async function launchChrome(){
         }
     }
 }
-let instance,mobileServer;
+let instance,mobileServer,captchaServer;
 let ws,seq=0;const pending=new Map(),exceptions=[];
 try{
     instance=await launchChrome();
@@ -90,8 +90,8 @@ try{
         if(m.id){const cb=pending.get(m.id);if(cb){pending.delete(m.id);m.error?cb.reject(new Error(m.error.message)):cb.resolve(m.result);}}
         if(m.method==="Runtime.exceptionThrown")exceptions.push(m.params.exceptionDetails.exception?.description??m.params.exceptionDetails.text);
     });
-    const cdp=(method,params={})=>new Promise((resolve,reject)=>{
-        const id=++seq;pending.set(id,{resolve,reject});ws.send(JSON.stringify({id,method,params}));
+    const cdp=(method,params={},sessionId)=>new Promise((resolve,reject)=>{
+        const id=++seq;pending.set(id,{resolve,reject});ws.send(JSON.stringify({id,method,params,...(sessionId?{sessionId}:{})}));
     });
     async function js(expression){
         const r=await cdp("Runtime.evaluate",{expression,returnByValue:true,awaitPromise:true});
@@ -1021,8 +1021,62 @@ try{
     await viewport(1440,900);assert.equal(await js("getComputedStyle(document.querySelector('#mobile-tabs')).display"),"none");
     await writeFile("ui-smoke/mobile-evidence.json",JSON.stringify({narrowWidth:320,portraitWidth:390,landscapeWidth:844,allPagesNarrow:true,staticPackageOffline:true,encryptedTransfer:true,sourceBalance:890000,mobileBalance:889000,originIsolation:true,realDevice:false},null,2));
     console.log("Mobile package smoke PASS: 320/390px portrait, landscape, isolated origin, encrypted restore, offline expense, original ledger unchanged.");
+    // Real origin isolation + UI lifecycle; external widget and Siteverify are mocked, no provider traffic.
+    const captchaCalls=[];
+    captchaServer=createLocalServer({enableAccounts:true,accountOptions:{dir:join(identityDir,"captcha")},captchaOptions:{
+        config:{siteKey:"0xsyntheticBrowserSiteKey",secret:"0xsyntheticBrowserSecret"},
+        fetcher:async(url,options)=>{
+            assert.equal(url,"https://challenges.cloudflare.com/turnstile/v0/siteverify");
+            const token=options.body.get("response");captchaCalls.push(token);
+            return Response.json({success:token==="synthetic.register.valid",hostname:"localhost",action:"register",challenge_ts:new Date().toISOString()});
+        }
+    }});
+    captchaServer.listen(0,"127.0.0.1");await once(captchaServer,"listening");
+    const captchaOrigin="http://127.0.0.1:"+captchaServer.address().port,challengeOrigin="http://localhost:"+captchaServer.address().port;
+    await navigate("index.html",captchaOrigin);
+    await until(()=>js("!!document.querySelector('#identity-check')"),"CAPTCHA account panel missing");
+    await click("#identity-check");await until(()=>js("document.querySelector('#identity-status').dataset.state==='inactive'"),"CAPTCHA status missing");
+    await change("#identity-handle","captcha-test");await change("#identity-password","synthetic browser captcha password");
+    await js("window.confirm=()=>true;document.querySelector('#identity-register').click()");
+    await until(()=>js("!document.querySelector('#identity-captcha').hidden && !!document.querySelector('#identity-captcha iframe')"),"CAPTCHA iframe missing");
+    assert.equal(await js("document.querySelector('#identity-captcha iframe').getAttribute('sandbox')"),"allow-scripts allow-same-origin");
+    assert.equal(await js("document.querySelector('#identity-captcha iframe').src"),challengeOrigin+"/captcha/register/local");
+    await js(`window.dispatchEvent(new MessageEvent("message",{origin:${JSON.stringify(challengeOrigin)},source:window,data:{type:"mafiko-captcha-v1",action:"register",kind:"local",token:"synthetic.register.valid"}}))`);
+    assert.equal(await js("document.querySelector('#identity-captcha').hidden"),false,"Wrong message source accepted");
+    assert.equal(captchaCalls.length,0);
+    await click("#identity-captcha-cancel");
+    await until(()=>js("document.querySelector('#identity-status').dataset.state==='error' && document.querySelector('#identity-captcha').hidden"),"CAPTCHA cancel failed");
+    assert.equal(captchaCalls.length,0);
+    await change("#identity-password","synthetic browser captcha password");
+    await js("document.querySelector('#identity-register').click()");
+    const frameUrl=challengeOrigin+"/captcha/register/local";
+    // Evaluate in the actual isolated widget frame. Site isolation may put it in a separate CDP target.
+    const findFrame=(tree)=>tree?.frame?.url===frameUrl?tree.frame:tree?.childFrames?.map(findFrame).find(Boolean);
+    const child=await until(async()=>{
+        const {targetInfos}=await cdp("Target.getTargets");
+        const oop=targetInfos.find(t=>t.type==="iframe"&&t.url===frameUrl);
+        if(oop)return {target:oop.targetId};
+        const {frameTree}=await cdp("Page.getFrameTree");const frame=findFrame(frameTree);
+        if(frame)return {frame:frame.id};
+    },"Isolated CAPTCHA frame did not load");
+    let sessionId,contextId;
+    if(child.target){({sessionId}=await cdp("Target.attachToTarget",{targetId:child.target,flatten:true}));}
+    else {({executionContextId:contextId}=await cdp("Page.createIsolatedWorld",{frameId:child.frame,worldName:"captcha-smoke"}));}
+    const evaluateChild=async(expression)=>{
+        const result=await cdp("Runtime.evaluate",{expression,returnByValue:true,...(contextId===undefined?{}:{contextId})},sessionId);
+        if(result.exceptionDetails)throw Error(result.exceptionDetails.text);return result.result.value;
+    };
+    await until(()=>evaluateChild("document.readyState==='complete' && !!document.querySelector('#widget')"),"CAPTCHA document did not render");
+    assert.equal(await evaluateChild("(()=>{try{void parent.document.body;return false;}catch{return true;}})()"),true,"Widget accessed financial origin");
+    assert.equal(await js("(()=>{try{void document.querySelector('#identity-captcha iframe').contentWindow.document.body;return false;}catch{return true;}})()"),true);
+    await evaluateChild(`parent.postMessage({type:"mafiko-captcha-v1",action:"register",kind:"local",token:"synthetic.register.valid"},${JSON.stringify(captchaOrigin)});true`);
+    await until(()=>js("document.querySelector('#identity-status').dataset.state==='active'"),"Verified CAPTCHA register failed");
+    assert.deepEqual(captchaCalls,["synthetic.register.valid"]);
+    assert.equal(await js("document.querySelector('#identity-captcha').hidden"),true);
+    assert.equal(await js("document.querySelector('#identity-captcha iframe')"),null);
+    console.log("CAPTCHA browser smoke PASS: cross-origin isolation, wrong-source rejection, cancellation, verified authentication (mock).");
     assert.deepEqual(exceptions,[],"Uncaught browser exceptions");
     console.log("Browser smoke PASS: 12 pages at desktop and mobile, real account/expense, dashboard, navigation, search, themes and reduced motion.");
 }finally{
-    ws?.close();await stopChrome(instance);mobileServer?.close();await new Promise(r=>server.close(r));await rm(identityDir,{recursive:true,force:true});
+    ws?.close();await stopChrome(instance);mobileServer?.close();if(captchaServer)await new Promise(r=>captchaServer.close(r));await new Promise(r=>server.close(r));await rm(identityDir,{recursive:true,force:true});
 }

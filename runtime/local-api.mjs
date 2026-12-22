@@ -31,7 +31,7 @@ async function body(req,max=MAX_BODY){
     try{return JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(Buffer.concat(parts)));}
     catch{throw new ApiError(400,"INVALID_JSON");}
 }
-export async function handleLocalApi(req,res,url,canonical,sessions,ai,accounts,cloud,ledgers){
+export async function handleLocalApi(req,res,url,canonical,sessions,ai,accounts,cloud,ledgers,captcha){
     try{
         if(req.socket.remoteAddress!=="127.0.0.1"&&req.socket.remoteAddress!=="::ffff:127.0.0.1")rejectRequest(req,403,"LOOPBACK_REQUIRED");
         if(req.headers["x-mafiko-client"]!=="1"||req.headers["sec-fetch-site"]&&req.headers["sec-fetch-site"]!=="same-origin")rejectRequest(req,403,"CLIENT_REQUIRED");
@@ -48,7 +48,7 @@ export async function handleLocalApi(req,res,url,canonical,sessions,ai,accounts,
             if(path==="/api/v1/account/status"){
                 if(method!=="GET")rejectRequest(req,405,"METHOD_NOT_ALLOWED");
                 if(req.headers["transfer-encoding"]||Number(req.headers["content-length"]??0)!==0)rejectRequest(req,400,"BODY_NOT_ALLOWED");
-                return reply(res,200,{apiVersion:API_VERSION,session:accounts.status(id),ledgerMode:"browser-independent-of-account",providers:{local:true,google:!!cloud,email:!!cloud}});
+                return reply(res,200,{apiVersion:API_VERSION,session:accounts.status(id),ledgerMode:"browser-independent-of-account",providers:{local:true,google:!!cloud,email:!!cloud},captcha:captcha?.status()??{required:false,providerEmail:false}});
             }
             if(method!=="POST"||req.headers.origin!=="http://"+canonical)rejectRequest(req,403,"ORIGIN_REQUIRED");
             if(path==="/api/v1/account/automation/alerts"){
@@ -142,8 +142,28 @@ export async function handleLocalApi(req,res,url,canonical,sessions,ai,accounts,
                     return reply(res,200,{apiVersion:API_VERSION,cloud:await accounts.withCloudAccess(id,csrf,a=>cloud.sync.write(a,input,()=>ledgers.read(authorize,false)))});
                 rejectRequest(req,400,"INVALID_INPUT");
             }
-            const input=await body(req,2048);
+            const captchaAction={
+                "/api/v1/account/login":"login","/api/v1/account/register":"register",
+                "/api/v1/account/cloud/google":"google","/api/v1/account/cloud/email/send":"email_send",
+                "/api/v1/account/cloud/email/verify":"email_verify"
+            }[path];
+            const input=await body(req,captcha&&captchaAction?8192:2048);
             if(!input||typeof input!=="object"||Array.isArray(input))throw new ApiError(400,"INVALID_INPUT");
+            let providerCaptchaToken;
+            // Raw tokens are accepted only on the exact configured authentication routes.
+            if(captcha&&captchaAction){
+                const token=input.captchaToken,providerToken=input.providerCaptchaToken;
+                delete input.captchaToken;delete input.providerCaptchaToken;
+                if(providerToken!==undefined&&captchaAction!=="email_send")throw new ApiError(400,"INVALID_INPUT");
+                const keys=Object.keys(input),valid=captchaAction==="google"?keys.length===0:
+                    captchaAction==="email_send"?keys.length===1&&typeof input.email==="string":
+                    captchaAction==="email_verify"?keys.length===2&&typeof input.email==="string"&&typeof input.code==="string":
+                    keys.length===2&&typeof input.handle==="string"&&typeof input.password==="string";
+                if(!valid)throw new ApiError(400,"INVALID_INPUT");
+                if(path.startsWith("/api/v1/account/cloud/")&&(!cloud||accounts.status(id).active))throw new ApiError(cloud?409:404,cloud?"SIGN_OUT_FIRST":"CLOUD_DISABLED");
+                await captcha.verify(token,captchaAction);
+                if(captchaAction==="email_send")providerCaptchaToken=captcha.providerToken(providerToken,token);
+            }
             if(path.startsWith("/api/v1/account/cloud/")){
                 if(!cloud)rejectRequest(req,404,"CLOUD_DISABLED");
                 if(path==="/api/v1/account/cloud/probe"&&Object.keys(input).length===0){
@@ -157,7 +177,7 @@ export async function handleLocalApi(req,res,url,canonical,sessions,ai,accounts,
                     return reply(res,200,{apiVersion:API_VERSION,session:{active:false},authorizationUrl:attempt.url});
                 }
                 if(path==="/api/v1/account/cloud/email/send"&&Object.keys(input).length===1&&typeof input.email==="string"){
-                    await cloud.sendEmail(input.email);
+                    await cloud.sendEmail(input.email,providerCaptchaToken);
                     return reply(res,200,{apiVersion:API_VERSION,session:{active:false}});
                 }
                 if(path==="/api/v1/account/cloud/email/verify"&&Object.keys(input).length===2&&typeof input.email==="string"&&typeof input.code==="string"){

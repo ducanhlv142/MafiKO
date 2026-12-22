@@ -43,6 +43,8 @@ jobs:
         run: npm run check:accounts
       - name: Cloud identity contract (mock only)
         run: npm run check:cloud-auth
+      - name: Turnstile and Supabase CAPTCHA contract (mock only)
+        run: npm run check:captcha
       - name: Account-bound SQLite finance smoke
         run: npm run check:ledger
       - name: Encrypted multi-device sync (mock provider)
@@ -119,6 +121,8 @@ jobs:
           npm run check:runtime
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           npm run check:accounts
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm run check:captcha
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           npm run check:ledger
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

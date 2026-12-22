@@ -95,7 +95,7 @@ export function createCloudAuth({config,fetcher=fetch,now=Date.now}){
             if(params.has("error")||params.getAll("code").length!==1||!code||code.length>4096)throw new AccountError(401,"CLOUD_AUTH_FAILED");
             return limited(async()=>verified(await request("/token?grant_type=pkce",{input:{auth_code:code,code_verifier:f.verifier}})));
         },
-        sendEmail(email){return limited(async()=>{await request("/otp",{input:{email:emailAddress(email),create_user:true}});});},
+        sendEmail(email,captchaToken){return limited(async()=>{await request("/otp",{input:{email:emailAddress(email),create_user:true,...(captchaToken?{gotrue_meta_security:{captcha_token:captchaToken}}:{})}});});},
         verifyEmail(email,code){return limited(async()=>{
             if(typeof code!=="string"||!/^\d{6,10}$/.test(code))throw new AccountError(400,"INVALID_CODE");
             return verified(await request("/verify",{input:{email:emailAddress(email),token:code,type:"email"}}));
