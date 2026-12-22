@@ -9,6 +9,22 @@
 <section id="cloud-mfa" hidden aria-labelledby="cloud-mfa-title">
 <h2 id="cloud-mfa-title">Google Authenticator · 2FA</h2>
 <p id="cloud-mfa-hint"></p>
+<div id="cloud-mfa-devices" hidden>
+<label for="cloud-mfa-device-name">Tên thiết bị mới / New authenticator name</label>
+<input id="cloud-mfa-device-name" type="text" maxlength="48" placeholder="Backup phone">
+<div id="cloud-mfa-proof-controls" hidden>
+<label for="cloud-mfa-proof-factor">Thiết bị còn hoạt động / Working authenticator</label>
+<select id="cloud-mfa-proof-factor"></select>
+<label for="cloud-mfa-proof-code">Mã mới 6 số / Fresh six-digit code</label>
+<input id="cloud-mfa-proof-code" type="password" inputmode="numeric" autocomplete="one-time-code" maxlength="6">
+</div>
+<div id="cloud-mfa-remove-controls" hidden>
+<label for="cloud-mfa-remove-factor">Thiết bị mất / Lost authenticator</label>
+<select id="cloud-mfa-remove-factor"></select>
+<button id="cloud-mfa-remove" type="button">Gỡ thiết bị mất / Remove lost device</button>
+</div>
+<button id="cloud-mfa-refresh" type="button">Làm mới danh sách / Refresh devices</button>
+</div>
 <button id="cloud-mfa-start" type="button">Thiết lập Authenticator / Set up Authenticator</button>
 <select id="cloud-mfa-factor" aria-label="Thiết bị xác thực / Authenticator"></select>
 <code id="cloud-mfa-key" style="overflow-wrap:anywhere;user-select:all"></code>

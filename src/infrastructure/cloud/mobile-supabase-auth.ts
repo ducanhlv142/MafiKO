@@ -1,4 +1,4 @@
-import type { MobileCredential } from "../../application/mobile-auth-controller.js";
+import type { MobileCredential, MfaSetupInput, MfaRemovalInput, MfaRemovalResult } from "../../application/mobile-auth-controller.js";
 const uuid=(value:unknown):value is string=>typeof value==="string"&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(value);
 // Mobile provider transport; callers must consume a correlated single-use callback first.
 export interface MobileCloudConfig { url: string; key: string }
@@ -33,6 +33,7 @@ export class MobileSupabaseAuth {
             redirect: "error", cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer"
         });
         if (!response.ok) { await response.body?.cancel(); throw Error("Cloud authentication failed"); }
+        if(response.status===204)return {};
         const reader = response.body?.getReader();
         if (!reader) throw Error("Empty authentication response");
         const decoder = new TextDecoder("utf-8",{fatal:true});
@@ -68,7 +69,7 @@ export class MobileSupabaseAuth {
             if(claims?.sub!==user.id||claims.iss!==this.origin+"/auth/v1"||!Number.isFinite(claims.exp)||claims.exp*1000<=this.now()||!["aal1","aal2",undefined].includes(claims.aal))throw Error("Invalid verified token claims");
             if(claims.aal==="aal2")aal="aal2";
         }
-        return {aal,enrolled:enrolled.length>0,factors:enrolled.filter(f=>f.factor_type==="totp").map(f=>({id:f.id,label:typeof f.friendly_name==="string"?f.friendly_name.slice(0,100):"Authenticator"}))};
+        return {aal,enrolled:enrolled.length>0,total:raw.length,factors:enrolled.filter(f=>f.factor_type==="totp").map(f=>({id:f.id,label:typeof f.friendly_name==="string"?f.friendly_name.slice(0,100):"Authenticator"}))};
     }
     private async verified(tokens:Record<string,unknown>,started:number,signal:AbortSignal):Promise<MobileCredential>{
         const access=tokens.access_token, lifetime=tokens.expires_in;
@@ -95,15 +96,54 @@ export class MobileSupabaseAuth {
         const {mfa}=await this.current(credential,signal);
         if(mfa.enrolled&&mfa.aal!=="aal2")throw Error("Second factor required");
     }
-    async enrollMfa(credential:MobileCredential,signal:AbortSignal){
-        if((await this.current(credential,signal)).mfa.enrolled)throw Error("Already enrolled");
-        const result=await this.request("/factors",signal,{factor_type:"totp",issuer:"MafiKO"},credential.accessToken);
+    async listMfa(credential:MobileCredential,signal:AbortSignal){
+        const {mfa}=await this.current(credential,signal);
+        if(mfa.enrolled&&mfa.aal!=="aal2")throw Error("Second factor required");
+        return mfa;
+    }
+    private assertProof(mfa:NonNullable<MobileCredential["mfa"]>,proofId:unknown){
+        if(mfa.aal!=="aal2"||!uuid(proofId)||!mfa.factors.some(f=>f.id===proofId))throw Error("Authenticator proof required");
+    }
+    private assertRemoval(mfa:NonNullable<MobileCredential["mfa"]>,input:MfaRemovalInput){
+        this.assertProof(mfa,input.proofFactorId);
+        if(mfa.factors.length<2||!uuid(input.factorId)||input.factorId===input.proofFactorId||!mfa.factors.some(f=>f.id===input.factorId))throw Error("A different verified authenticator is required");
+    }
+    async enrollMfa(credential:MobileCredential,signal:AbortSignal,input:MfaSetupInput={}){
+        const name=input.name===undefined?"MafiKO":input.name.trim();
+        if(!name||name.length>48||/[\x00-\x1f\x7f]/.test(name))throw Error("Invalid authenticator name");
+        const mfa=await this.listMfa(credential,signal);
+        if((mfa.total??0)>=10)throw Error("Authenticator limit reached");
+        let upgrade:MobileCredential|undefined;
+        if(mfa.enrolled){
+            this.assertProof(mfa,input.proofFactorId);
+            if(!input.proofFactorId||!input.code)throw Error("Authenticator proof required");
+            upgrade=await this.verifyMfa(credential,input.proofFactorId,input.code,signal);
+            const current=await this.listMfa(upgrade,signal);
+            this.assertProof(current,input.proofFactorId);
+            if((current.total??0)>=10)throw Error("Authenticator limit reached");
+        }else if(input.proofFactorId!==undefined||input.code!==undefined)throw Error("Invalid setup");
+        const result=await this.request("/factors",signal,{factor_type:"totp",issuer:"MafiKO",friendly_name:name},upgrade?.accessToken??credential.accessToken);
         const secret=(result.totp as Record<string,unknown>|undefined)?.secret;
         if(!uuid(result.id)||typeof secret!=="string"||! /^[A-Z2-7]{16,128}$/.test(secret))throw Error("Invalid setup");
-        return {id:result.id,setupKey:secret};
+        return {id:result.id,setupKey:secret,...(upgrade?{upgrade}:{})};
+    }
+    async removeMfa(credential:MobileCredential,input:MfaRemovalInput,signal:AbortSignal):Promise<MfaRemovalResult>{
+        this.assertRemoval(await this.listMfa(credential,signal),input);
+        const upgraded=await this.verifyMfa(credential,input.proofFactorId,input.code,signal);
+        this.assertRemoval(await this.listMfa(upgraded,signal),input);
+        signal.throwIfAborted();
+        try{
+            const result=await this.request("/factors/"+input.factorId,signal,undefined,upgraded.accessToken,"DELETE");
+            if(result.id!==input.factorId)throw Error("Unconfirmed removal");
+        }catch{return {removed:false,sessionsRevoked:false};}
+        try{
+            await this.request("/logout?scope=global",signal,undefined,upgraded.accessToken,"POST");
+            return {removed:true,sessionsRevoked:true};
+        }catch{return {removed:true,sessionsRevoked:false};}
     }
     async cancelMfa(credential:MobileCredential,id:string,signal:AbortSignal){
-        const {user}=await this.current(credential,signal);
+        const {user,mfa}=await this.current(credential,signal);
+        if(mfa.enrolled&&mfa.aal!=="aal2")throw Error("Second factor required");
         if(!uuid(id)||!Array.isArray(user.factors)||!user.factors.some(f=>f.id===id&&f.status==="unverified"))throw Error("Invalid factor");
         await this.request("/factors/"+id,signal,undefined,credential.accessToken,"DELETE");
     }

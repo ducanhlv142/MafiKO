@@ -9,7 +9,8 @@ import {resolve,extname,sep,join} from "node:path";
 import {once} from "node:events";
 const identityDir=await mkdtemp(join(tmpdir(),"mafiko-browser-identity-"));
 const mockCloudConfig={url:"https://abcdefghijklmnopqrst.supabase.co",key:"sb_publishable_synthetic_mock"};
-let mockCloudRow,mockCloudFactor;
+let mockCloudRow,mockCloudFactors=[];
+const backupBrowserFactor="dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 const browserFactorId="bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",browserChallenge="cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 const browserAal2=()=>"e30."+Buffer.from(JSON.stringify({sub:"12345678-1234-4234-8234-123456789abc",iss:mockCloudConfig.url+"/auth/v1",aal:"aal2",exp:Math.floor(Date.now()/1000)+600})).toString("base64url")+".synthetic";
 const mockCloud=async(url,options)=>{
@@ -25,21 +26,27 @@ const mockCloud=async(url,options)=>{
     assert.ok(url.startsWith(mockCloudConfig.url+"/auth/v1/"));
     if(url.endsWith("/otp"))return Response.json({});
     if(url.endsWith("/factors")){
-        mockCloudFactor={id:browserFactorId,factor_type:"totp",status:"unverified"};
-        return Response.json({id:browserFactorId,totp:{secret:"JBSWY3DPEHPK3PXP"}});
+        const {friendly_name}=JSON.parse(options.body),id=mockCloudFactors.length?backupBrowserFactor:browserFactorId;
+        mockCloudFactors.push({id,factor_type:"totp",status:"unverified",friendly_name});
+        return Response.json({id,totp:{secret:"JBSWY3DPEHPK3PXP"}});
     }
     if(url.endsWith("/challenge"))return Response.json({id:browserChallenge});
-    if(url.endsWith("/factors/"+browserFactorId+"/verify")){
-        const input=JSON.parse(options.body);assert.equal(input.challenge_id,browserChallenge);
-        if(input.code!=="123456")return Response.json({}, {status:400});
-        mockCloudFactor.status="verified";
+    if(url.endsWith("/factors/"+browserFactorId+"/verify")||url.endsWith("/factors/"+backupBrowserFactor+"/verify")){
+        const input=JSON.parse(options.body),id=url.split("/").at(-2);assert.equal(input.challenge_id,browserChallenge);
+        const factor=mockCloudFactors.find(f=>f.id===id);
+        if(!factor||input.code!==(id===browserFactorId?"123456":"654321"))return Response.json({}, {status:400});
+        factor.status="verified";
         return Response.json({access_token:browserAal2(),token_type:"bearer",expires_in:600});
     }
+    if(url.endsWith("/factors/"+browserFactorId)&&options.method==="DELETE"){
+        mockCloudFactors=mockCloudFactors.filter(f=>f.id!==browserFactorId);return Response.json({id:browserFactorId});
+    }
+    if(url.endsWith("/logout?scope=global"))return new Response(null,{status:204});
     if(url.endsWith("/verify")){
         assert.deepEqual(JSON.parse(options.body),{email:"smoke@example.test",token:"123456",type:"email"});
         return Response.json({access_token:"synthetic-browser-token",token_type:"bearer",expires_in:600});
     }
-    if(url.endsWith("/user"))return Response.json({id:"12345678-1234-4234-8234-123456789abc",email:"smoke@example.test",email_confirmed_at:"2026-01-01",is_anonymous:false,app_metadata:{provider:"email"},factors:mockCloudFactor?[mockCloudFactor]:[]});
+    if(url.endsWith("/user"))return Response.json({id:"12345678-1234-4234-8234-123456789abc",email:"smoke@example.test",email_confirmed_at:"2026-01-01",is_anonymous:false,app_metadata:{provider:"email"},factors:mockCloudFactors});
     throw Error("Unexpected mock cloud request");
 };
 const server=createLocalServer({enableAccounts:true,accountOptions:{dir:identityDir},enableLedger:true,ledgerOptions:{dir:join(identityDir,"finance")},cloudOptions:{config:mockCloudConfig,fetcher:mockCloud}});
@@ -323,7 +330,7 @@ try{
     await js("window.confirm=()=>true;document.querySelector('#identity-cloud-mfa-start').click()");
     await until(()=>js("document.querySelector('#identity-cloud-mfa code').textContent==='JBSWY3DPEHPK3PXP'"),"Cloud MFA setup key unavailable");
     await change("#identity-cloud-mfa-code","123456");await click("#identity-cloud-mfa-confirm");
-    await until(()=>js("document.querySelector('#identity-cloud-mfa-start').hidden && !document.querySelector('#identity-cloud-mfa code').textContent && document.querySelector('#identity-status').dataset.state==='active'"),"Cloud MFA setup did not confirm");
+    await until(()=>js("!document.querySelector('#identity-cloud-mfa-start').hidden && document.querySelector('#identity-cloud-device-proof').options.length===1 && !document.querySelector('#identity-cloud-mfa code').textContent && document.querySelector('#identity-status').dataset.state==='active'"),"Cloud MFA setup did not confirm");
     await click("#identity-logout");
     await until(()=>js("document.querySelector('#identity-status').dataset.state==='inactive'"),"Cloud MFA logout failed");
     await click("#identity-email");await change("#identity-cloud-email","smoke@example.test");await change("#identity-cloud-code","123456");await click("#identity-verify-code");
@@ -336,7 +343,28 @@ try{
     await until(()=>js("document.querySelector('#identity-status').dataset.state==='active'"),"Cloud MFA challenge failed");
     await click("#identity-logout");
     await until(()=>js("document.querySelector('#identity-status').dataset.state==='inactive'"),"Cloud MFA final logout failed");
-    console.log("Cloud MFA UI smoke PASS: enrollment, inactive pending session, wrong code and AAL2 login.");
+    // Return with the primary authenticator, enroll a named backup using
+    // a fresh primary code, then recover through the backup and remove primary.
+    await click("#identity-email");await change("#identity-cloud-email","smoke@example.test");await change("#identity-cloud-code","123456");await click("#identity-verify-code");
+    await until(()=>js("!document.querySelector('#identity-cloud-mfa-confirm').hidden"),"Recovery login challenge missing");
+    await change("#identity-cloud-mfa-code","123456");await click("#identity-cloud-mfa-confirm");
+    await until(()=>js("document.querySelector('#identity-status').dataset.state==='active'"),"Recovery primary login failed");
+    await change("#identity-cloud-device-name","Backup phone");await change("#identity-cloud-device-code","123456");
+    await click("#identity-cloud-mfa-start");
+    await until(()=>js("document.querySelector('#identity-cloud-mfa code').textContent==='JBSWY3DPEHPK3PXP'"),"Backup setup key unavailable");
+    await change("#identity-cloud-mfa-code","654321");await click("#identity-cloud-mfa-confirm");
+    await until(()=>js("document.querySelector('#identity-cloud-device-proof').options.length===2 && !document.querySelector('#identity-cloud-mfa code').textContent"),"Backup enrollment not reflected");
+    await click("#identity-logout");await until(()=>js("document.querySelector('#identity-status').dataset.state==='inactive'"),"Backup logout failed");
+    await click("#identity-email");await change("#identity-cloud-email","smoke@example.test");await change("#identity-cloud-code","123456");await click("#identity-verify-code");
+    await until(()=>js("Array.from(document.querySelector('#identity-cloud-mfa select[aria-label]').options).length===2"),"Backup login factors missing");
+    await js(`document.querySelector('#identity-cloud-mfa select[aria-label]').value="${backupBrowserFactor}"`);
+    await change("#identity-cloud-mfa-code","654321");await click("#identity-cloud-mfa-confirm");
+    await until(()=>js("document.querySelector('#identity-status').dataset.state==='active'"),"Backup sign in failed");
+    await change("#identity-cloud-device-proof",backupBrowserFactor);await change("#identity-cloud-device-target",browserFactorId);
+    await change("#identity-cloud-device-code","654321");await click("#identity-cloud-device-remove");
+    await until(()=>js("document.querySelector('#identity-status').textContent.includes('Device removed and sessions revoked')"),"Remove lost device failed");
+    assert.deepEqual(mockCloudFactors.map(f=>f.id),[backupBrowserFactor]);
+    console.log("Cloud MFA UI smoke PASS: enrollment, inactive pending session, wrong code, backup enrollment/sign-in and lost device removal.");
     await screenshot("dashboard-empty");
     await navigate("account-demo.html");
     await until(()=>js("!document.querySelector('#save').disabled"),"Account form not ready");

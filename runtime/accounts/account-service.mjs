@@ -19,7 +19,7 @@ export function setAccountCookie(value){
 }
 export function createAccountService({dir=join(homedir(),".mafiko","accounts"),now=Date.now}={}){
     let store,identityDb,closed=false,inFlight=0,attempts=[];
-    const sessions=new Map();
+    const sessions=new Map(),mfaOwners=new Set();
     function clearEnrollment(s){s.mfaPending?.secret.fill(0);delete s.mfaPending;s.mfaEpoch=(s.mfaEpoch??0)+1;}
     function drop(key){const s=sessions.get(key);if(s){sessions.delete(key);clearEnrollment(s);s.vaultKey?.fill(0);delete s.vaultKey;s.cloud?.controller.abort();if(s.cloud)s.cloud.accessToken=undefined;}}
     const prune=()=>{const time=now();for(const [id,s] of sessions)if(s.expiresAt<=time||s.lastUsedAt+IDLE<=time||s.user.provider==="local"&&identityDb?.credentialStamp(s.user.id)!==s.credentialStamp)drop(id);};
@@ -30,7 +30,7 @@ export function createAccountService({dir=join(homedir(),".mafiko","accounts"),n
         if(session?.user.provider==="local"&&identityDb?.credentialStamp(session.user.id)!==session.credentialStamp){drop(key);return undefined;}
         return session;
     };
-    const view=s=>s?.cloud?.pending?{active:false,mfaRequired:true,csrf:s.csrf,factors:s.cloud.mfa.factors,expiresAt:s.expiresAt}:s?{active:true,user:{...s.user},csrf:s.csrf,expiresAt:s.expiresAt,idleExpiresAt:Math.min(s.expiresAt,s.lastUsedAt+IDLE)}:{active:false};
+    const view=s=>s?.cloud?.pending?{active:false,mfaRequired:true,csrf:s.csrf,factors:s.cloud.mfa.factors,expiresAt:s.expiresAt}:s?{active:true,user:{...s.user},csrf:s.csrf,expiresAt:s.expiresAt,...(s.cloud?.mfa?{factors:s.cloud.mfa.factors,mfaSetupPending:!!s.cloud.enrollment}:{}),idleExpiresAt:Math.min(s.expiresAt,s.lastUsedAt+IDLE)}:{active:false};
     function create(user,previous,lifetime=LIFETIME,accessToken,mfa){
         prune();
         if(valid(previous))drop(hash(previous));
@@ -80,12 +80,14 @@ export function createAccountService({dir=join(homedir(),".mafiko","accounts"),n
     async function cloudMfaOperation(id,csrf,operation){
         const session=authorize(id,csrf,true),cloud=session.cloud;
         if(!cloud?.accessToken||!cloud.mfa)throw new AccountError(403,"CLOUD_REAUTH_REQUIRED");
-        if(cloud.busy)throw new AccountError(429,"TRY_LATER");
+        const owner=ownerKey(session.user);
+        if(cloud.busy||mfaOwners.has(owner))throw new AccountError(429,"TRY_LATER");
+        mfaOwners.add(owner);
         const assertCurrent=()=>{assertCurrentSession();};
         function assertCurrentSession(){if(get(id)!==session||cloud.controller.signal.aborted)throw new AccountError(401,"ACCOUNT_REQUIRED");}
         cloud.busy=true;
         try{return await operation(session,cloud,{issuer:session.user.issuer,subject:session.user.id,accessToken:cloud.accessToken,signal:cloud.controller.signal,assertCurrent});}
-        finally{cloud.busy=false;}
+        finally{cloud.busy=false;mfaOwners.delete(owner);}
     }
     return {
         async verifyCloudAccount(id,csrf,provider){
@@ -95,13 +97,20 @@ export function createAccountService({dir=join(homedir(),".mafiko","accounts"),n
                 await this.withCloudAccess(id,csrf,a=>provider.verifyCurrent(a));
             }
         },
-        async cloudMfaStart(id,csrf,provider){
+        async cloudMfaStart(id,csrf,provider,input={}){
             return cloudMfaOperation(id,csrf,async(s,c,a)=>{
-                if(c.pending||c.mfa.enrolled)throw new AccountError(403,"CLOUD_MFA_REQUIRED");
+                if(c.pending)throw new AccountError(403,"CLOUD_MFA_REQUIRED");
                 if(c.enrollment)throw new AccountError(409,"MFA_SETUP_IN_PROGRESS");
-                const result=await provider.enrollMfa(a);a.assertCurrent();
-                c.enrollment={id:result.id,expiresAt:now()+300000,attempts:0};
-                return {session:view(s),enrollment:{...result,expiresAt:c.enrollment.expiresAt}};
+                const {id:factorId,setupKey,upgrade}=await provider.enrollMfa(a,input);a.assertCurrent();
+                let current=s,sessionId;
+                if(upgrade){
+                    // New bearer remains server-only; rotate CSRF/cookie before
+                    // attaching the enrollment to the upgraded session.
+                    const created=create({...upgrade.user,mfaEnabled:true},id,upgrade.lifetime,upgrade.accessToken,upgrade.mfa);
+                    current=get(created.id);sessionId=created.id;
+                }
+                current.cloud.enrollment={id:factorId,expiresAt:now()+300000,attempts:0};
+                return {id:sessionId,session:view(current),enrollment:{id:factorId,setupKey,expiresAt:current.cloud.enrollment.expiresAt}};
             });
         },
         async cloudMfaCancel(id,csrf,provider){
@@ -118,10 +127,30 @@ export function createAccountService({dir=join(homedir(),".mafiko","accounts"),n
                     const e=c.enrollment;
                     if(!e||e.id!==input.factorId||e.expiresAt<=now()||e.attempts>=5)throw new AccountError(409,"MFA_SETUP_EXPIRED");
                     e.attempts++;
+                    await provider.verifyCurrent(a);
                 }
                 const result=await provider.verifyMfa(a,input.factorId,input.code);a.assertCurrent();
                 if(c.pending)drop(hash(id));else revokeOwner(s.user);
                 return create({...result.user,mfaEnabled:true},undefined,result.lifetime,result.accessToken,result.mfa);
+            });
+        },
+        async cloudMfaDevices(id,csrf,provider){
+            return cloudMfaOperation(id,csrf,async(s,c,a)=>{
+                if(c.pending)throw new AccountError(403,"CLOUD_MFA_REQUIRED");
+                c.mfa=await provider.verifyCurrent(a);a.assertCurrent();
+                s.user.mfaEnabled=c.mfa.enrolled;
+                return view(s);
+            });
+        },
+        async cloudMfaRemove(id,csrf,input,provider){
+            return cloudMfaOperation(id,csrf,async(s,c,a)=>{
+                if(c.pending||c.mfa.aal!=="aal2")throw new AccountError(403,"CLOUD_MFA_REQUIRED");
+                if(c.enrollment)throw new AccountError(409,"MFA_SETUP_IN_PROGRESS");
+                const result=await provider.removeMfa(a,input);
+                // Even if provider deletion was ambiguous, close local sessions;
+                // require a fresh login to determine the actual provider state.
+                revokeOwner(s.user);
+                return {...result,session:{active:false}};
             });
         },
         status:id=>view(get(id)),
