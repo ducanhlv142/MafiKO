@@ -1,4 +1,5 @@
 const shapes:Record<string,readonly string[]>={
+    appearance:["M12 3a9 9 0 1 0 0 18h1.5a1.5 1.5 0 0 0 1.1-2.5A1.5 1.5 0 0 1 15.7 16H18a3 3 0 0 0 3-3 9 9 0 0 0-9-10z","M7.5 10h.01M10 6.5h.01M15 7.5h.01M18 11h.01"],
     dashboard:["M3 3h7v7H3z","M14 3h7v7h-7z","M3 14h7v7H3z","M14 14h7v7h-7z"],
     wallet:["M20 8V5H5a2 2 0 0 0 0 4h15v11H5a2 2 0 0 1-2-2V7","M20 12h-5a2 2 0 0 0 0 4h5"],
     arrows:["M4 7h15l-4-4","M19 7l-4 4","M20 17H5l4-4","M5 17l4 4"],

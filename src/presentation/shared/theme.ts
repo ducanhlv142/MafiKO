@@ -15,3 +15,25 @@ export function saveTheme(preference: ThemePreference): void {
     applyTheme(preference);
     try { globalThis.localStorage?.setItem(THEME_KEY, preference); } catch { /* session-only appearance */ }
 }
+
+export const SEASON_KEY = "mafiko.preferences.season";
+export type SeasonPreference = "auto" | "classic" | "christmas";
+export function normalizeSeason(value: unknown): SeasonPreference {
+    return value === "classic" || value === "christmas" ? value : "auto";
+}
+export function readSeason(): SeasonPreference {
+    try { return normalizeSeason(globalThis.localStorage?.getItem(SEASON_KEY)); }
+    catch { return "auto"; }
+}
+export function effectiveSeason(preference: SeasonPreference, date = new Date()): "classic" | "christmas" {
+    if (preference !== "auto") return preference;
+    return date.getMonth() === 11 && date.getDate() >= 15 && date.getDate() <= 26 ? "christmas" : "classic";
+}
+export function applySeason(preference: SeasonPreference, root: HTMLElement = document.documentElement, date = new Date()): void {
+    if (effectiveSeason(preference, date) === "christmas") root.dataset.season = "christmas";
+    else delete root.dataset.season;
+}
+export function saveSeason(preference: SeasonPreference): void {
+    applySeason(preference);
+    try { globalThis.localStorage?.setItem(SEASON_KEY, preference); } catch { /* session-only appearance */ }
+}

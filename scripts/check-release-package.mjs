@@ -25,7 +25,7 @@ assert.equal(info.protection.sourceMaps,false);assert.equal(info.protection.prop
 assert.equal(info.onlyStaticAssets,true);
 const extra=["/sw.js","/offline-repair.html","/offline-repair.js","/_headers","/_redirects"];
 const expected=new Set([...Object.keys(assets),...extra]);
-const publicPattern=/^\/(?:[a-z-]+\.html|[a-z-]+\.css|[a-z-]+\.js|manifest\.webmanifest|assets\/[a-z-]+\.svg|dist-web\/[a-zA-Z0-9_/-]+\.js|dist-web\/pwa\/icon-(?:192|512|maskable)\.png|_headers|_redirects)$/;
+const publicPattern=/^\/(?:[a-z-]+\.html|[a-z-]+\.css|[a-z-]+\.js|manifest\.webmanifest|assets\/[a-z-]+\.svg|assets\/christmas-banner\.webp|dist-web\/[a-zA-Z0-9_/-]+\.js|dist-web\/pwa\/icon-(?:192|512|maskable)\.png|_headers|_redirects)$/;
 const seen=new Set();let bytes=0;
 async function walk(dir,prefix=""){
     for(const name of await readdir(dir)){
@@ -34,7 +34,7 @@ async function walk(dir,prefix=""){
         if(stat.isDirectory()){await walk(path,relative);continue;}
         assert.ok(stat.isFile()&&expected.has(relative)&&(publicPattern.test(relative)||isKuvkoPublicAsset(relative.slice(1))||relative==="/dist-web/vendor/exceljs.min.js")&&!relative.includes(".."),"Unexpected release file: "+relative);
         const content=await readFile(path);bytes+=content.length;seen.add(relative);
-        if(!relative.endsWith(".png"))assertNoSecrets(relative,content.toString("utf8"),{publicAsset:true});
+        if(!relative.endsWith(".png") && !relative.endsWith(".webp"))assertNoSecrets(relative,content.toString("utf8"),{publicAsset:true});
         if(Object.hasOwn(assets,relative))assert.equal(createHash("sha256").update(content).digest("hex"),assets[relative],"Digest mismatch: "+relative);
     }
 }

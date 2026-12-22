@@ -97,3 +97,41 @@
   #dashboard #worth .metric:first-child{min-height:132px}
   #dashboard #period .metric{padding:12px}
 }
+
+/* Financial overview first, with data-source context always visible. */
+#dashboard .dash-header{padding:20px 22px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);box-shadow:var(--shadow);align-items:center}
+#dashboard .dash-header h1{letter-spacing:-.045em}
+#dashboard .dash-header .season-greeting{display:none}
+:root[data-season="christmas"] #dashboard .dash-header{
+  min-height:138px;color:#fffdf5;border-color:#244735;
+  background:linear-gradient(90deg,#112d25 0%,#112d25ee 42%,#112d2510 100%),url("/assets/christmas-banner.webp") right center/cover;
+}
+:root[data-season="christmas"] #dashboard .dash-header .season-greeting{display:block;margin:0 0 6px;font-size:12px;font-weight:750;letter-spacing:.075em;color:#f1d194}
+:root[data-season="christmas"] #dashboard .dash-header .muted{color:#e1eee4}
+:root[data-season="christmas"] #dashboard .dash-header button{color:#fffdf5;background:#244735;border-color:#b1c8b5}
+:root[data-season="christmas"] #dashboard .dash-header button:hover{background:#315642}
+:root[data-season="christmas"] #dashboard .dash-header button:focus-visible{outline-color:#f1d194}
+:root[data-season="christmas"] #worth .metric:first-child{background:linear-gradient(125deg,#176448,#12372c)}
+.dashboard-context{display:flex;gap:14px;align-items:center;justify-content:space-between;padding:10px 15px;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
+.dashboard-context #workspace-mode{margin:0;padding:0;border:0;background:none;box-shadow:none;font-size:12px;min-width:0;flex:1}
+.dashboard-context #workspace-mode strong{font-weight:700;color:var(--ink)}
+.dashboard-context #workspace-mode p{margin:2px 0;color:var(--muted)}
+.dashboard-context #workspace-mode a,.dashboard-context-links a{font-size:12px;font-weight:650}
+.dashboard-context-links{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+#dashboard #identity-panel{scroll-margin-top:12px}
+#dashboard #identity-panel h2:first-child{margin-top:0}
+#dashboard #identity-panel{margin:10px 0}
+@media(max-width:600px){
+  #dashboard .dash-header{padding:15px;gap:8px;align-items:center}
+  :root[data-season="christmas"] #dashboard .dash-header{min-height:124px;background-position:70% center;background-image:linear-gradient(90deg,#112d25 0%,#112d25dc 65%,#112d2560 100%),url("/assets/christmas-banner.webp")}
+  #dashboard .dash-header h1{font-size:24px}
+  #dashboard .dash-header .muted{font-size:12px}
+  #dashboard .refresh-control{margin:0;min-height:44px;min-width:44px;justify-content:center}
+  .dashboard-context{display:grid;gap:5px;padding:9px 12px}
+  .dashboard-context-links{gap:14px}
+  /* Date controls need their full localized text plus the native calendar affordance. */
+  #dashboard #filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  #dashboard #filters label{min-width:0;width:100%;max-width:none}
+  #dashboard #filters label:has(#month){grid-column:1/-1}
+  #dashboard #filters select,#dashboard #filters input{min-height:44px}
+}

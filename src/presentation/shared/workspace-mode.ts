@@ -12,5 +12,7 @@ export function mountWorkspaceMode(language:"vi"|"en",shared:boolean){
     const info=document.createElement("p");info.textContent=shared?say("Không dùng sổ riêng để thay thế khi phiên hết hạn hoặc server mất kết nối. Chưa đồng bộ cloud.","No browser-ledger fallback on session expiry or server outage. No cloud sync."):say("Sổ này độc lập với sổ chung. Các thao tác ở đây không cập nhật SQLite.","This ledger is independent of the shared ledger. Edits here do not update SQLite.");
     const link=document.createElement("a");link.id="workspace-switch";link.href=workspaceHref(location.pathname+location.search,!shared);link.textContent=shared?say("Chuyển rõ ràng về sổ riêng trình duyệt","Explicitly switch to browser ledger"):say("Mở sổ chung theo tài khoản","Open account-bound shared workspace");
     if(!shared&&(location.protocol!=="http:"||location.hostname!=="127.0.0.1"))link.hidden=true;
-    bar.append(title,info,link);main.prepend(bar);
+    bar.append(title,info,link);
+    const context = !shared && main.querySelector(".dashboard-context");
+    if (context) context.prepend(bar); else main.prepend(bar);
 }

@@ -3,6 +3,7 @@ import type { Language } from "./localization";
 
 // Only static authored DOM is translated, before any business controller reads records.
 const english: Readonly<Record<string,string>> = {
+    "Tài khoản MafiKO": "MafiKO account",
     "Tài khoản của tôi": "My accounts",
     "Quản lý ví tiền, ngân hàng và thẻ tín dụng tại một nơi.": "Manage cash, bank accounts and credit cards in one place.",
     "Tài khoản hiện có": "Existing accounts",
