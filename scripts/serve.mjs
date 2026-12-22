@@ -3,19 +3,16 @@ import {createLedgerService} from "../runtime/finance/ledger-store.mjs";
 import {cloudConfig,createCloudAuth,flowCookie} from "../runtime/accounts/cloud-auth.mjs";
 import {createAccountService} from "../runtime/accounts/account-service.mjs";
 import {createInteractiveAi} from "../runtime/ai-interactive.mjs";
-import {sourcePath} from "./frontend-layout.mjs";
-import {isKuvkoPublicAsset} from "./kuvko-brand.mjs";
+import {loadAssetManifest,pathForAsset,readRegularAsset,sha256} from "./public-assets.mjs";
 import {spawn} from "node:child_process";
 import {handleLocalApi} from "../runtime/local-api.mjs";
 import {createSessionStore} from "../runtime/sessions.mjs";
-import {createHash} from "node:crypto";
 import {createServer} from "node:http";
-import {readFile,access,realpath} from "node:fs/promises";
-import {resolve,extname,sep,dirname} from "node:path";
+import {access} from "node:fs/promises";
+import {resolve,extname,dirname} from "node:path";
 import {fileURLToPath,pathToFileURL} from "node:url";
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)),"..");
-const pages=new Set(["index.html","mobile-cloud.html","mobile-cloud-config.html","account-demo.html","transactions.html","budgets.html","loans.html","categories.html","savings.html","goals.html","recurring.html","adjustments.html","history.html","integrity.html","app-shell.css","dashboard.css","theme-init.js","app-bootstrap.js","pwa-client.js","runtime-client.js","manifest.webmanifest","sw.js","offline-repair.html","offline-repair.js"]);
 const types={".html":"text/html; charset=utf-8",".css":"text/css; charset=utf-8",".js":"text/javascript; charset=utf-8",".svg":"image/svg+xml",".png":"image/png",".webmanifest":"application/manifest+json"};
 export const securityHeaders={
     "Content-Security-Policy":"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-src 'none'; frame-ancestors 'none'; form-action 'self'; worker-src 'self' blob:",
@@ -27,6 +24,7 @@ export const securityHeaders={
 };
 export function createLocalServer({assetRoot=root,workerAtRoot=false,enableApi=!workerAtRoot,enableAi=false,aiOptions={},enableAccounts=false,accountOptions={},cloudOptions,captchaOptions,enableLedger=false,ledgerOptions={}}={}){
     const root=resolve(assetRoot);
+    const integrity=loadAssetManifest(root,workerAtRoot);
     const sessions=createSessionStore();
     const accounts=enableApi&&enableAccounts?createAccountService(accountOptions):undefined;
     const ledgers=accounts&&enableLedger?createLedgerService(ledgerOptions):undefined;
@@ -66,21 +64,20 @@ export function createLocalServer({assetRoot=root,workerAtRoot=false,enableApi=!
             if(req.method!=="GET"&&req.method!=="HEAD"){res.writeHead(405,{Allow:"GET, HEAD"}).end();return;}
             const name=decodeURIComponent(url.pathname==="/"?"/index.html":url.pathname).slice(1);
 
-            const allowed=name==="dist-web/vendor/exceljs.min.js"||pages.has(name)||isKuvkoPublicAsset(name)||/^assets\/(?:mafiko-mark|finance-orbit|flag-vn|flag-gb)\.svg$/.test(name)||/^dist-web\/[a-zA-Z0-9_/-]+\.js$/.test(name)||/^dist-web\/pwa\/icon-(?:192|512|maskable)\.png$/.test(name) ;
-            if(!allowed){res.writeHead(404).end("Not found");return;}
-            const path=resolve(root,workerAtRoot?name:name==="sw.js"?"dist-web/pwa/sw.js":sourcePath(name));
-            if(!path.startsWith(root+sep)){res.writeHead(404).end("Not found");return;}
-            const actual=await realpath(path);
-            const actualRoot=await realpath(root);
-            if(!actual.startsWith(actualRoot+sep)){res.writeHead(404).end("Not found");return;}
-            const content=await readFile(actual);
-            // All served files are allowlisted static app assets, never financial records.
-            // Revalidate bytes on every request so a rebuild cannot leave stale JS in cache.
-            const cacheable=extname(path)!==".html"&&name!=="sw.js"&&name!=="manifest.webmanifest";
-            const headers={"Content-Type":types[extname(path)]??"application/octet-stream","Cache-Control":cacheable?"private, no-cache":"no-store","X-Content-Type-Options":"nosniff"};
+            // No wildcard serving: only the exact verified build inventory.
+            if(!Object.hasOwn(integrity.files,name)){res.writeHead(404).end("Not found");return;}
+            let content;
+            try{
+                content=readRegularAsset(root,pathForAsset(root,name,workerAtRoot));
+                if(sha256(content)!==integrity.files[name])throw Error("Asset changed");
+            }catch{res.writeHead(503).end("Build integrity check failed. Rebuild MafiKO.");return;}
+            // Check bytes even for conditional/HEAD requests. Never serve a
+            // modified or merely plausible-looking generated file.
+            const cacheable=extname(name)!==".html"&&name!=="sw.js"&&name!=="manifest.webmanifest";
+            const headers={"Content-Type":types[extname(name)]??"application/octet-stream","Cache-Control":cacheable?"private, no-cache":"no-store","X-Content-Type-Options":"nosniff"};
             if(name==="sw.js")headers["Service-Worker-Allowed"]="/";
             if(cacheable){
-                const etag='"'+createHash("sha256").update(content).digest("hex")+'"';
+                const etag='"'+integrity.files[name]+'"';
                 headers.ETag=etag;
                 if(req.headers["if-none-match"]?.split(",").map(value=>value.trim()).some(value=>value==="*"||value===etag||value==="W/"+etag)){
                     res.writeHead(304,headers).end();return;

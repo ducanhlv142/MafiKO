@@ -19,7 +19,8 @@ Updated 22 December 2026. The earlier cost-aware plan is preserved below for dec
 | 34B | Opt-in encrypted mobile account device vault |
 | 36A–C | Local TOTP/recovery codes, native cloud TOTP, independent backup authenticator/device removal |
 | 36D | Desktop OAuth staged callback, same-origin completion, cancellation and replay protection |
-| 35B / 37–38 (remaining) | Live hosted auth acceptance, production source hardening, independent security review and real-device testing |
+| 37 | Production JS minification, pinned public asset inventory/hash gate, secret heuristics and complete package verifier |
+| 35B / 38 (remaining) | Live hosted auth acceptance, independent security review, real-device testing and stable distribution decision |
 
 Release tiers: local RC first; experimental Google/email/Supabase and direct AI require separate live acceptance. Mobile static PWA is independent; the experimental mobile HTTPS account workspace, encrypted manual sync and Authenticator UI are implemented, but live Google/provider configuration and real device acceptance remain open. Automatic sync, durable notifications, native store distribution, full account-workspace parity, paid integrations and OS-backed at-rest encryption are deferred or separately gated. See [release readiness](RELEASE-READINESS.md) for actual evidence and outstanding gates.
 
