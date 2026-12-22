@@ -1,3 +1,4 @@
+import {mountAccountCaptcha,type CaptchaPolicy} from "./account-captcha.js";
 import {mountAutomation} from "./automation-panel.js";
 import {initAiPanel} from "./ai-panel.js";
 import {mountCloudSync} from "./cloud-sync-panel.js";
@@ -5,7 +6,7 @@ import {mountSharedLedger} from "./shared-ledger-panel.js";
 type Profile={id:string;handle:string;createdAt:number;provider:"local"|"google"|"email";issuer?:string};
 type AccountSession={active:false}|{active:true;user:Profile;csrf:string;expiresAt:number};
 type SessionInfo={ref:string;current:boolean;expiresAt:number;idleExpiresAt:number};
-type ResponseData={storage?:{connected:boolean;initialized:boolean;revision:number};sessions?:SessionInfo[];apiVersion:1;session:AccountSession;error?:string;providers?:{local:boolean;google:boolean;email:boolean};authorizationUrl?:string};
+type ResponseData={storage?:{connected:boolean;initialized:boolean;revision:number};sessions?:SessionInfo[];apiVersion:1;session:AccountSession;error?:string;providers?:{local:boolean;google:boolean;email:boolean};authorizationUrl?:string;captcha?:CaptchaPolicy};
 export function initAccountPanel(language:"vi"|"en",options:{sharedWorkspace?:boolean}={}){
     const main=document.querySelector("main");if(!main)return;
     const say=(vi:string,en:string)=>language==="en"?en:vi;
@@ -49,7 +50,8 @@ export function initAccountPanel(language:"vi"|"en",options:{sharedWorkspace?:bo
     function clearProbe(){probeGeneration++;probeStatus.textContent="";delete probeStatus.dataset.state;}
     document.addEventListener("visibilitychange",()=>{if(document.hidden)clearProbe();});window.addEventListener("pagehide",clearProbe);
     security.prepend(securityTitle);security.append(list,changeForm);
-    let enabled={google:false,email:false};
+    let enabled={google:false,email:false},captchaPolicy:CaptchaPolicy={required:false,providerEmail:false};
+    const captcha=mountAccountCaptcha(language);
     let current:AccountSession={active:false},busy=false;
     const shared=mountSharedLedger(security,language,()=>current,options.sharedWorkspace===true);
     const sync=mountCloudSync(security,language,()=>current,()=>shared.load());
@@ -66,7 +68,7 @@ export function initAccountPanel(language:"vi"|"en",options:{sharedWorkspace?:bo
         for(const item of list.querySelectorAll("button"))item.disabled=busy;
     }
     const automation=options.sharedWorkspace&&(location.pathname==="/"||location.pathname==="/index.html")?mountAutomation(language,{parent:security,getSession:()=>current}):undefined;
-    function render(session:AccountSession){current=session;shared.reset();sync.reset();assistant?.reset();automation?.reset();if(options.sharedWorkspace&&session.active)shared.load();form.hidden=session.active;logout.hidden=!session.active;status.dataset.state=session.active?"active":"inactive";controls();status.textContent=session.active?say("Đã đăng nhập: ","Signed in: ")+session.user.handle+" ("+session.user.provider+")":say("Chưa đăng nhập. Có thể tiếp tục dùng sổ ngoại tuyến.","Not signed in. You can still use the offline ledger.");}
+    function render(session:AccountSession){captcha.cancel();current=session;shared.reset();sync.reset();assistant?.reset();automation?.reset();if(options.sharedWorkspace&&session.active)shared.load();form.hidden=session.active;logout.hidden=!session.active;status.dataset.state=session.active?"active":"inactive";controls();status.textContent=session.active?say("Đã đăng nhập: ","Signed in: ")+session.user.handle+" ("+session.user.provider+")":say("Chưa đăng nhập. Có thể tiếp tục dùng sổ ngoại tuyến.","Not signed in. You can still use the offline ledger.");}
     async function api(path:string,input?:object,csrf?:string):Promise<ResponseData>{
         const res=await fetch("/api/v1/account/"+path,{method:input?"POST":"GET",headers:{"X-MafiKO-Client":"1",...(input?{"Content-Type":"application/json"}:{}),...(csrf?{"X-MafiKO-Account-CSRF":csrf}:{})},credentials:"same-origin",cache:"no-store",redirect:"error",signal:AbortSignal.timeout(30000),...(input?{body:JSON.stringify(input)}:{})});
         if(!res.headers.get("content-type")?.startsWith("application/json"))throw Error("UNAVAILABLE");
@@ -79,12 +81,12 @@ export function initAccountPanel(language:"vi"|"en",options:{sharedWorkspace?:bo
         if(busy)return;clearProbe();shared.reset();sync.reset();assistant?.reset();automation?.reset();busy=true;for(const item of [login,register,check,logout,handle,password])item.disabled=true;controls();
         try{await fn();}catch(error){
             const code=error instanceof Error?error.message:"UNAVAILABLE";
-            const messages:Record<string,string>={CLOUD_STORAGE_UNAVAILABLE:say("Không đọc được metadata cloud. Kiểm tra cấu hình hoặc migration Supabase.","Cloud metadata unavailable. Check Supabase configuration or migration."),CLOUD_IDENTITY_MISMATCH:say("Định danh cloud không khớp. Đăng nhập lại.","Cloud identity mismatch. Sign in again."),CLOUD_AUTH_FAILED:say("Phiên cloud không còn hợp lệ. Đăng nhập lại.","Cloud session no longer valid. Sign in again."),ACCOUNT_REQUIRED:say("Phiên đã hết hạn. Kiểm tra tài khoản hoặc đăng nhập lại.","Session expired. Check account or sign in again."),PASSWORD_UNCHANGED:say("Mật khẩu mới phải khác mật khẩu hiện tại.","New password must differ from the current password."),CREDENTIAL_CONFLICT:say("Mật khẩu đã thay đổi ở phiên khác. Đăng nhập lại.","Password changed in another session. Sign in again."),LOGIN_FAILED:say("Tên đăng nhập hoặc mật khẩu không đúng.","Incorrect username or password."),HANDLE_UNAVAILABLE:say("Tên này đã được sử dụng.","Username unavailable."),INVALID_CREDENTIALS:say("Kiểm tra tên đăng nhập và mật khẩu.","Check username and password."),TRY_LATER:say("Quá nhiều lần thử, thử lại sau một phút.","Too many attempts, retry in a minute."),ACCOUNT_DISABLED:say("Backend tài khoản chưa bật trên bản này.","Account backend is not enabled in this build.")};
+            const messages:Record<string,string>={CAPTCHA_REQUIRED:say("Cần xác minh CAPTCHA. Kiểm tra tài khoản lại rồi thử.","CAPTCHA required. Refresh account status and retry."),CAPTCHA_FAILED:say("CAPTCHA không hợp lệ hoặc đã hết hạn. Thử lại.","CAPTCHA invalid or expired. Try again."),CAPTCHA_UNAVAILABLE:say("Không xác minh được CAPTCHA. Kiểm tra Internet hoặc cấu hình; đăng nhập không được bỏ qua xác minh.","CAPTCHA unavailable. Check internet or configuration; verification cannot be bypassed."),CAPTCHA_CANCELLED:say("Đã hủy xác minh.","Verification cancelled."),CLOUD_STORAGE_UNAVAILABLE:say("Không đọc được metadata cloud. Kiểm tra cấu hình hoặc migration Supabase.","Cloud metadata unavailable. Check Supabase configuration or migration."),CLOUD_IDENTITY_MISMATCH:say("Định danh cloud không khớp. Đăng nhập lại.","Cloud identity mismatch. Sign in again."),CLOUD_AUTH_FAILED:say("Phiên cloud không còn hợp lệ. Đăng nhập lại.","Cloud session no longer valid. Sign in again."),ACCOUNT_REQUIRED:say("Phiên đã hết hạn. Kiểm tra tài khoản hoặc đăng nhập lại.","Session expired. Check account or sign in again."),PASSWORD_UNCHANGED:say("Mật khẩu mới phải khác mật khẩu hiện tại.","New password must differ from the current password."),CREDENTIAL_CONFLICT:say("Mật khẩu đã thay đổi ở phiên khác. Đăng nhập lại.","Password changed in another session. Sign in again."),LOGIN_FAILED:say("Tên đăng nhập hoặc mật khẩu không đúng.","Incorrect username or password."),HANDLE_UNAVAILABLE:say("Tên này đã được sử dụng.","Username unavailable."),INVALID_CREDENTIALS:say("Kiểm tra tên đăng nhập và mật khẩu.","Check username and password."),TRY_LATER:say("Quá nhiều lần thử, thử lại sau một phút.","Too many attempts, retry in a minute."),ACCOUNT_DISABLED:say("Backend tài khoản chưa bật trên bản này.","Account backend is not enabled in this build.")};
             if(["ACCOUNT_REQUIRED","CLOUD_AUTH_FAILED","CLOUD_IDENTITY_MISMATCH"].includes(code)){render({active:false});}
             cloudCode.value="";status.dataset.state="error";status.textContent=messages[code]??say("Không truy cập được backend tài khoản. Sổ hiện tại không bị thay đổi.","Account backend unavailable. Existing ledger is unchanged.");
         }finally{password.value="";clearSecrets();busy=false;for(const item of [login,register,check,logout,handle,password])item.disabled=false;controls();}
     }
-    async function refresh(){const data=await api("status");enabled=data.providers??{google:false,email:false};render(data.session);}
+    async function refresh(){const data=await api("status");enabled=data.providers??{google:false,email:false};captchaPolicy=data.captcha??{required:false,providerEmail:false};render(data.session);}
     check.onclick=()=>void run(refresh);
     probe.onclick=()=>void run(async()=>{
         if(!current.active||current.user.provider==="local")return;
@@ -117,7 +119,7 @@ export function initAccountPanel(language:"vi"|"en",options:{sharedWorkspace?:bo
     };
     google.onclick=()=>void run(async()=>{
         if(!enabled.google||current.active)return;
-        const data=await api("cloud/google",{});
+        const data=await api("cloud/google",await captcha.tokens(captchaPolicy,"google"));
         const url=new URL(data.authorizationUrl??"");
         if(url.protocol!=="https:"||! /^[a-z0-9]{20}\.supabase\.co$/.test(url.hostname)||url.port||url.username||url.password||url.pathname!=="/auth/v1/authorize")throw Error("UNAVAILABLE");
         if(options.sharedWorkspace)sessionStorage.setItem("mafiko.oauth.workspace","shared");else sessionStorage.removeItem("mafiko.oauth.workspace");
@@ -126,19 +128,19 @@ export function initAccountPanel(language:"vi"|"en",options:{sharedWorkspace?:bo
     email.onclick=()=>{if(enabled.email&&!current.active)cloudForm.hidden=!cloudForm.hidden;};
     cloudForm.onsubmit=event=>event.preventDefault();
     sendCode.onclick=()=>{if(!cloudEmail.reportValidity()||!enabled.email||current.active)return;void run(async()=>{
-        await api("cloud/email/send",{email:cloudEmail.value});status.textContent=say("Đã yêu cầu mã. Kiểm tra email của bạn.","Code requested. Check your email.");
+        await api("cloud/email/send",{email:cloudEmail.value,...await captcha.tokens(captchaPolicy,"email_send")});status.textContent=say("Đã yêu cầu mã. Kiểm tra email của bạn.","Code requested. Check your email.");
     });};
-    verifyCode.onclick=()=>{if(!cloudEmail.reportValidity()||!enabled.email||current.active||!/^\d{6,10}$/.test(cloudCode.value))return;const input={email:cloudEmail.value,code:cloudCode.value};cloudCode.value="";void run(async()=>render((await api("cloud/email/verify",input)).session));};
+    verifyCode.onclick=()=>{if(!cloudEmail.reportValidity()||!enabled.email||current.active||!/^\d{6,10}$/.test(cloudCode.value))return;const input={email:cloudEmail.value,code:cloudCode.value};cloudCode.value="";void run(async()=>render((await api("cloud/email/verify",{...input,...await captcha.tokens(captchaPolicy,"email_verify")})).session));};
     function authenticate(operation:"register"|"login"){
         if(!form.reportValidity())return;
         if(operation==="register"&&!window.confirm(say("Tạo tài khoản local riêng? Chưa chuyển hoặc gắn dữ liệu tài chính.","Create a local account? This does not move or bind your ledger.")))return;
         const input={handle:handle.value,password:password.value};password.value="";
-        void run(async()=>render((await api(operation,input)).session));
+        void run(async()=>render((await api(operation,{...input,...await captcha.tokens(captchaPolicy,operation)})).session));
     }
     form.onsubmit=event=>{event.preventDefault();authenticate("login");};
     register.onclick=()=>authenticate("register");
     logout.onclick=()=>void run(async()=>{if(!current.active){render((await api("status")).session);return;}render((await api("logout",{},current.csrf)).session);});
-    panel.append(heading,notice,status,form,actions,cloudForm,security);main.prepend(panel);
+    panel.append(heading,notice,status,form,actions,cloudForm,captcha.root,security);main.prepend(panel);
     if(location.protocol==="http:"&&location.hostname==="127.0.0.1"){status.textContent=say("Kiểm tra backend tài khoản local để bắt đầu.","Check the local account backend to begin.");const url=new URL(location.href);const result=url.searchParams.get("account");if(result==="connected"||result==="failed"){url.searchParams.delete("account");history.replaceState(history.state,"",url);void run(async()=>{await refresh();if(result==="failed"&&!current.active)status.textContent=say("Không xác thực được Google. Hãy thử lại.","Google authentication failed. Try again.");});}else if(options.sharedWorkspace)void run(refresh);}
     else{check.disabled=true;status.textContent=say("Bản web tĩnh chưa có backend tài khoản. Sổ ngoại tuyến vẫn dùng được.","Static build has no account backend yet. Offline ledger remains usable.");}
 }

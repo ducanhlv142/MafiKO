@@ -70,7 +70,7 @@ The Browser Workspace remains the broadest feature set; some account-mode operat
 | Component | Format |
 | --- | --- |
 | IndexedDB | mafiko v11 |
-| Finance SQLite | v3 |
+| Finance SQLite | v4 |
 | Identity SQLite | v1 |
 | JSON backup | v9 |
 | Protected backup | v1, AES-256-GCM / PBKDF2-SHA256 |
@@ -86,6 +86,8 @@ MafiKO binds to loopback only. Do not expose the desktop server to the Internet 
 **Mobile PWA:** `npm run package:mobile`, then `npm run preview:mobile`. Deploy only the generated static public directory on a dedicated HTTPS origin. No automatic deployment or hosted finance API. See [mobile guide](docs/MODULE-23-MOBILE.md).
 
 **Supabase:** [configuration](docs/MODULE-27C-CLOUD-AUTH.md), [SQL migration](docs/MODULE-28C-POSTGRES-CLOUD.md), [session boundary](docs/MODULE-28D-CLOUD-ISOLATION.md), [manual sync](docs/MODULE-29C-MANUAL-SYNC.md), [conflict resolution](docs/MODULE-29D-CONFLICT-RESOLUTION.md). No project or billing configuration supplied. Cloud snapshots are limited to 4 MiB encrypted. No automatic background sync or automatic account linking. Live tests with synthetic accounts are required before real financial data.
+
+**Anti-bot:** Optional desktop Cloudflare Turnstile with server-side validation and isolated widget; offline login stays unchanged when disabled. Optional separate Supabase email CAPTCHA requires provider setup. See [configuration and limits](docs/MODULE-35A-CAPTCHA.md).
 
 **AI:** Manual preview/copy into ChatGPT is available without a separate API key. Experimental direct access uses the official account authorization prototype, opt-in only; permitted models, actual plan eligibility and quotas require live acceptance. No paid API fallback or automatic credit purchase. AI cannot execute finance commands. See [AI workspace](docs/MODULE-30-AI-WORKSPACE.md).
 
@@ -112,6 +114,7 @@ docs/                Module records, roadmap and release checklist
 ~~~bash
 npm run check
 npm run check:security
+npm run check:captcha
 npm run audit:deps
 npm run package:mobile
 npm run check:release-package
