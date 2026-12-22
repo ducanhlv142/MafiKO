@@ -37,7 +37,11 @@ export function createCloudAuth({config,fetcher=fetch,now=Date.now}){
     const {url,key}=cloudConfig({MAFIKO_SUPABASE_URL:config.url,MAFIKO_SUPABASE_PUBLISHABLE_KEY:config.key});
     const issuer=url+"/auth/v1",flows=new Map();
     let attempts=[],inFlight=0;
-    const prune=()=>{for(const [id,f] of flows)if(f.expires<=now())flows.delete(id);};
+    // Retain an exchanging flow until it is cancelled or committed. A callback
+    // never creates an account session: only same-origin completion may do so.
+    const discard=id=>{const flow=flows.get(id);if(flow){flows.delete(id);clearTimeout(flow.timer);flow.controller.abort();flow.verified=undefined;}};
+    const prune=()=>{for(const [id,f] of flows)if(f.expires<=now())discard(id);};
+    const assertFlow=(id,f)=>{if(flows.get(id)!==f||f.expires<=now()||f.controller.signal.aborted)throw new AccountError(401,"CLOUD_AUTH_FAILED");};
     async function limited(fn){
         attempts=attempts.filter(t=>t>now()-60000);
         if(attempts.length>=20||inFlight>=2)throw new AccountError(429,"TRY_LATER");
@@ -49,11 +53,11 @@ export function createCloudAuth({config,fetcher=fetch,now=Date.now}){
         if(res.status===204)return {};
         return res.json();
     }
-    async function verified(tokens){
+    async function verified(tokens,signal){
         const started=now();
-        if(typeof tokens?.access_token!=="string"||!tokens.access_token||tokens.access_token.length>32768||String(tokens.token_type).toLowerCase()!=="bearer"||!Number.isFinite(tokens.expires_in)||tokens.expires_in<1)throw new AccountError(401,"CLOUD_AUTH_FAILED");
+        if(typeof tokens?.access_token!=="string"||!tokens.access_token||tokens.access_token.length>32768||/[\s\x00-\x1f]/.test(tokens.access_token)||String(tokens.token_type).toLowerCase()!=="bearer"||!Number.isFinite(tokens.expires_in)||tokens.expires_in<1)throw new AccountError(401,"CLOUD_AUTH_FAILED");
         // Trust only the configured Auth server's authenticated /user response, never a client JWT decode.
-        const user=await request("/user",{access:tokens.access_token});
+        const user=await request("/user",{access:tokens.access_token,signal});
         if(typeof user.id!=="string"||! /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(user.id)||(user.is_anonymous!==undefined&&user.is_anonymous!==false)||typeof user.email!=="string"||!user.email_confirmed_at||!["google","email"].includes(user.app_metadata?.provider))throw new AccountError(401,"CLOUD_AUTH_FAILED");
         const mfa=assurance(user,tokens.access_token,issuer,now);
         return {mfa,user:{id:user.id,issuer,handle:user.email.slice(0,254),provider:user.app_metadata.provider,createdAt:Date.parse(user.created_at)||0},lifetime:Math.max(0,Math.min(tokens.expires_in*1000,3600000)-(now()-started)),accessToken:tokens.access_token};
@@ -164,9 +168,10 @@ export function createCloudAuth({config,fetcher=fetch,now=Date.now}){
             if(!Number.isSafeInteger(row.revision)||row.revision<1||typeof row.digest!=="string"||!/^[a-f0-9]{64}$/.test(row.digest)||typeof row.updated_at!=="string"||!Number.isFinite(Date.parse(row.updated_at)))throw new AccountError(503,"CLOUD_STORAGE_UNAVAILABLE");
             return {connected:true,initialized:true,revision:row.revision,digest:row.digest,updatedAt:row.updated_at};
         },
-        cancel(id){if(valid(id))flows.delete(hash(id));},
+        cancel(id){if(valid(id))discard(hash(id));},
+        close(){for(const id of flows.keys())discard(id);},
         startGoogle(canonical,previousFlow){
-            prune();if(valid(previousFlow))flows.delete(hash(previousFlow));
+            prune();if(valid(previousFlow))discard(hash(previousFlow));
             if(flows.size>=64)throw new AccountError(429,"TRY_LATER");
             const id=random(),verifier=random(),state=random();
             const callback="http://"+canonical+"/api/v1/account/callback";
@@ -174,16 +179,38 @@ export function createCloudAuth({config,fetcher=fetch,now=Date.now}){
             const redirect=new URL(callback);redirect.searchParams.set("flow",state);
             const authorize=new URL(issuer+"/authorize");
             authorize.search=new URLSearchParams({provider:"google",redirect_to:redirect.href,code_challenge:hash(verifier),code_challenge_method:"s256"}).toString();
-            flows.set(hash(id),{verifier,state,canonical,expires:now()+600000});
+            const key=hash(id),controller=new AbortController();
+            const timer=setTimeout(()=>discard(key),600000);timer.unref();
+            flows.set(key,{verifier,state,canonical,expires:now()+600000,controller,timer,stage:"pending"});
             return {id,url:authorize.href};
         },
         async finishGoogle(id,params,canonical){
-            prune();const f=valid(id)?flows.get(hash(id)):undefined;
-            if(!f||f.canonical!==canonical||params.getAll("flow").length!==1||params.get("flow")!==f.state)throw new AccountError(401,"CLOUD_AUTH_FAILED");
-            flows.delete(hash(id));
+            prune();const key=valid(id)?hash(id):undefined,f=flows.get(key);
+            if(!f||f.stage!=="pending"||f.canonical!==canonical||params.getAll("flow").length!==1||params.get("flow")!==f.state)throw new AccountError(401,"CLOUD_AUTH_FAILED");
+            // A matching denial or malformed result consumes this attempt;
+            // an unrelated/replayed callback cannot cancel a newer flow.
             const code=params.get("code");
-            if(params.has("error")||params.getAll("code").length!==1||!code||code.length>4096)throw new AccountError(401,"CLOUD_AUTH_FAILED");
-            return limited(async()=>verified(await request("/token?grant_type=pkce",{input:{auth_code:code,code_verifier:f.verifier}})));
+            if(params.has("error")||params.has("error_description")||params.getAll("code").length!==1||!code||code.length>4096||/[\s\x00-\x1f]/.test(code)){discard(key);throw new AccountError(401,"CLOUD_AUTH_FAILED");}
+            f.stage="exchanging";
+            try{
+                const result=await limited(async()=>verified(await request("/token?grant_type=pkce",{input:{auth_code:code,code_verifier:f.verifier},signal:f.controller.signal}),f.controller.signal));
+                assertFlow(key,f);
+                if(result.lifetime<=0)throw new AccountError(401,"CLOUD_AUTH_FAILED");
+                const receipt=random(),time=now();
+                f.stage="ready";f.receipt=hash(receipt);f.verified=result;f.verifiedAt=time;
+                f.expires=Math.min(f.expires,time+120000,time+result.lifetime);
+                delete f.verifier;
+                clearTimeout(f.timer);f.timer=setTimeout(()=>discard(key),Math.max(0,f.expires-time));f.timer.unref();
+                return {receipt};
+            }catch(error){if(flows.get(key)===f)discard(key);throw error;}
+        },
+        completeGoogle(id,receipt,canonical){
+            prune();const key=valid(id)?hash(id):undefined,f=flows.get(key);
+            if(!f||f.stage!=="ready"||f.canonical!==canonical||!valid(receipt)||hash(receipt)!==f.receipt)throw new AccountError(401,"CLOUD_AUTH_FAILED");
+            const result=f.verified,lifetime=result.lifetime-(now()-f.verifiedAt);
+            discard(key);
+            if(lifetime<=0)throw new AccountError(401,"CLOUD_AUTH_FAILED");
+            return {...result,lifetime};
         },
         sendEmail(email,captchaToken){return limited(async()=>{await request("/otp",{input:{email:emailAddress(email),create_user:true,...(captchaToken?{gotrue_meta_security:{captcha_token:captchaToken}}:{})}});});},
         verifyEmail(email,code){return limited(async()=>{

@@ -11,6 +11,7 @@ import {cloudConfig,createCloudAuth} from "../runtime/accounts/cloud-auth.mjs";
 const config={url:"https://abcdefghijklmnopqrst.supabase.co",key:"sb_publishable_synthetic_mock"};
 const id="12345678-1234-4234-8234-123456789abc";
 let challenge,provider="google",confirmed=true,calls=0,wrongOwner=false,wrongUser=false,restCalls=0;
+let holdExchange;
 const otherId="87654321-4321-4321-8321-cba987654321";
 const mock=async(url,options)=>{
     if(url.startsWith(config.url+"/rest/v1/")){
@@ -28,6 +29,7 @@ const mock=async(url,options)=>{
         assert.equal(data.auth_code,"synthetic-code");
         assert.equal(createHash("sha256").update(data.code_verifier).digest("base64url"),challenge);
         calls++;provider="google";
+        if(holdExchange){const wait=holdExchange;holdExchange=undefined;wait.signal=options.signal;wait.enter();await wait.release;}
     }else if(url.endsWith("/otp")){assert.deepEqual(data,{email:"user@example.test",create_user:true});return Response.json({});}
     else if(url.endsWith("/verify")){assert.equal(data.type,"email");if(data.token!=="123456")return Response.json({}, {status:400});provider="email";}
     else if(url.endsWith("/user")){assert.equal(options.headers.Authorization,"Bearer synthetic-access");return Response.json({id:wrongUser?otherId:id,email:"user@example.test",email_confirmed_at:confirmed?"2026-01-01":null,is_anonymous:false,app_metadata:{provider},created_at:"2026-01-01"});}
@@ -66,12 +68,24 @@ try{
     assert.equal((await callback(wrong,flowCookie)).headers.get("location"),"/index.html?account=failed");
     assert.equal((await callback(target,flowCookie,{"Sec-Fetch-Mode":"cors","Sec-Fetch-Dest":"empty"})).status,403);
     assert.equal(calls,0);
-    const done=await callback(target,flowCookie);assert.equal(done.status,303);assert.equal(done.headers.get("location"),"/index.html?account=connected");
-    const account=done.headers.getSetCookie()[0].split(";")[0];
+    const done=await callback(target,flowCookie);assert.equal(done.status,303);
+    const ready=new URL(done.headers.get("location"),origin),receipt=ready.searchParams.get("receipt");
+    assert.equal(ready.pathname,"/index.html");assert.equal(ready.searchParams.get("account"),"ready");assert.match(receipt,/^[A-Za-z0-9_-]{43}$/);
+    assert.deepEqual(done.headers.getSetCookie(),[]); // Cross-site callback must not set the account cookie.
+    assert.equal((await api("status",{cookie:flowCookie})).data.session.active,false);
+    assert.equal((await api("cloud/google/complete",{input:{receipt}})).status,401);
+    assert.equal((await api("cloud/google/complete",{cookie:flowCookie,input:{receipt:"x".repeat(43)}})).status,401);
+    assert.equal((await api("cloud/google/complete",{cookie:flowCookie,input:{receipt},headers:{Origin:"https://evil.test"}})).status,403);
+    const complete=await api("cloud/google/complete",{cookie:flowCookie,input:{receipt}});
+    assert.equal(complete.status,200);
+    assert.match(complete.cookies[0],/HttpOnly; SameSite=Strict/);
+    assert.match(complete.cookies[1],/Max-Age=0$/);
+    const account=cookieOf(complete);
+    assert.equal((await api("cloud/google/complete",{cookie:flowCookie,input:{receipt}})).status,401);
     const session=(await api("status",{cookie:account})).data.session;
     assert.equal(session.user.id,id);assert.equal(session.user.issuer,config.url+"/auth/v1");assert.equal(session.user.provider,"google");assert.ok(session.expiresAt<=Date.now()+600000);
     assert.ok(!JSON.stringify(session).includes("synthetic-access"));
-    assert.equal((await callback(target,flowCookie)).headers.get("location"),"/index.html?account=failed");assert.equal(calls,1);
+    const replay=await callback(target,flowCookie);assert.equal(replay.headers.get("location"),"/index.html?account=failed");assert.deepEqual(replay.headers.getSetCookie(),[]);assert.equal(calls,1);
     assert.equal((await api("cloud/email/send",{cookie:account,input:{email:"user@example.test"}})).status,409);
     assert.equal((await api("cloud/probe",{input:{}})).status,401);
     assert.equal((await api("cloud/probe",{cookie:account,csrf:"bad",input:{}})).status,403);
@@ -99,6 +113,43 @@ try{
     wrongUser=true;const before=restCalls;
     assert.equal((await api("cloud/probe",{cookie:cookieOf(again),csrf:again.data.session.csrf,input:{}})).status,401);
     assert.equal(restCalls,before);wrongUser=false;
+    // An older exchanging callback cannot overwrite a newly started flow.
+    const startFlow=async(cookie)=>{const start=await api("cloud/google",{input:{},cookie});
+        assert.equal(start.status,200);const url=new URL(start.data.authorizationUrl);challenge=url.searchParams.get("code_challenge");
+        const target=new URL(url.searchParams.get("redirect_to"));target.searchParams.set("code","synthetic-code");
+        return {cookie:cookieOf(start),target};};
+    const aFlow=await startFlow();
+    let entered,release;
+    const inExchange=new Promise(r=>entered=r),blocked=new Promise(r=>release=r);
+    const held={enter:entered,release:blocked};holdExchange=held;
+    const old=callback(aFlow.target,aFlow.cookie);await inExchange;
+    const newFlow=await startFlow(aFlow.cookie);
+    assert.equal(held.signal.aborted,true);
+    release();const stale=await old;
+    assert.equal(stale.headers.get("location"),"/index.html?account=failed");
+    assert.deepEqual(stale.headers.getSetCookie(),[]);
+    const next=await callback(newFlow.target,newFlow.cookie);
+    const nextReceipt=new URL(next.headers.get("location"),origin).searchParams.get("receipt");
+    assert.ok(nextReceipt);
+    // A different active account must not be silently replaced. Replay and
+    // mismatched receipts do not clear cookies or expose the staged bearer.
+    const local=await api("register",{input:{handle:"oauth-race-local",password:"synthetic secure local password"}});
+    const localCookie=cookieOf(local),localCsrf=local.data.session.csrf;
+    const denied=await api("cloud/google/complete",{cookie:localCookie+"; "+newFlow.cookie,input:{receipt:nextReceipt}});
+    assert.equal(denied.status,409);assert.deepEqual(denied.cookies,[]);
+    assert.equal((await api("status",{cookie:localCookie})).data.session.user.provider,"local");
+    // Explicit logout also cancels the staged flow, so a stale ready page
+    // cannot silently restore a session afterwards.
+    const loggedOut=await api("logout",{cookie:localCookie+"; "+newFlow.cookie,csrf:localCsrf,input:{}});
+    assert.equal(loggedOut.status,200);
+    assert.equal((await api("cloud/google/complete",{cookie:newFlow.cookie,input:{receipt:nextReceipt}})).status,401);
+    // Valid credentials in another sign-in method cancel an already staged flow.
+    const finalFlow=await startFlow(),finalReady=await callback(finalFlow.target,finalFlow.cookie);
+    const finalReceipt=new URL(finalReady.headers.get("location"),origin).searchParams.get("receipt");
+    assert.ok(finalReceipt);
+    const replaced=await api("login",{cookie:finalFlow.cookie,input:{handle:"oauth-race-local",password:"synthetic secure local password"}});
+    assert.equal(replaced.status,200);
+    assert.equal((await api("cloud/google/complete",{cookie:finalFlow.cookie,input:{receipt:finalReceipt}})).status,401);
     // Independent in-memory credentials; revoked operations cannot return stale data.
     let time=0;const svc=createAccountService({dir:join(dir,"scope"),now:()=>time});
     const verified=(subject,accessToken)=>({user:{id:subject,issuer:config.url+"/auth/v1",handle:"synthetic",provider:"email",createdAt:0},accessToken,lifetime:600000});
@@ -119,5 +170,11 @@ try{
     let now=0;const expired=createCloudAuth({config,fetcher:mock,now:()=>now});
     const a=expired.startGoogle("127.0.0.1:8000"),url=new URL(new URL(a.url).searchParams.get("redirect_to"));url.searchParams.set("code","synthetic-code");now=600001;
     await assert.rejects(expired.finishGoogle(a.id,url.searchParams,"127.0.0.1:8000"),{code:"CLOUD_AUTH_FAILED"});
-    console.log("Cloud auth smoke PASS: project allowlist, PKCE, flow binding, one-time callback, authenticated user lookup, email OTP, expiry, isolation and no tokens exposed (mock only).");
+    // A staged receipt expires and cannot be used after restart/cancel.
+    now=0;const staged=expired.startGoogle("127.0.0.1:8000");const authorize=new URL(staged.url);challenge=authorize.searchParams.get("code_challenge");
+    const stagedTarget=new URL(authorize.searchParams.get("redirect_to"));stagedTarget.searchParams.set("code","synthetic-code");
+    const readyReceipt=await expired.finishGoogle(staged.id,stagedTarget.searchParams,"127.0.0.1:8000");
+    now=120001;assert.throws(()=>expired.completeGoogle(staged.id,readyReceipt.receipt,"127.0.0.1:8000"),{code:"CLOUD_AUTH_FAILED"});
+    expired.close();
+    console.log("Cloud auth smoke PASS: project allowlist, PKCE, flow binding, one-time callback/receipt, superseded exchange abort, active identity guard, expiry, isolation and no tokens exposed (mock only).");
 }finally{await new Promise(r=>server.close(r));await rm(dir,{recursive:true,force:true});}

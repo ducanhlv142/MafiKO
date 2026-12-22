@@ -9,7 +9,7 @@ import {resolve,extname,sep,join} from "node:path";
 import {once} from "node:events";
 const identityDir=await mkdtemp(join(tmpdir(),"mafiko-browser-identity-"));
 const mockCloudConfig={url:"https://abcdefghijklmnopqrst.supabase.co",key:"sb_publishable_synthetic_mock"};
-let mockCloudRow,mockCloudFactors=[];
+let mockCloudRow,mockCloudFactors=[],mockCloudProvider="email",mockGoogleChallenge;
 const backupBrowserFactor="dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 const browserFactorId="bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",browserChallenge="cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 const browserAal2=()=>"e30."+Buffer.from(JSON.stringify({sub:"12345678-1234-4234-8234-123456789abc",iss:mockCloudConfig.url+"/auth/v1",aal:"aal2",exp:Math.floor(Date.now()/1000)+600})).toString("base64url")+".synthetic";
@@ -25,6 +25,12 @@ const mockCloud=async(url,options)=>{
     }
     assert.ok(url.startsWith(mockCloudConfig.url+"/auth/v1/"));
     if(url.endsWith("/otp"))return Response.json({});
+    if(url.endsWith("/token?grant_type=pkce")){
+        const input=JSON.parse(options.body);assert.equal(input.auth_code,"synthetic-browser-google");
+        assert.equal(createHash("sha256").update(input.code_verifier).digest("base64url"),mockGoogleChallenge);
+        mockCloudProvider="google";
+        return Response.json({access_token:"synthetic-browser-token",token_type:"bearer",expires_in:600});
+    }
     if(url.endsWith("/factors")){
         const {friendly_name}=JSON.parse(options.body),id=mockCloudFactors.length?backupBrowserFactor:browserFactorId;
         mockCloudFactors.push({id,factor_type:"totp",status:"unverified",friendly_name});
@@ -44,9 +50,10 @@ const mockCloud=async(url,options)=>{
     if(url.endsWith("/logout?scope=global"))return new Response(null,{status:204});
     if(url.endsWith("/verify")){
         assert.deepEqual(JSON.parse(options.body),{email:"smoke@example.test",token:"123456",type:"email"});
+        mockCloudProvider="email";
         return Response.json({access_token:"synthetic-browser-token",token_type:"bearer",expires_in:600});
     }
-    if(url.endsWith("/user"))return Response.json({id:"12345678-1234-4234-8234-123456789abc",email:"smoke@example.test",email_confirmed_at:"2026-01-01",is_anonymous:false,app_metadata:{provider:"email"},factors:mockCloudFactors});
+    if(url.endsWith("/user"))return Response.json({id:"12345678-1234-4234-8234-123456789abc",email:"smoke@example.test",email_confirmed_at:"2026-01-01",is_anonymous:false,app_metadata:{provider:mockCloudProvider},factors:mockCloudFactors});
     throw Error("Unexpected mock cloud request");
 };
 const server=createLocalServer({enableAccounts:true,accountOptions:{dir:identityDir},enableLedger:true,ledgerOptions:{dir:join(identityDir,"finance")},cloudOptions:{config:mockCloudConfig,fetcher:mockCloud}});
@@ -323,6 +330,22 @@ try{
     assert.equal(await js("document.querySelector('#identity-cloud-probe-status').textContent"),"");
     assert.equal(await js("document.querySelector('#cloud-sync').hidden"),true);
     assert.equal(await js("document.querySelector('#cloud-sync-summary').children.length"),0);
+    // Complete a provider-synthetic Google redirect via real browser
+    // navigation and the dashboard's same-origin completion POST.
+    const googleStart=await js(`(async()=>{const r=await fetch('/api/v1/account/cloud/google',{method:'POST',headers:{'X-MafiKO-Client':'1','Content-Type':'application/json'},body:'{}'});return (await r.json()).authorizationUrl;})()`);
+    const googleAuth=new URL(googleStart);mockGoogleChallenge=googleAuth.searchParams.get("code_challenge");
+    const googleCallback=new URL(googleAuth.searchParams.get("redirect_to"));googleCallback.searchParams.set("code","synthetic-browser-google");
+    const previousOrigin=await js("performance.timeOrigin");
+    await cdp("Page.navigate",{url:googleCallback.href});
+    await until(()=>js("performance.timeOrigin!=="+previousOrigin+" && location.pathname==='/index.html' && document.querySelector('#identity-status')?.dataset.state==='active' && document.querySelector('#identity-status').textContent.includes('(google)')"),"Google callback completion failed",20000);
+    assert.equal(await js("!location.search.includes('receipt') && !location.search.includes('account=') && !location.search.includes('code=')"),true);
+    const authCookies=(await cdp("Network.getCookies",{urls:[origin+"/api/v1/account/status"]})).cookies;
+    const accountCookie=authCookies.find(c=>c.name==="mafiko_account_session");
+    assert.equal(accountCookie?.httpOnly,true);assert.equal(accountCookie?.sameSite,"Strict");
+    assert.equal(authCookies.some(c=>c.name==="mafiko_oauth_flow"),false);
+    await click("#identity-logout");
+    await until(()=>js("document.querySelector('#identity-status').dataset.state==='inactive'"),"Google session logout failed");
+    console.log("Google OAuth UI smoke PASS: two-stage completion, clean callback URL and HttpOnly cookies (mock provider).");
     // Cloud 2FA browser UI: setup with synthetic key, then require a new
     // provider challenge on subsequent email sign-in.
     await click("#identity-email");await change("#identity-cloud-email","smoke@example.test");await change("#identity-cloud-code","123456");await click("#identity-verify-code");

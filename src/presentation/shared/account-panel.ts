@@ -301,6 +301,21 @@ export function initAccountPanel(language:"vi"|"en",options:{sharedWorkspace?:bo
     register.onclick=()=>authenticate("register");
     logout.onclick=()=>void run(async()=>{if(!current.active&&!current.mfaRequired){render((await api("status")).session);return;}render((await api("logout",{},current.csrf)).session);});
     panel.append(heading,notice,status,form,actions,cloudForm,cloudMfa,captcha.root,security);main.prepend(panel);
-    if(location.protocol==="http:"&&location.hostname==="127.0.0.1"){status.textContent=say("Kiểm tra backend tài khoản local để bắt đầu.","Check the local account backend to begin.");const url=new URL(location.href);const result=url.searchParams.get("account");if(result==="connected"||result==="failed"){url.searchParams.delete("account");history.replaceState(history.state,"",url);void run(async()=>{await refresh();if(result==="failed"&&!current.active)status.textContent=say("Không xác thực được Google. Hãy thử lại.","Google authentication failed. Try again.");});}else if(options.sharedWorkspace)void run(refresh);}
+    if(location.protocol==="http:"&&location.hostname==="127.0.0.1"){
+        status.textContent=say("Kiểm tra backend tài khoản local để bắt đầu.","Check the local account backend to begin.");
+        const url=new URL(location.href),result=url.searchParams.get("account"),receipt=url.searchParams.get("receipt");
+        if(result==="ready"||result==="connected"||result==="failed"){
+            const validReceipt=url.searchParams.getAll("account").length===1&&url.searchParams.getAll("receipt").length===1&&/^[A-Za-z0-9_-]{43}$/.test(receipt??"");
+            url.searchParams.delete("account");url.searchParams.delete("receipt");history.replaceState(history.state,"",url);
+            void run(async()=>{
+                await refresh();
+                if(result==="ready"&&validReceipt&&!current.active&&!current.mfaRequired){
+                    // Never complete from a cross-site navigation or replace an
+                    // active/pending identity. Server checks the Strict cookie again.
+                    render((await api("cloud/google/complete",{receipt})).session);
+                }else if((result==="failed"||result==="ready")&&!current.active&&!current.mfaRequired)status.textContent=say("Không xác thực được Google. Hãy thử lại.","Google authentication failed. Try again.");
+            });
+        }else if(options.sharedWorkspace)void run(refresh);
+    }
     else{check.disabled=true;status.textContent=say("Bản web tĩnh chưa có backend tài khoản. Sổ ngoại tuyến vẫn dùng được.","Static build has no account backend yet. Offline ledger remains usable.");}
 }

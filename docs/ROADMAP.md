@@ -1,6 +1,6 @@
 # MafiKO — Current release roadmap
 
-Updated 16 December 2026. The earlier cost-aware plan is preserved below for decision history. Current implementation uses hybrid local-first architecture: IndexedDB guest mode, account-bound desktop SQLite and optional encrypted Supabase snapshot transport. No mandatory service purchases. The source-level RC is not a stable release.
+Updated 22 December 2026. The earlier cost-aware plan is preserved below for decision history. Current implementation uses hybrid local-first architecture: IndexedDB guest mode, account-bound desktop SQLite and optional encrypted Supabase snapshot transport. No mandatory service purchases. The source-level RC is not a stable release.
 
 | Stage | RC scope |
 | --- | --- |
@@ -16,9 +16,12 @@ Updated 16 December 2026. The earlier cost-aware plan is preserved below for dec
 | 33 | Experimental mobile cloud identity and encrypted sync |
 | 34A | Opt-in SQLite ledger vault, verified safety backup and per-session unlock |
 | 35A | Opt-in desktop Turnstile Siteverify and separate Supabase OTP CAPTCHA token |
-| 34B / 35B–38 (planned) | Browser/mobile storage encryption, live hosted auth acceptance, MFA, production source hardening, independent security review |
+| 34B | Opt-in encrypted mobile account device vault |
+| 36A–C | Local TOTP/recovery codes, native cloud TOTP, independent backup authenticator/device removal |
+| 36D | Desktop OAuth staged callback, same-origin completion, cancellation and replay protection |
+| 35B / 37–38 (remaining) | Live hosted auth acceptance, production source hardening, independent security review and real-device testing |
 
-Release tiers: local RC first; experimental Google/email/Supabase and direct AI require separate live acceptance. Mobile static PWA is independent and uses manual backup transfer; mobile account authentication and real device acceptance remain open. Automatic sync, durable notifications, native store distribution, full account-workspace parity, paid integrations and OS-backed at-rest encryption are deferred or separately gated. See [release readiness](RELEASE-READINESS.md) for actual evidence and outstanding gates.
+Release tiers: local RC first; experimental Google/email/Supabase and direct AI require separate live acceptance. Mobile static PWA is independent; the experimental mobile HTTPS account workspace, encrypted manual sync and Authenticator UI are implemented, but live Google/provider configuration and real device acceptance remain open. Automatic sync, durable notifications, native store distribution, full account-workspace parity, paid integrations and OS-backed at-rest encryption are deferred or separately gated. See [release readiness](RELEASE-READINESS.md) for actual evidence and outstanding gates.
 
 ---
 
