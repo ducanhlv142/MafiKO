@@ -20,9 +20,10 @@ export function setAccountCookie(value){
 export function createAccountService({dir=join(homedir(),".mafiko","accounts"),now=Date.now}={}){
     let store,identityDb,closed=false,inFlight=0,attempts=[];
     const sessions=new Map();
-    function drop(key){const s=sessions.get(key);if(s){sessions.delete(key);s.vaultKey?.fill(0);delete s.vaultKey;s.cloud?.controller.abort();if(s.cloud)s.cloud.accessToken=undefined;}}
+    function clearEnrollment(s){s.mfaPending?.secret.fill(0);delete s.mfaPending;s.mfaEpoch=(s.mfaEpoch??0)+1;}
+    function drop(key){const s=sessions.get(key);if(s){sessions.delete(key);clearEnrollment(s);s.vaultKey?.fill(0);delete s.vaultKey;s.cloud?.controller.abort();if(s.cloud)s.cloud.accessToken=undefined;}}
     const prune=()=>{const time=now();for(const [id,s] of sessions)if(s.expiresAt<=time||s.lastUsedAt+IDLE<=time||s.user.provider==="local"&&identityDb?.credentialStamp(s.user.id)!==s.credentialStamp)drop(id);};
-    const sweep=setInterval(()=>{const time=now();for(const [key,s] of sessions)if(s.expiresAt<=time||s.lastUsedAt+IDLE<=time)drop(key);},5000);sweep.unref();
+    const sweep=setInterval(()=>{const time=now();for(const [key,s] of sessions){if(s.expiresAt<=time||s.lastUsedAt+IDLE<=time)drop(key);else if(s.mfaPending?.expiresAt<=time)clearEnrollment(s);}},5000);sweep.unref();
     const get=id=>{
         prune();if(!valid(id))return undefined;
         const key=hash(id),session=sessions.get(key);
@@ -45,13 +46,13 @@ export function createAccountService({dir=join(homedir(),".mafiko","accounts"),n
         if(attempts.length>=20||inFlight>=2)throw new AccountError(429,"TRY_LATER");
         attempts.push(time);inFlight++;
         try{
-            if(!store)store=openIdentityStore(dir).then(db=>{identityDb=db;return db;}).catch(error=>{store=undefined;throw error;});
+            if(!store)store=openIdentityStore(dir,{now}).then(db=>{identityDb=db;return db;}).catch(error=>{store=undefined;throw error;});
             return await fn(await store);
         }finally{inFlight--;}
     }
     async function authenticate(operation,input,previous){
         return limited(async identity=>{
-            const user=await identity[operation](input.handle,input.password);
+            const user=await identity[operation](input.handle,input.password,input.code);
             if(closed)throw new AccountError(503,"ACCOUNT_UNAVAILABLE");
             if(identity.credentialStamp(user.id)!==user.credentialStamp)throw new AccountError(401,"LOGIN_FAILED");
             return create(user,previous);
@@ -62,6 +63,14 @@ export function createAccountService({dir=join(homedir(),".mafiko","accounts"),n
         if(!session)throw new AccountError(401,"ACCOUNT_REQUIRED");
         if(!valid(csrf)||!timingSafeEqual(Buffer.from(csrf),Buffer.from(session.csrf)))throw new AccountError(403,"CSRF_INVALID");
         session.lastUsedAt=now();return session;
+    }
+    function localSession(id,csrf){
+        const s=authorize(id,csrf);
+        if(s.user.provider!=="local")throw new AccountError(403,"PROVIDER_MANAGED");
+        return s;
+    }
+    function assertCurrent(id,session){
+        if(closed||get(id)!==session)throw new AccountError(401,"ACCOUNT_REQUIRED");
     }
     function revokeOwner(user,except){
         for(const [key,s] of sessions)if(ownerKey(s.user)===ownerKey(user)&&key!==except)drop(key);
@@ -101,11 +110,50 @@ export function createAccountService({dir=join(homedir(),".mafiko","accounts"),n
             if(!target)throw new AccountError(404,"SESSION_NOT_FOUND");
             drop(target[0]);return view(current);
         },
-        async changePassword(id,csrf,input){
-            const session=authorize(id,csrf);
-            if(session.user.provider!=="local")throw new AccountError(403,"PROVIDER_MANAGED");
+        async startMfa(id,csrf,input){
+            const session=localSession(id,csrf);
             return limited(async identity=>{
-                await identity.changePassword(session.user.id,session.user.handle,input.currentPassword,input.newPassword);
+                assertCurrent(id,session);
+                clearEnrollment(session);
+                const epoch=session.mfaEpoch;
+                const {setupKey,...pending}=await identity.prepareMfa(session.user.id,session.user.handle,input.password,session.credentialStamp);
+                try{
+                    assertCurrent(id,session);
+                    if(session.mfaEpoch!==epoch)throw new AccountError(409,"MFA_SETUP_EXPIRED");
+                }catch(error){pending.secret.fill(0);throw error;}
+                session.mfaPending={...pending,id:token(),expiresAt:now()+300000,attempts:0};
+                return {session:view(session),enrollment:{id:session.mfaPending.id,setupKey,expiresAt:session.mfaPending.expiresAt}};
+            });
+        },
+        async confirmMfa(id,csrf,input){
+            const session=localSession(id,csrf);
+            return limited(async identity=>{
+                assertCurrent(id,session);
+                const pending=session.mfaPending;
+                if(!pending||pending.expiresAt<=now()||pending.attempts>=5){clearEnrollment(session);throw new AccountError(409,"MFA_SETUP_EXPIRED");}
+                if(!valid(input.enrollmentId)||pending.id!==input.enrollmentId)throw new AccountError(409,"MFA_SETUP_EXPIRED");
+                pending.attempts++;
+                let result;
+                try{result=identity.enableMfa(session.user.id,session.user.handle,pending,input.code);}
+                catch(error){if(pending.attempts>=5||error.code==="CREDENTIAL_CONFLICT")clearEnrollment(session);throw error;}
+                clearEnrollment(session);
+                revokeOwner(session.user);
+                return {...create(result.user),recoveryCodes:result.codes};
+            });
+        },
+        cancelMfa(id,csrf){const session=localSession(id,csrf);clearEnrollment(session);return view(session);},
+        async disableMfa(id,csrf,input){
+            const session=localSession(id,csrf);
+            return limited(async identity=>{
+                await identity.disableMfa(session.user.id,session.user.handle,input.password,input.code,session.credentialStamp,()=>assertCurrent(id,session));
+                revokeOwner(session.user);
+                return {active:false};
+            });
+        },
+        async changePassword(id,csrf,input){
+            const session=localSession(id,csrf);
+            return limited(async identity=>{
+                await identity.changePassword(session.user.id,session.user.handle,input.currentPassword,input.newPassword,input.code,session.credentialStamp,()=>assertCurrent(id,session));
                 revokeOwner(session.user);
                 // Password changes always require a new login, even in the initiating browser.
                 return {active:false};
