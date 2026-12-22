@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {once} from "node:events";
+import {readdir} from "node:fs/promises";
 import {request} from "node:http";
 import {createLocalServer} from "./serve.mjs";
 import {kuvkoPublicAssets} from "./kuvko-brand.mjs";
@@ -12,6 +13,7 @@ const send=(path,headers={},method="GET")=>new Promise((resolve,reject)=>{
     });req.on("error",reject);req.end();
 });
 try{
+    assert.ok(!(await readdir(new URL("../dist-web/",import.meta.url),{recursive:true})).some(path=>path.endsWith(".map")),"Production build contains source maps");
     const home=await send("/");
     assert.equal(home.status,200);
     assert.match(home.headers["content-security-policy"],/script-src 'self';/);
@@ -24,7 +26,7 @@ try{
     assert.equal((await send("/",{Origin:"https://attacker.example"})).status,403);
     assert.equal((await send("/",{"Sec-Fetch-Site":"cross-site"})).status,403);
     assert.equal((await send("/",{},"POST")).status,405);
-    for(const path of ["/frontend/pages/index.html","/frontend/scripts/app-bootstrap.js","/frontend/styles/app-shell.css","/.git/config","/package-lock.json","/src/storage/backup.ts","/backup.json","/dist-web/%2e%2e/package.json","//attacker.example/index.html"]){
+    for(const path of ["/frontend/pages/index.html","/frontend/scripts/app-bootstrap.js","/frontend/styles/app-shell.css","/.git/config","/package-lock.json","/src/storage/backup.ts","/dist-web/storage/backup.js.map","/backup.json","/dist-web/%2e%2e/package.json","//attacker.example/index.html"]){
         assert.equal((await send(path)).status,404,path);
     }
     assert.equal((await send("/dist-web/vendor/exceljs.min.js")).status,200);

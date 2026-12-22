@@ -17,6 +17,7 @@ import {minorToDecimalString} from "../../domain/finance/money.js";
 import {sameRecordSet} from "../../domain/finance/record-metadata.js";
 
 type Session={active:false}|{active:true;user:{id:string;issuer?:string;handle:string};csrf:string};
+type Vault={initialized:boolean;enabled:boolean;unlocked:boolean};
 type Ledger={initialized:false;revision:0}|{initialized:true;revision:number;digest:string;updatedAt:string;counts:{store:string;count:number}[];currencyTotals:CurrencyNetWorth[];backup?:FinanceBackup};
 export function mountSharedLedger(parent:HTMLElement,language:"vi"|"en",getSession:()=>Session,sharedMode=false){
     const say=(vi:string,en:string)=>language==="en"?en:vi;
@@ -58,13 +59,54 @@ export function mountSharedLedger(parent:HTMLElement,language:"vi"|"en",getSessi
         imported.value=importPassword.value=backupPassword.value=backupConfirm.value=saved.value="";
         evidence.textContent="";delete evidence.dataset.state;controls();
     }
+    const vaultPanel=document.createElement("section");vaultPanel.id="shared-vault";vaultPanel.hidden=true;
+    const vaultTitle=document.createElement("h4");vaultTitle.textContent=say("Kho mã hóa SQLite","Encrypted SQLite vault");
+    const vaultNotice=document.createElement("p");vaultNotice.setAttribute("role","status");vaultNotice.id="shared-vault-status";
+    const vaultSetup=document.createElement("details"),vaultUnlock=document.createElement("div");
+    const vaultSetupTitle=document.createElement("summary");vaultSetupTitle.id="vault-setup-toggle";vaultSetupTitle.textContent=say("Thiết lập mã hóa","Set up encryption");vaultSetup.append(vaultSetupTitle);
+    const vaultField=(parent:HTMLElement,id:string,type:string,label:string)=>{
+        const el=document.createElement("input");el.id=id;el.type=type;el.setAttribute("aria-label",label);
+        if(type==="file")el.accept=".json,application/json";else{el.placeholder=label;el.autocomplete="new-password";el.maxLength=256;}
+        parent.append(el);return el;
+    };
+    const vaultButton=(parent:HTMLElement,id:string,label:string)=>{const b=document.createElement("button");b.id=id;b.type="button";b.textContent=label;parent.append(b);return b;};
+    const vaultWarning=document.createElement("p");vaultWarning.textContent=say("Tạo và kiểm tra backup mã hóa trước khi bật. Mật khẩu kho riêng, tối thiểu 12 ký tự; quên mật khẩu chỉ có thể phục hồi từ backup độc lập. Không mã hóa IndexedDB hoặc bản sao cũ.","Create and verify an encrypted backup first. Use a separate vault password of at least 12 characters; a lost password requires an independent backup. IndexedDB and old copies are not encrypted.");
+    vaultSetup.append(vaultWarning);
+    const vaultBackupPassword=vaultField(vaultSetup,"vault-backup-password","password",say("Mật khẩu backup","Backup password"));
+    const vaultBackupConfirm=vaultField(vaultSetup,"vault-backup-confirm","password",say("Nhập lại mật khẩu backup","Confirm backup password"));
+    const vaultDownload=vaultButton(vaultSetup,"vault-download",say("Tải backup mã hóa","Download encrypted backup"));
+    const vaultFile=vaultField(vaultSetup,"vault-file","file",say("Chọn lại backup vừa tải","Reselect downloaded backup"));
+    const vaultVerify=vaultButton(vaultSetup,"vault-verify",say("Xác minh backup","Verify backup"));
+    const vaultPassword=vaultField(vaultSetup,"vault-password","password",say("Mật khẩu kho mã hóa","Vault password"));
+    const vaultConfirm=vaultField(vaultSetup,"vault-confirm","password",say("Nhập lại mật khẩu kho","Confirm vault password"));
+    const vaultEnable=vaultButton(vaultSetup,"vault-enable",say("Bật mã hóa SQLite","Enable SQLite encryption"));
+    const unlockPassword=vaultField(vaultUnlock,"vault-unlock-password","password",say("Mật khẩu kho mã hóa","Vault password"));
+    const vaultOpen=vaultButton(vaultUnlock,"vault-unlock",say("Mở khóa","Unlock"));
+    let vault:Vault|undefined,vaultSource:Extract<Ledger,{initialized:true}>|undefined,vaultBackupDigest="",vaultVerified=false;
+    vaultPanel.append(vaultTitle,vaultNotice,vaultSetup,vaultUnlock);section.append(vaultPanel);
+    const vaultInputs=[vaultBackupPassword,vaultBackupConfirm,vaultFile,vaultPassword,vaultConfirm,unlockPassword];
+    function vaultControls(){
+        vaultPanel.hidden=!vault?.initialized;
+        vaultSetup.hidden=!vault?.initialized||vault.enabled;
+        vaultUnlock.hidden=!vault?.enabled||vault.unlocked;
+        for(const el of [...vaultInputs,vaultDownload,vaultVerify,vaultEnable,vaultOpen])el.disabled=busy;
+        vaultVerify.disabled=busy||!vaultBackupDigest;
+        vaultEnable.disabled=busy||!vaultVerified||!vaultSource;
+    }
+    function resetVaultEvidence(){vaultSource=undefined;vaultBackupDigest="";vaultVerified=false;for(const el of vaultInputs)el.value="";vaultControls();}
+    function showVault(value:Vault){
+        vault=value;resetVaultEvidence();
+        vaultNotice.textContent=value.enabled?(value.unlocked?say("Đã mở khóa cho phiên này. Đăng xuất để khóa lại.","Unlocked for this session. Sign out to lock again."):say("Kho đang khóa. Nhập mật khẩu riêng để đọc sổ.","Vault locked. Enter the separate passphrase to read the ledger.")):say("SQLite chưa được mã hóa.","SQLite is not encrypted.");
+    }
+    function clearVault(){vault=undefined;vaultSetup.open=false;resetVaultEvidence();vaultNotice.textContent="";}
     section.append(migration);
+
     const editor=mountLedgerEditor(section,language,command=>submit(command));
     const page=location.pathname.split("/").pop()||"index.html";
     const advanced=sharedMode?mountAdvancedEditor(section,language,page,command=>submit(command)):undefined;
     const view=sharedMode?mountSharedWorkspaceView(section,language,page):undefined;
     const recovery:ReturnType<typeof mountSharedRecovery>|undefined=sharedMode&&page==="account-demo.html"?mountSharedRecovery(section,language,(backup,expectedRevision,expectedDigest)=>void run(async(s,valid)=>{const result=await api("restore",{confirm:true,expectedRevision,expectedDigest,backup},s);if(valid())display(result);}),()=>void run(async(s,valid)=>{const result=await api("checkpoint",{},s);if(valid()){if(result.initialized&&result.backup)recovery?.show(result.backup);else recovery?.noCheckpoint();}})):undefined;
-    function clear(){generation++;resetMigration();migration.hidden=true;revision=0;delete status.dataset.revision;delete status.dataset.migration;editor.clear();advanced?.clear();view?.clear();recovery?.clear();summary.replaceChildren();status.textContent="";status.dataset.state="idle";prepare.hidden=commit.hidden=true;}
+    function clear(){generation++;clearVault();resetMigration();migration.hidden=true;revision=0;delete status.dataset.revision;delete status.dataset.migration;editor.clear();advanced?.clear();view?.clear();recovery?.clear();summary.replaceChildren();status.textContent="";status.dataset.state="idle";prepare.hidden=commit.hidden=true;}
     function reset(){clear();section.hidden=!getSession().active;}
     function renderTotals(totals:CurrencyNetWorth[],counts:{store:string;count:number}[]){
         summary.replaceChildren();
@@ -72,16 +114,33 @@ export function mountSharedLedger(parent:HTMLElement,language:"vi"|"en",getSessi
         for(const item of counts){const li=document.createElement("li");li.textContent=item.store+": "+item.count;summary.append(li);}
     }
     function key(s:Session){return s.active?JSON.stringify([s.user.issuer??"mafiko:local",s.user.id,s.csrf]):"";}
-    async function api(path:string,input:object,session:Session):Promise<Ledger>{
+    async function request(path:string,input:object,session:Session){
         if(!session.active||key(getSession())!==key(session))throw Error("ACCOUNT_REQUIRED");
         const res=await fetch("/api/v1/account/ledger/"+path,{method:"POST",headers:{"X-MafiKO-Client":"1","Content-Type":"application/json","X-MafiKO-Account-CSRF":session.csrf},credentials:"same-origin",cache:"no-store",redirect:"error",signal:AbortSignal.timeout(30000),body:JSON.stringify(input)});
         if(!res.headers.get("content-type")?.startsWith("application/json"))throw Error("UNAVAILABLE");
         const data=await res.json();if(!res.ok)throw Error(data.error||"UNAVAILABLE");
-        if(data.apiVersion!==1||typeof data.ledger?.initialized!=="boolean")throw Error("UNAVAILABLE");
+        if(data.apiVersion!==1)throw Error("UNAVAILABLE");
+        return data;
+    }
+    async function api(path:string,input:object,session:Session):Promise<Ledger>{
+        const data=await request(path,input,session);
+        if(typeof data.ledger?.initialized!=="boolean")throw Error("UNAVAILABLE");
         return data.ledger;
     }
+    async function vaultApi(path:string,input:object,session:Session):Promise<Vault>{
+        const {vault:value}=await request("vault/"+path,input,session);
+        if(!value||typeof value.initialized!=="boolean"||typeof value.enabled!=="boolean"||typeof value.unlocked!=="boolean")throw Error("UNAVAILABLE");
+        return value;
+    }
+    async function loadLedger(session:Session,valid:()=>boolean){
+        const value=await vaultApi("status",{},session);if(!valid())return;
+        showVault(value);
+        if(value.enabled&&!value.unlocked){status.dataset.state="locked";status.textContent=say("Cần mở khóa kho SQLite.","Unlock SQLite vault to continue.");return;}
+        const ledger=await api("read",{},session);if(valid())display(ledger);
+
+    }
     function display(ledger:Ledger){
-        resetMigration();migration.hidden=ledger.initialized;commit.hidden=true;prepare.hidden=ledger.initialized;summary.replaceChildren();
+        resetVaultEvidence();resetMigration();migration.hidden=ledger.initialized;commit.hidden=true;prepare.hidden=ledger.initialized;summary.replaceChildren();
         status.dataset.state=ledger.initialized?"ready":"empty";
         status.textContent=ledger.initialized?say("Đã đọc sổ chung · phiên bản ","Shared ledger loaded · revision ")+ledger.revision:say("Tài khoản chưa có sổ chung. Có thể tạo bản sao một lần từ sổ trình duyệt hiện tại.","No shared ledger for this account. You can create a one-time copy of this browser ledger.");
         revision=ledger.revision;status.dataset.revision=String(revision);editor.clear();advanced?.clear();view?.clear();recovery?.clear();
@@ -90,11 +149,46 @@ export function mountSharedLedger(parent:HTMLElement,language:"vi"|"en",getSessi
     async function run(fn:(s:Session,valid:()=>boolean)=>Promise<void>){
         if(busy)return;const session=getSession();if(!session.active)return;
         const version=generation,valid=()=>version===generation&&key(getSession())===key(session)&&!document.hidden;
-        busy=true;controls();editor.busy(true);advanced?.busy(true);recovery?.busy(true);for(const b of [check,prepare,commit])b.disabled=true;
+        busy=true;controls();vaultControls();editor.busy(true);advanced?.busy(true);recovery?.busy(true);for(const b of [check,prepare,commit])b.disabled=true;
         try{await fn(session,valid);}catch(error){if(valid()){clear();status.dataset.state="error";status.textContent=error instanceof Error&&error.message==="MIGRATION_UNVERIFIED"?say("Có thể sổ đã được tạo, nhưng chưa xác minh được bản đọc lại. Không thử ghi đè; đọc sổ chung để kiểm tra. Bản gốc còn nguyên.","Ledger may have been created but readback could not be verified. Do not overwrite; read the shared ledger to inspect it. Original retained."):error instanceof Error&&error.message==="STALE_PREVIEW"?say("Sổ trình duyệt đã thay đổi. Đọc lại và tạo backup mới trước khi chuyển.","Browser ledger changed. Reload and create a new backup before migration."):error instanceof Error&&error.message==="LEDGER_CONFLICT"?say("Sổ đã thay đổi ở trình duyệt khác. Đọc lại trước khi sửa; không tự ghi đè.","Ledger changed in another browser. Reload before editing; no automatic overwrite."):error instanceof Error&&error.message==="LEDGER_EXISTS"?say("Sổ chung đã tồn tại; không ghi đè. Đọc lại sổ.","Shared ledger already exists; no overwrite. Read it again."):say("Không hoàn tất được thao tác. Kiểm tra phiên tài khoản và tính toàn vẹn sổ. Sổ trình duyệt không thay đổi.","Could not complete. Check account session and ledger integrity. Browser ledger unchanged.");}}
-        finally{busy=false;controls();editor.busy(false);advanced?.busy(false);recovery?.busy(false);for(const b of [check,prepare,commit])b.disabled=false;}
+        finally{busy=false;controls();vaultControls();editor.busy(false);advanced?.busy(false);recovery?.busy(false);for(const b of [check,prepare,commit])b.disabled=false;}
     }
-    function load(){if(busy)return;clear();void run(async(s,valid)=>{const ledger=await api("read",{},s);if(valid())display(ledger);});}
+    function load(){if(busy)return;clear();void run(loadLedger);}
+    function vaultError(error:unknown){
+        const message=error instanceof Error?error.message:"";
+        vaultNotice.textContent=message==="VAULT_UNLOCK_FAILED"?say("Sai mật khẩu kho.","Incorrect vault passphrase."):message==="TRY_LATER"?say("Thử lại sau một phút.","Try again in a minute."):message==="LEDGER_CONFLICT"?say("Sổ đã thay đổi. Đọc lại và tạo backup mới.","Ledger changed. Reload and create a new backup."):say("Không hoàn tất. Kiểm tra mật khẩu và đọc lại trạng thái kho.","Could not complete. Check the passphrase and reload vault status.");
+    }
+    vaultDownload.onclick=()=>void run(async(s,valid)=>{
+        const secret=vaultBackupPassword.value,confirmation=vaultBackupConfirm.value;resetVaultEvidence();
+        try{
+            if(secret!==confirmation)throw Error("PASSWORD_MISMATCH");
+            const ledger=await api("read",{},s);if(!valid()||!ledger.initialized||!ledger.backup)return;
+            const result=await createRestoreCheckpoint(ledger.backup,secret);if(!valid())return;
+            vaultSource=ledger;vaultBackupDigest=result.digest;
+            const url=URL.createObjectURL(result.file),a=document.createElement("a");a.href=url;a.download="mafiko-vault-safety-"+Date.now()+".json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+            vaultNotice.textContent=say("Chọn lại đúng file vừa tải.","Reselect the exact downloaded file.");
+        }catch(error){if(valid())vaultError(error);}
+    });
+    vaultFile.onchange=()=>{vaultVerified=false;vaultControls();};
+    vaultVerify.onclick=()=>void run(async(_s,valid)=>{
+        const file=vaultFile.files?.[0];vaultVerified=false;
+        try{const ok=!!file&&!!vaultBackupDigest&&await verifyCheckpointFile(file,vaultBackupDigest);if(valid()){vaultVerified=ok;vaultNotice.textContent=ok?say("Backup đã xác minh.","Backup verified."):say("File không khớp.","File does not match.");}}catch(error){if(valid())vaultError(error);}
+    });
+    vaultEnable.onclick=()=>void run(async(s,valid)=>{
+        const passphrase=vaultPassword.value,confirmation=vaultConfirm.value,source=vaultSource;
+        vaultPassword.value=vaultConfirm.value="";
+        if(!vaultVerified||!source||passphrase!==confirmation||[...passphrase].length<12){vaultError(Error("VAULT_PASSPHRASE_INVALID"));return;}
+        if(!window.confirm(say("Bật mã hóa sổ SQLite và bản khôi phục? Giữ backup đã xác minh. Không có chức năng đặt lại mật khẩu kho.","Encrypt SQLite ledger and restore checkpoint? Keep the verified backup. There is no vault password reset.")))return;
+        try{
+            await vaultApi("enable",{confirm:true,passphrase,expectedRevision:source.revision,expectedDigest:source.digest},s);
+            if(valid())await loadLedger(s,valid);
+        }catch(error){if(valid()){resetVaultEvidence();vaultError(error);}}
+    });
+    vaultOpen.onclick=()=>void run(async(s,valid)=>{
+        const passphrase=unlockPassword.value;unlockPassword.value="";
+        try{await vaultApi("unlock",{passphrase},s);if(valid())await loadLedger(s,valid);}
+        catch(error){if(valid())vaultError(error);}
+    });
     check.onclick=load;
     prepare.onclick=()=>void run(async(s,valid)=>{
         const target=await api("status",{},s);if(!valid())return;if(target.initialized){const ledger=await api("read",{},s);if(valid())display(ledger);return;}
@@ -150,7 +244,7 @@ export function mountSharedLedger(parent:HTMLElement,language:"vi"|"en",getSessi
             let ledger:Ledger;try{ledger=await api("read",{},s);}catch{throw Error("MIGRATION_UNVERIFIED");}if(!valid())return;
             if(!ledger.initialized||ledger.revision!==1||!ledger.backup)throw Error("MIGRATION_UNVERIFIED");
             try{assertMigrationMatch(snapshot,ledger.backup);}catch{throw Error("MIGRATION_UNVERIFIED");}
-            display(ledger);status.dataset.migration="verified";
+            const vaultState=await vaultApi("status",{},s);if(!valid())return;showVault(vaultState);display(ledger);status.dataset.migration="verified";
             status.textContent+=say(" · Đối chiếu 12/12 kho thành công."," · All 12 stores reconciled.");
         }
     });

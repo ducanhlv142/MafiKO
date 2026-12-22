@@ -98,6 +98,13 @@ export async function handleLocalApi(req,res,url,canonical,sessions,ai,accounts,
                 authorize();
                 const input=await body(req,["/api/v1/account/ledger/initialize","/api/v1/account/ledger/restore"].includes(path)?MAX_LEDGER_BYTES+1024:path==="/api/v1/account/ledger/command"?16384:1024);
                 if(!input||typeof input!=="object"||Array.isArray(input))throw new ApiError(400,"INVALID_INPUT");
+                const acceptKey=key=>accounts.setVaultKey(id,req.headers["x-mafiko-account-csrf"],key);
+                if(path==="/api/v1/account/ledger/vault/status"&&Object.keys(input).length===0)
+                    return reply(res,200,{apiVersion:API_VERSION,vault:await ledgers.vaultStatus(authorize)});
+                if(path==="/api/v1/account/ledger/vault/enable"&&Object.keys(input).length===4&&input.confirm===true&&typeof input.passphrase==="string"&&Number.isSafeInteger(input.expectedRevision)&&input.expectedRevision>=1&&typeof input.expectedDigest==="string"&&/^[a-f0-9]{64}$/.test(input.expectedDigest))
+                    return reply(res,200,{apiVersion:API_VERSION,vault:await ledgers.enableVault(authorize,acceptKey,input.passphrase,input.expectedRevision,input.expectedDigest)});
+                if(path==="/api/v1/account/ledger/vault/unlock"&&Object.keys(input).length===1&&typeof input.passphrase==="string")
+                    return reply(res,200,{apiVersion:API_VERSION,vault:await ledgers.unlockVault(authorize,acceptKey,input.passphrase)});
                 if(path==="/api/v1/account/ledger/status"&&Object.keys(input).length===0)
                     return reply(res,200,{apiVersion:API_VERSION,ledger:await ledgers.read(authorize,false)});
                 if(path==="/api/v1/account/ledger/read"&&Object.keys(input).length===0)
