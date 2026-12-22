@@ -7,7 +7,7 @@
     "build": "node scripts/clean-web.mjs && tsc -p tsconfig.build.json && node scripts/build-pwa.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
-    "check": "npm run typecheck && npm test && npm run build",
+    "check": "node --check scripts/browser-smoke.mjs && npm run typecheck && npm test && npm run build",
     "prestart": "npm run check:runtime-version && npm run build",
     "start": "node scripts/serve.mjs",
     "check:security": "node scripts/security-smoke.mjs",

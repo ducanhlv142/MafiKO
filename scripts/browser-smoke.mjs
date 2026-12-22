@@ -989,8 +989,8 @@ try{
     await click("#mobile-ledger-export");
     const vaultBackup=await until(async()=>{const names=await readdir(downloads);return names.find(name=>name==="MafiKO-mobile-r2.json");},"Vault backup was not downloaded",30000);
     await until(()=>js("!document.querySelector('#mobile-ledger-file').disabled"),"Vault backup operation still busy");
-    const {root:vaultDoc}=await cdp("DOM.getDocument");const {nodeId:vaultFile}=await cdp("DOM.querySelector",{nodeId:vaultDoc.nodeId,selector:"#mobile-ledger-file"});
-    await cdp("DOM.setFileInputFiles",{nodeId:vaultFile,files:[join(downloads,vaultBackup)]});
+    const {root:mobileVaultDoc}=await cdp("DOM.getDocument");const {nodeId:mobileVaultFile}=await cdp("DOM.querySelector",{nodeId:mobileVaultDoc.nodeId,selector:"#mobile-ledger-file"});
+    await cdp("DOM.setFileInputFiles",{nodeId:mobileVaultFile,files:[join(downloads,vaultBackup)]});
     await js("document.querySelector('#mobile-vault').open=true");
     await change("#mobile-ledger-password","synthetic vault backup password");
     await change("#mobile-vault-password","synthetic device vault password");
