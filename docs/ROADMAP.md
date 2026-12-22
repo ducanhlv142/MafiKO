@@ -13,6 +13,9 @@ Updated 16 December 2026. The earlier cost-aware plan is preserved below for dec
 | 30 | Workspace-aware AI preview/manual handoff; direct ChatGPT prototype |
 | 31 | Local deterministic reminders |
 | 32 | RC packaging, audit, Windows and static package checks, user acceptance |
+| 33 | Experimental mobile cloud identity and encrypted sync |
+| 34A | Opt-in SQLite ledger vault, verified safety backup and per-session unlock |
+| 34B–38 (planned) | Browser/mobile storage encryption, anti-bot on hosted auth, MFA, production source hardening, independent security review |
 
 Release tiers: local RC first; experimental Google/email/Supabase and direct AI require separate live acceptance. Mobile static PWA is independent and uses manual backup transfer; mobile account authentication and real device acceptance remain open. Automatic sync, durable notifications, native store distribution, full account-workspace parity, paid integrations and OS-backed at-rest encryption are deferred or separately gated. See [release readiness](RELEASE-READINESS.md) for actual evidence and outstanding gates.
 

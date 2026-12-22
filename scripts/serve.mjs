@@ -16,7 +16,7 @@ import {fileURLToPath,pathToFileURL} from "node:url";
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)),"..");
 const pages=new Set(["index.html","mobile-cloud.html","mobile-cloud-config.html","account-demo.html","transactions.html","budgets.html","loans.html","categories.html","savings.html","goals.html","recurring.html","adjustments.html","history.html","integrity.html","app-shell.css","dashboard.css","theme-init.js","app-bootstrap.js","pwa-client.js","runtime-client.js","manifest.webmanifest","sw.js","offline-repair.html","offline-repair.js"]);
-const types={".html":"text/html; charset=utf-8",".css":"text/css; charset=utf-8",".js":"text/javascript; charset=utf-8",".map":"application/json",".svg":"image/svg+xml",".png":"image/png",".webmanifest":"application/manifest+json"};
+const types={".html":"text/html; charset=utf-8",".css":"text/css; charset=utf-8",".js":"text/javascript; charset=utf-8",".svg":"image/svg+xml",".png":"image/png",".webmanifest":"application/manifest+json"};
 export const securityHeaders={
     "Content-Security-Policy":"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-src 'none'; frame-ancestors 'none'; form-action 'self'; worker-src 'self' blob:",
     "X-Frame-Options":"DENY",
@@ -60,7 +60,7 @@ export function createLocalServer({assetRoot=root,workerAtRoot=false,enableApi=!
             if(req.method!=="GET"&&req.method!=="HEAD"){res.writeHead(405,{Allow:"GET, HEAD"}).end();return;}
             const name=decodeURIComponent(url.pathname==="/"?"/index.html":url.pathname).slice(1);
 
-            const allowed=name==="dist-web/vendor/exceljs.min.js"||pages.has(name)||isKuvkoPublicAsset(name)||/^assets\/(?:mafiko-mark|finance-orbit|flag-vn|flag-gb)\.svg$/.test(name)||/^dist-web\/[a-zA-Z0-9_/-]+\.(js|js\.map)$/.test(name)||/^dist-web\/pwa\/icon-(?:192|512|maskable)\.png$/.test(name) ;
+            const allowed=name==="dist-web/vendor/exceljs.min.js"||pages.has(name)||isKuvkoPublicAsset(name)||/^assets\/(?:mafiko-mark|finance-orbit|flag-vn|flag-gb)\.svg$/.test(name)||/^dist-web\/[a-zA-Z0-9_/-]+\.js$/.test(name)||/^dist-web\/pwa\/icon-(?:192|512|maskable)\.png$/.test(name) ;
             if(!allowed){res.writeHead(404).end("Not found");return;}
             const path=resolve(root,workerAtRoot?name:name==="sw.js"?"dist-web/pwa/sw.js":sourcePath(name));
             if(!path.startsWith(root+sep)){res.writeHead(404).end("Not found");return;}

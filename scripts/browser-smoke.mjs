@@ -413,6 +413,37 @@ try{
     await click("#shared-restore-checkpoint");
     await until(()=>js("!document.querySelector('#shared-restore-confirm').hidden"),"Restore checkpoint preview missing");
     assert.match(await js("document.querySelector('#shared-restore-diff').textContent"),/889000 VND/);
+    // SQLite vault requires a verified, separately password-protected recovery file.
+    await click("#vault-setup-toggle");
+    assert.equal(await js("document.querySelector('#vault-enable').disabled"),true);
+    await change("#vault-backup-password","synthetic vault backup password");await change("#vault-backup-confirm","synthetic vault backup password");
+    await click("#vault-download");
+    const vaultFile=await until(async()=>{const names=await readdir(sharedDownloads);return names.find(n=>n.startsWith("mafiko-vault-safety-")&&n.endsWith(".json"));},"Vault safety backup not downloaded",30000);
+    const vaultText=await readFile(join(sharedDownloads,vaultFile),"utf8");
+    assert.equal(JSON.parse(vaultText).app,"MafiKO-ProtectedBackup");
+    const vaultDoc=await cdp("DOM.getDocument"),vaultNode=await cdp("DOM.querySelector",{nodeId:vaultDoc.root.nodeId,selector:"#vault-file"});
+    await cdp("DOM.setFileInputFiles",{nodeId:vaultNode.nodeId,files:[join(sharedDownloads,sharedFile)]});
+    await click("#vault-verify");
+    await until(()=>js("!document.querySelector('#vault-verify').disabled"),"Vault verification did not finish");
+    assert.equal(await js("document.querySelector('#vault-enable').disabled"),true);
+    await cdp("DOM.setFileInputFiles",{nodeId:vaultNode.nodeId,files:[join(sharedDownloads,vaultFile)]});
+    await click("#vault-verify");
+    await until(()=>js("!document.querySelector('#vault-enable').disabled"),"Vault safety file verification failed");
+    await change("#vault-password","synthetic vault passphrase");await change("#vault-confirm","synthetic vault passphrase");
+    await js("window.confirm=()=>true;document.querySelector('#vault-enable').click()");
+    await until(()=>js("document.querySelector('#vault-setup-toggle').parentElement.hidden && document.querySelector('#shared-ledger-status').dataset.state==='ready'"),"Vault activation failed");
+    await click("#identity-logout");
+    await until(()=>js("document.querySelector('#identity-status').dataset.state==='inactive'"),"Vault sign out failed");
+    await change("#identity-handle","smoke-user");await change("#identity-password","synthetic changed password");await click("#identity-login");
+    await until(()=>js("document.querySelector('#shared-ledger-status')?.dataset.state==='locked'"),"Vault not locked after new sign-in");
+    assert.equal(await js("document.querySelector('#shared-ledger-summary').children.length"),0);
+    await change("#vault-unlock-password","synthetic incorrect passphrase");await click("#vault-unlock");
+    await until(()=>js("!document.querySelector('#vault-unlock').disabled"),"Wrong vault passphrase did not finish");
+    assert.equal(await js("document.querySelector('#shared-ledger-status').dataset.state"),"locked");
+    await change("#vault-unlock-password","synthetic vault passphrase");await click("#vault-unlock");
+    await until(()=>js("document.querySelector('#shared-ledger-status')?.dataset.state==='ready'"),"Vault unlock failed");
+    assert.match(await js("document.querySelector('#shared-ledger-summary').textContent"),/890000 VND/);
+
     await screenshot("shared-ledger-recovery");
     await click("#identity-logout");
     await until(()=>js("document.querySelector('#identity-status').dataset.state==='inactive'"),"Shared workspace logout failed");

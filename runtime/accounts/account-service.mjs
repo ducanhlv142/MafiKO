@@ -20,9 +20,9 @@ export function setAccountCookie(value){
 export function createAccountService({dir=join(homedir(),".mafiko","accounts"),now=Date.now}={}){
     let store,identityDb,closed=false,inFlight=0,attempts=[];
     const sessions=new Map();
-    function drop(key){const s=sessions.get(key);if(s){sessions.delete(key);s.cloud?.controller.abort();if(s.cloud)s.cloud.accessToken=undefined;}}
+    function drop(key){const s=sessions.get(key);if(s){sessions.delete(key);s.vaultKey?.fill(0);delete s.vaultKey;s.cloud?.controller.abort();if(s.cloud)s.cloud.accessToken=undefined;}}
     const prune=()=>{const time=now();for(const [id,s] of sessions)if(s.expiresAt<=time||s.lastUsedAt+IDLE<=time||s.user.provider==="local"&&identityDb?.credentialStamp(s.user.id)!==s.credentialStamp)drop(id);};
-    const sweep=setInterval(()=>{const time=now();for(const [key,s] of sessions)if(s.cloud&&(s.expiresAt<=time||s.lastUsedAt+IDLE<=time))drop(key);},5000);sweep.unref();
+    const sweep=setInterval(()=>{const time=now();for(const [key,s] of sessions)if(s.expiresAt<=time||s.lastUsedAt+IDLE<=time)drop(key);},5000);sweep.unref();
     const get=id=>{
         prune();if(!valid(id))return undefined;
         const key=hash(id),session=sessions.get(key);
@@ -87,7 +87,8 @@ export function createAccountService({dir=join(homedir(),".mafiko","accounts"),n
             }finally{cloud.busy=false;}
         },
         // Future ledger APIs must derive ownership exclusively from this verified session.
-        requireOwner(id,csrf){const s=authorize(id,csrf);return {issuer:s.user.issuer??"mafiko:local",subject:s.user.id};},
+        requireOwner(id,csrf){const s=authorize(id,csrf);return {issuer:s.user.issuer??"mafiko:local",subject:s.user.id,...(s.vaultKey?{vaultKey:s.vaultKey}:{})};},
+        setVaultKey(id,csrf,key){const s=authorize(id,csrf);s.vaultKey?.fill(0);s.vaultKey=key;},
         listSessions(id,csrf){
             const current=authorize(id,csrf);
             return [...sessions.values()].filter(s=>ownerKey(s.user)===ownerKey(current.user)).map(s=>({ref:s.sessionRef,current:s===current,expiresAt:s.expiresAt,idleExpiresAt:Math.min(s.expiresAt,s.lastUsedAt+IDLE)}));

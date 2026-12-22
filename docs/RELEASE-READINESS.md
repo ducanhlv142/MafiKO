@@ -28,13 +28,13 @@ Audit baseline: main `41a1a5598e0071c8642609eda834b0c26fffa034`, 16 December 202
 
 ## Residual technical debt and boundaries
 
-- Local IndexedDB and SQLite are plaintext at rest. Login gates account API access, not the OS filesystem, extensions or a compromised runtime. Browser guest ledger is independent of login. Audit is not tamper-proof.
+- Local IndexedDB and unprotected SQLite ledgers are plaintext at rest. The opt-in SQLite vault protects current ledger and restore-checkpoint payloads only; metadata and previous copies remain outside its boundary. Login gates account API access, not the OS filesystem, extensions or a compromised runtime. Browser guest ledger is independent of login. Audit is not tamper-proof.
 - SQLite shared mode is intentionally not full legacy parity. Account deletion with history, arbitrary splits, individual trash recovery, some edits and Excel/CSV parity remain limited; use verified backup transfer where appropriate, not blind cross-workspace edits.
 - OAuth callback/session switching races need dedicated concurrent-flow review before live cloud promotion. Provider sessions expire; no refresh token persistence or cross-device revocation guarantee. Mobile HTTPS identity flow is absent.
 - Cloud is encrypted opaque snapshot storage, not an authoritative server-side finance engine. Honest-client plaintext equivalence, size limit (4 MiB), no distributed lock or auto-retry, manual conflict handling and offline backup requirements remain. Supabase project not provisioned.
 - AI has independent authorization; guest manual text/experimental guest direct request is not a server-enforced aggregate-only endpoint. Account preview regeneration is constrained; revocation cannot undo sent data. Plan eligibility/charges/limits and remote retention need live confirmation; no paid fallback.
 - Reviewed npm advisories remain; bundled ExcelJS may have separate supply-chain exposure. Avoid untrusted spreadsheets. No full source security audit, fuzzing, penetration test, accessibility certification or realistic large-ledger benchmark is claimed.
-- Node SQLite is an evolving API; pinned major support and tests reduce but do not eliminate upgrade risk. Downgrades across schema v3 are not supported by older binaries.
+- Node SQLite is an evolving API; pinned major support and tests reduce but do not eliminate upgrade risk. Downgrades across schema v4 are not supported by older binaries.
 - Reminder refresh is read-only, no background delivery. Duplicate heuristic can produce false positives.
 - Public licensing/distribution decision remains with owner; existing ISC metadata is not a new legal license determination.
 
