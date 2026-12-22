@@ -108,7 +108,22 @@ function Install-MafiKOPortableRuntime {
         # Publish only a fully extracted and verified runtime. A unique folder
         # avoids replacing another launcher process's valid cached runtime.
         $destination = Join-Path $CacheRoot "$archiveName-$id"
-        [IO.Directory]::Move($unpacked, $destination)
+        # Windows Defender/indexers may briefly hold a handle after the Node probe.
+        # Retry only the atomic rename, never re-download, bypass verification or
+        # publish a partial directory. A permanent permission problem still fails.
+        for ($attempt = 1; $attempt -le 6; $attempt++) {
+            try {
+                [IO.Directory]::Move($unpacked, $destination)
+                break
+            } catch {
+                $cause = $_.Exception
+                while ($cause.InnerException) { $cause = $cause.InnerException }
+                $retryable = ($cause -is [IO.IOException]) -or ($cause -is [UnauthorizedAccessException])
+                if (-not $retryable -or $attempt -eq 6 -or (Test-Path -LiteralPath $destination) -or -not (Test-Path -LiteralPath $unpacked -PathType Container)) { throw }
+                Write-Host 'Windows is holding the verified runtime directory; retrying the atomic move...'
+                Start-Sleep -Milliseconds (250 * [math]::Pow(2, $attempt - 1))
+            }
+        }
         return [pscustomobject]@{
             Node = (Join-Path $destination 'node.exe')
             Npm = (Join-Path $destination 'node_modules\npm\bin\npm-cli.js')
