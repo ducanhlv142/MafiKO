@@ -9,7 +9,7 @@
 <section id="cloud-verified" hidden><h2>Đã xác minh / Verified</h2><p>Đồng bộ snapshot thủ công / Manual encrypted snapshot sync.</p></section>
 <section id="mobile-ledger" hidden aria-labelledby="mobile-ledger-title">
 <h2 id="mobile-ledger-title">Sổ tài khoản / Account ledger</h2>
-<p>Chỉ khởi tạo một lần từ bản sao mã hóa. Không thay thế sổ đã có bằng chức năng khởi tạo hoặc thay đổi sổ khách. Dữ liệu lưu cục bộ chưa được mã hóa. / Initialize once from an encrypted backup. Existing and guest ledgers stay unchanged. Local data is not encrypted at rest.</p>
+<p>Chỉ khởi tạo một lần từ bản sao mã hóa. Không thay thế sổ đã có bằng chức năng khởi tạo hoặc thay đổi sổ khách. Có thể bật mã hóa sổ tài khoản bên dưới. / Initialize once from an encrypted backup. Existing and guest ledgers stay unchanged. Enable optional local account encryption below.</p>
 <p id="mobile-ledger-status" role="status" aria-live="polite"></p>
 <pre id="mobile-ledger-details" style="white-space:pre-wrap"></pre>
 <button id="mobile-ledger-read" type="button" disabled>Đọc sổ / Read ledger</button>
@@ -18,6 +18,16 @@
 <p><label for="mobile-ledger-repeat">Nhập lại mật khẩu khi xuất / Repeat password for export</label><input id="mobile-ledger-repeat" type="password" autocomplete="off" maxlength="1024" disabled></p>
 <button id="mobile-ledger-init" type="button" disabled>Khởi tạo từ bản sao / Initialize from backup</button>
 <button id="mobile-ledger-export" type="button" disabled>Xuất bản sao mã hóa / Export encrypted backup</button>
+<details id="mobile-vault">
+<summary>Kho mã hóa thiết bị / Device vault</summary>
+<p>Để bật: xuất bản sao mã hóa, chọn lại file và mật khẩu backup ở trên, rồi đặt mật khẩu kho riêng (ít nhất 12 ký tự). Không thể lấy lại mật khẩu kho. / To enable: export and reselect an encrypted backup above, enter its password, then set a separate vault passphrase (at least 12 characters). No password recovery.</p>
+<p><label for="mobile-vault-password">Mật khẩu kho / Vault passphrase</label><input id="mobile-vault-password" type="password" autocomplete="off" maxlength="1024" disabled></p>
+<p><label for="mobile-vault-repeat">Nhập lại khi bật / Repeat to enable</label><input id="mobile-vault-repeat" type="password" autocomplete="off" maxlength="1024" disabled></p>
+<button id="mobile-vault-enable" type="button" disabled>Bật mã hóa / Enable encryption</button>
+<button id="mobile-vault-unlock" type="button" disabled>Mở kho / Unlock vault</button>
+<button id="mobile-vault-lock" type="button" disabled>Khóa kho / Lock vault</button>
+<p>Chỉ bảo vệ sổ tài khoản và checkpoint trên thiết bị này, không phải sổ khách hay các bản sao cũ. / Protects this account ledger and checkpoint only, not guest data or old copies.</p>
+</details>
 <div id="mobile-editors"></div>
 </section>
 <section id="mobile-sync" hidden aria-labelledby="mobile-sync-title">

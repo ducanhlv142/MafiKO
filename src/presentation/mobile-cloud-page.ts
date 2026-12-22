@@ -1,3 +1,4 @@
+import { MobileVaultSession } from "../infrastructure/indexeddb/mobile-vault.js";
 import { MobileWorkspaceGate } from "./mobile-workspace-gate.js";
 import { mountMobileSync } from "./mobile-sync-panel.js";
 import { mountMobileLedgerPanel } from "./mobile-ledger-panel.js";
@@ -42,8 +43,9 @@ async function boot():Promise<void>{
         if(!url||!key)throw Error("Cloud not configured");
         controller=new MobileAuthController(new MobileOAuthFlow(sessionStorage,redirect),new MobileSupabaseAuth({url,key}));
         const gate=new MobileWorkspaceGate();
-        ledgerPanel=mountMobileLedgerPanel(controller,gate);
-        syncPanel=mountMobileSync(controller,{url,key},gate,()=>ledgerPanel?.invalidate());
+        const vault=new MobileVaultSession();
+        ledgerPanel=mountMobileLedgerPanel(controller,gate,vault,()=>syncPanel?.clear());
+        syncPanel=mountMobileSync(controller,{url,key},gate,()=>ledgerPanel?.invalidate(),undefined,vault);
         if(hasCallback){
             busy=true;render("Đang xác minh / Verifying…");
             const ok=await controller.finishGoogle(callback,()=>{});
