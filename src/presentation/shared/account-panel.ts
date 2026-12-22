@@ -3,10 +3,10 @@ import {mountAutomation} from "./automation-panel.js";
 import {initAiPanel} from "./ai-panel.js";
 import {mountCloudSync} from "./cloud-sync-panel.js";
 import {mountSharedLedger} from "./shared-ledger-panel.js";
-type Profile={id:string;handle:string;createdAt:number;provider:"local"|"google"|"email";issuer?:string};
+type Profile={id:string;handle:string;createdAt:number;provider:"local"|"google"|"email";issuer?:string;mfaEnabled?:boolean};
 type AccountSession={active:false}|{active:true;user:Profile;csrf:string;expiresAt:number};
 type SessionInfo={ref:string;current:boolean;expiresAt:number;idleExpiresAt:number};
-type ResponseData={storage?:{connected:boolean;initialized:boolean;revision:number};sessions?:SessionInfo[];apiVersion:1;session:AccountSession;error?:string;providers?:{local:boolean;google:boolean;email:boolean};authorizationUrl?:string;captcha?:CaptchaPolicy};
+type ResponseData={storage?:{connected:boolean;initialized:boolean;revision:number};sessions?:SessionInfo[];apiVersion:1;session:AccountSession;error?:string;providers?:{local:boolean;google:boolean;email:boolean};authorizationUrl?:string;captcha?:CaptchaPolicy;enrollment?:{id:string;setupKey:string;expiresAt:number};recoveryCodes?:string[]};
 export function initAccountPanel(language:"vi"|"en",options:{sharedWorkspace?:boolean}={}){
     const main=document.querySelector("main");if(!main)return;
     const say=(vi:string,en:string)=>language==="en"?en:vi;
@@ -18,6 +18,7 @@ export function initAccountPanel(language:"vi"|"en",options:{sharedWorkspace?:bo
     const field=(id:string,label:string,type:string,auto:string)=>{const wrap=document.createElement("label");wrap.textContent=label;const input=document.createElement("input");input.id=id;input.type=type;input.setAttribute("autocomplete",auto);input.required=true;wrap.append(input);form.append(wrap);return input;};
     const handle=field("identity-handle",say("Tên đăng nhập local","Local username"),"text","username");handle.minLength=3;handle.maxLength=32;handle.pattern="[a-zA-Z0-9][a-zA-Z0-9_.\\-]{2,31}";
     const password=field("identity-password",say("Mật khẩu local (ít nhất 12 ký tự)","Local password (at least 12 characters)"),"password","current-password");password.minLength=12;password.maxLength=256;
+    const loginMfa=field("identity-mfa-code",say("Mã Authenticator hoặc mã khôi phục (nếu đã bật 2FA)","Authenticator or recovery code (if 2FA enabled)"),"password","one-time-code");loginMfa.required=false;loginMfa.maxLength=32;
     const actions=document.createElement("div");actions.className="actions";
     function button(id:string,label:string,container:HTMLElement=actions){const b=document.createElement("button");b.id=id;b.type="button";b.textContent=label;container.append(b);return b;}
     const login=button("identity-login",say("Đăng nhập","Sign in"),form);login.type="submit";
@@ -43,13 +44,48 @@ export function initAccountPanel(language:"vi"|"en",options:{sharedWorkspace?:bo
     const oldPassword=passwordField("identity-old-password",say("Mật khẩu hiện tại","Current password"),"current-password");
     const newPassword=passwordField("identity-new-password",say("Mật khẩu mới","New password"),"new-password");
     const confirmPassword=passwordField("identity-confirm-password",say("Nhập lại mật khẩu mới","Confirm new password"),"new-password");
+    const rotateCode=passwordField("identity-password-mfa",say("Mã xác thực mới hoặc mã khôi phục","Fresh authenticator or recovery code"),"one-time-code");rotateCode.minLength=6;rotateCode.maxLength=32;rotateCode.required=false;
     const changeButton=button("identity-change-password",say("Đổi mật khẩu và đăng xuất mọi phiên","Change password and sign out all sessions"),changeForm);changeButton.type="submit";
+    const mfa=document.createElement("details");mfa.id="identity-mfa";
+    const mfaHeading=document.createElement("summary");mfaHeading.textContent=say("Xác thực hai lớp (Google Authenticator)","Two-factor authentication (Google Authenticator)");
+    const mfaStatus=document.createElement("p");mfaStatus.id="identity-mfa-status";mfaStatus.setAttribute("role","status");
+    const mfaHint=document.createElement("p");mfaHint.textContent=say("Dùng mã 6 số theo thời gian hoặc mã khôi phục dùng một lần. Chỉ áp dụng tài khoản local.","Use a time-based six-digit code or a single-use recovery code. Local accounts only.");
+    function mfaField(parent:HTMLElement,id:string,label:string,max:number,auto:string){
+        const wrap=document.createElement("label");wrap.textContent=label;const input=document.createElement("input");input.id=id;input.type="password";input.maxLength=max;input.setAttribute("autocomplete",auto);wrap.append(input);parent.append(wrap);return input;
+    }
+    const settings=document.createElement("div");
+    const mfaPassword=mfaField(settings,"identity-mfa-password",say("Mật khẩu hiện tại","Current password"),256,"current-password");
+    const disableCode=mfaField(settings,"identity-mfa-disable-code",say("Mã Authenticator mới hoặc mã khôi phục","Fresh authenticator or recovery code"),32,"one-time-code");
+    const mfaStart=button("identity-mfa-start",say("Thiết lập Authenticator","Set up Authenticator"),settings);
+    const mfaDisable=button("identity-mfa-disable",say("Tắt 2FA và đăng xuất","Disable 2FA and sign out"),settings);
+    const enrollment=document.createElement("div");enrollment.hidden=true;
+    const instructions=document.createElement("p");
+    instructions.textContent=say("Trong Google Authenticator, bấm +, chọn Nhập khóa thiết lập, đặt tên MafiKO, chọn Theo thời gian và nhập khóa bên dưới. Sau đó nhập mã 6 số để bật 2FA.","In Google Authenticator, tap +, choose Enter a setup key, name it MafiKO, choose Time based, and enter the key below. Then enter the six-digit code to enable 2FA.");
+    const setupKey=document.createElement("code");setupKey.id="identity-mfa-setup-key";setupKey.style.overflowWrap="anywhere";setupKey.style.userSelect="all";
+    enrollment.append(instructions,setupKey);
+    const confirmCode=mfaField(enrollment,"identity-mfa-confirm-code",say("Mã 6 số từ ứng dụng","Six-digit authenticator code"),6,"one-time-code");confirmCode.inputMode="numeric";
+    const mfaConfirm=button("identity-mfa-confirm",say("Xác minh và bật 2FA","Verify and enable 2FA"),enrollment);
+    const mfaCancel=button("identity-mfa-cancel",say("Hủy thiết lập","Cancel setup"),enrollment);
+    const recoveries=document.createElement("div");recoveries.hidden=true;
+    const recoveryHint=document.createElement("p");recoveryHint.textContent=say("Lưu 10 mã này ở nơi an toàn, riêng với mật khẩu. Mỗi mã chỉ dùng được một lần và không hiển thị lại.","Save these 10 codes securely, separately from your password. Each works once and will not be displayed again.");
+    const recoveryList=document.createElement("pre");recoveryList.id="identity-mfa-recovery-codes";recoveryList.style.whiteSpace="pre-wrap";recoveryList.style.overflowWrap="anywhere";
+    const mfaDismiss=button("identity-mfa-dismiss",say("Đã lưu mã khôi phục","I saved my recovery codes"),recoveries);
+    recoveries.prepend(recoveryHint,recoveryList);
+    mfa.append(mfaHeading,mfaStatus,mfaHint,settings,enrollment,recoveries);
+    let enrollmentId="",mfaGeneration=0;
+    function clearMfaDisplay(){mfaGeneration++;enrollmentId="";setupKey.textContent=recoveryList.textContent="";enrollment.hidden=recoveries.hidden=true;confirmCode.value=mfaPassword.value=disableCode.value="";}
+    document.addEventListener("visibilitychange",()=>{if(document.hidden){
+        mfaGeneration++;setupKey.textContent=recoveryList.textContent="";recoveries.hidden=true;
+        mfaPassword.value=disableCode.value=confirmCode.value="";
+        if(enrollmentId)mfaStatus.textContent=say("Đã ẩn khóa. Nhập mã nếu đã thêm vào Authenticator, hoặc bắt đầu lại.","Setup key hidden. Enter a code if already added to Authenticator, or start again.");
+    }});
+    window.addEventListener("pagehide",clearMfaDisplay);
     const probe=button("identity-cloud-probe",say("Kiểm tra kết nối kho cloud","Check cloud storage connection"),security);probe.hidden=true;
     const probeStatus=document.createElement("p");probeStatus.id="identity-cloud-probe-status";probeStatus.setAttribute("role","status");security.append(probeStatus);
     let probeGeneration=0;
     function clearProbe(){probeGeneration++;probeStatus.textContent="";delete probeStatus.dataset.state;}
     document.addEventListener("visibilitychange",()=>{if(document.hidden)clearProbe();});window.addEventListener("pagehide",clearProbe);
-    security.prepend(securityTitle);security.append(list,changeForm);
+    security.prepend(securityTitle);security.append(list,changeForm,mfa);
     let enabled={google:false,email:false},captchaPolicy:CaptchaPolicy={required:false,providerEmail:false};
     const captcha=mountAccountCaptcha(language);
     let current:AccountSession={active:false},busy=false;
@@ -63,12 +99,17 @@ export function initAccountPanel(language:"vi"|"en",options:{sharedWorkspace?:bo
         if(current.active||!enabled.email)cloudForm.hidden=true;
         probe.hidden=!current.active||current.user.provider==="local";probe.disabled=busy;
         security.hidden=!current.active;changeForm.hidden=!current.active||current.user.provider!=="local";
+        const local=current.active&&current.user.provider==="local",hasMfa=current.active&&current.user.provider==="local"&&current.user.mfaEnabled===true;
+        mfa.hidden=!local;mfaHeading.textContent=say("Xác thực hai lớp (Google Authenticator)","Two-factor authentication (Google Authenticator)")+(hasMfa?say(" · Đã bật"," · On"):say(" · Chưa bật"," · Off"));mfaStart.hidden=!!hasMfa;mfaDisable.hidden=disableCode.parentElement!.hidden=!hasMfa;
+        rotateCode.parentElement!.hidden=!hasMfa;rotateCode.required=!!hasMfa;
+        if(!enrollmentId&&!recoveries.hidden)mfa.open=true;
+        for(const control of [mfaPassword,disableCode,mfaStart,mfaDisable,confirmCode,mfaConfirm,mfaCancel,mfaDismiss,rotateCode])control.disabled=busy;
         if(!current.active)list.replaceChildren();
         for(const item of [cloudEmail,cloudCode,sendCode,verifyCode,listButton,revokeButton,changeButton,oldPassword,newPassword,confirmPassword])item.disabled=busy;
         for(const item of list.querySelectorAll("button"))item.disabled=busy;
     }
     const automation=options.sharedWorkspace&&(location.pathname==="/"||location.pathname==="/index.html")?mountAutomation(language,{parent:security,getSession:()=>current}):undefined;
-    function render(session:AccountSession){captcha.cancel();current=session;shared.reset();sync.reset();assistant?.reset();automation?.reset();if(options.sharedWorkspace&&session.active)shared.load();form.hidden=session.active;logout.hidden=!session.active;status.dataset.state=session.active?"active":"inactive";controls();status.textContent=session.active?say("Đã đăng nhập: ","Signed in: ")+session.user.handle+" ("+session.user.provider+")":say("Chưa đăng nhập. Có thể tiếp tục dùng sổ ngoại tuyến.","Not signed in. You can still use the offline ledger.");}
+    function render(session:AccountSession){clearMfaDisplay();mfaStatus.textContent=session.active&&session.user.provider==="local"?(session.user.mfaEnabled?say("2FA đang bật","2FA enabled"):say("2FA chưa bật","2FA not enabled")):"";captcha.cancel();current=session;shared.reset();sync.reset();assistant?.reset();automation?.reset();if(options.sharedWorkspace&&session.active)shared.load();form.hidden=session.active;logout.hidden=!session.active;status.dataset.state=session.active?"active":"inactive";controls();status.textContent=session.active?say("Đã đăng nhập: ","Signed in: ")+session.user.handle+" ("+session.user.provider+")":say("Chưa đăng nhập. Có thể tiếp tục dùng sổ ngoại tuyến.","Not signed in. You can still use the offline ledger.");}
     async function api(path:string,input?:object,csrf?:string):Promise<ResponseData>{
         const res=await fetch("/api/v1/account/"+path,{method:input?"POST":"GET",headers:{"X-MafiKO-Client":"1",...(input?{"Content-Type":"application/json"}:{}),...(csrf?{"X-MafiKO-Account-CSRF":csrf}:{})},credentials:"same-origin",cache:"no-store",redirect:"error",signal:AbortSignal.timeout(30000),...(input?{body:JSON.stringify(input)}:{})});
         if(!res.headers.get("content-type")?.startsWith("application/json"))throw Error("UNAVAILABLE");
@@ -78,13 +119,13 @@ export function initAccountPanel(language:"vi"|"en",options:{sharedWorkspace?:bo
         return data;
     }
     async function run(fn:()=>Promise<void>){
-        if(busy)return;clearProbe();shared.reset();sync.reset();assistant?.reset();automation?.reset();busy=true;for(const item of [login,register,check,logout,handle,password])item.disabled=true;controls();
+        if(busy)return;clearProbe();shared.reset();sync.reset();assistant?.reset();automation?.reset();busy=true;for(const item of [login,register,check,logout,handle,password,loginMfa])item.disabled=true;controls();
         try{await fn();}catch(error){
             const code=error instanceof Error?error.message:"UNAVAILABLE";
-            const messages:Record<string,string>={CAPTCHA_REQUIRED:say("Cần xác minh CAPTCHA. Kiểm tra tài khoản lại rồi thử.","CAPTCHA required. Refresh account status and retry."),CAPTCHA_FAILED:say("CAPTCHA không hợp lệ hoặc đã hết hạn. Thử lại.","CAPTCHA invalid or expired. Try again."),CAPTCHA_UNAVAILABLE:say("Không xác minh được CAPTCHA. Kiểm tra Internet hoặc cấu hình; đăng nhập không được bỏ qua xác minh.","CAPTCHA unavailable. Check internet or configuration; verification cannot be bypassed."),CAPTCHA_CANCELLED:say("Đã hủy xác minh.","Verification cancelled."),CLOUD_STORAGE_UNAVAILABLE:say("Không đọc được metadata cloud. Kiểm tra cấu hình hoặc migration Supabase.","Cloud metadata unavailable. Check Supabase configuration or migration."),CLOUD_IDENTITY_MISMATCH:say("Định danh cloud không khớp. Đăng nhập lại.","Cloud identity mismatch. Sign in again."),CLOUD_AUTH_FAILED:say("Phiên cloud không còn hợp lệ. Đăng nhập lại.","Cloud session no longer valid. Sign in again."),ACCOUNT_REQUIRED:say("Phiên đã hết hạn. Kiểm tra tài khoản hoặc đăng nhập lại.","Session expired. Check account or sign in again."),PASSWORD_UNCHANGED:say("Mật khẩu mới phải khác mật khẩu hiện tại.","New password must differ from the current password."),CREDENTIAL_CONFLICT:say("Mật khẩu đã thay đổi ở phiên khác. Đăng nhập lại.","Password changed in another session. Sign in again."),LOGIN_FAILED:say("Tên đăng nhập hoặc mật khẩu không đúng.","Incorrect username or password."),HANDLE_UNAVAILABLE:say("Tên này đã được sử dụng.","Username unavailable."),INVALID_CREDENTIALS:say("Kiểm tra tên đăng nhập và mật khẩu.","Check username and password."),TRY_LATER:say("Quá nhiều lần thử, thử lại sau một phút.","Too many attempts, retry in a minute."),ACCOUNT_DISABLED:say("Backend tài khoản chưa bật trên bản này.","Account backend is not enabled in this build.")};
+            const messages:Record<string,string>={MFA_REQUIRED:say("Nhập mật khẩu và mã Google Authenticator hoặc mã khôi phục.","Enter your password and Google Authenticator or recovery code."),MFA_INVALID:say("Mã xác thực sai, hết hạn hoặc đã dùng. Hãy đợi mã mới.","Code invalid, expired or already used. Wait for a new code."),MFA_SETUP_EXPIRED:say("Thiết lập hết hạn. Bắt đầu lại.","Setup expired. Start again."),MFA_ALREADY_ENABLED:say("2FA đã bật. Kiểm tra lại trạng thái.","2FA already enabled. Refresh account status."),MFA_UNAVAILABLE:say("Không xác minh được kho 2FA; dùng mã khôi phục nếu có.","Unable to verify the 2FA vault; use a recovery code if available."),CAPTCHA_REQUIRED:say("Cần xác minh CAPTCHA. Kiểm tra tài khoản lại rồi thử.","CAPTCHA required. Refresh account status and retry."),CAPTCHA_FAILED:say("CAPTCHA không hợp lệ hoặc đã hết hạn. Thử lại.","CAPTCHA invalid or expired. Try again."),CAPTCHA_UNAVAILABLE:say("Không xác minh được CAPTCHA. Kiểm tra Internet hoặc cấu hình; đăng nhập không được bỏ qua xác minh.","CAPTCHA unavailable. Check internet or configuration; verification cannot be bypassed."),CAPTCHA_CANCELLED:say("Đã hủy xác minh.","Verification cancelled."),CLOUD_STORAGE_UNAVAILABLE:say("Không đọc được metadata cloud. Kiểm tra cấu hình hoặc migration Supabase.","Cloud metadata unavailable. Check Supabase configuration or migration."),CLOUD_IDENTITY_MISMATCH:say("Định danh cloud không khớp. Đăng nhập lại.","Cloud identity mismatch. Sign in again."),CLOUD_AUTH_FAILED:say("Phiên cloud không còn hợp lệ. Đăng nhập lại.","Cloud session no longer valid. Sign in again."),ACCOUNT_REQUIRED:say("Phiên đã hết hạn. Kiểm tra tài khoản hoặc đăng nhập lại.","Session expired. Check account or sign in again."),PASSWORD_UNCHANGED:say("Mật khẩu mới phải khác mật khẩu hiện tại.","New password must differ from the current password."),CREDENTIAL_CONFLICT:say("Mật khẩu đã thay đổi ở phiên khác. Đăng nhập lại.","Password changed in another session. Sign in again."),LOGIN_FAILED:say("Tên đăng nhập hoặc mật khẩu không đúng.","Incorrect username or password."),HANDLE_UNAVAILABLE:say("Tên này đã được sử dụng.","Username unavailable."),INVALID_CREDENTIALS:say("Kiểm tra tên đăng nhập và mật khẩu.","Check username and password."),TRY_LATER:say("Quá nhiều lần thử, thử lại sau một phút.","Too many attempts, retry in a minute."),ACCOUNT_DISABLED:say("Backend tài khoản chưa bật trên bản này.","Account backend is not enabled in this build.")};
             if(["ACCOUNT_REQUIRED","CLOUD_AUTH_FAILED","CLOUD_IDENTITY_MISMATCH"].includes(code)){render({active:false});}
-            cloudCode.value="";status.dataset.state="error";status.textContent=messages[code]??say("Không truy cập được backend tài khoản. Sổ hiện tại không bị thay đổi.","Account backend unavailable. Existing ledger is unchanged.");
-        }finally{password.value="";clearSecrets();busy=false;for(const item of [login,register,check,logout,handle,password])item.disabled=false;controls();}
+            if(code==="MFA_SETUP_EXPIRED")clearMfaDisplay();if(code.startsWith("MFA_")&&current.active)mfaStatus.textContent=messages[code]??code;cloudCode.value="";status.dataset.state="error";status.textContent=messages[code]??say("Không truy cập được backend tài khoản. Sổ hiện tại không bị thay đổi.","Account backend unavailable. Existing ledger is unchanged.");
+        }finally{password.value=loginMfa.value=mfaPassword.value=disableCode.value=confirmCode.value="";clearSecrets();busy=false;for(const item of [login,register,check,logout,handle,password,loginMfa])item.disabled=false;controls();}
     }
     async function refresh(){const data=await api("status");enabled=data.providers??{google:false,email:false};captchaPolicy=data.captcha??{required:false,providerEmail:false};render(data.session);}
     check.onclick=()=>void run(refresh);
@@ -98,7 +139,7 @@ export function initAccountPanel(language:"vi"|"en",options:{sharedWorkspace?:bo
         probeStatus.dataset.state="ready";
         probeStatus.textContent=data.storage.initialized?say("Kho cloud kết nối được · revision ","Cloud storage connected · revision ")+data.storage.revision:say("Kho cloud kết nối được; chưa có sổ cloud.","Cloud storage connected; no cloud ledger yet.");
     });
-    function clearSecrets(){oldPassword.value=newPassword.value=confirmPassword.value="";}
+    function clearSecrets(){oldPassword.value=newPassword.value=confirmPassword.value=rotateCode.value="";}
     async function sessions(){
         if(!current.active)return;
         const data=await api("sessions",{},current.csrf);
@@ -114,8 +155,43 @@ export function initAccountPanel(language:"vi"|"en",options:{sharedWorkspace?:bo
     changeForm.onsubmit=event=>{event.preventDefault();if(!current.active||current.user.provider!=="local"||!changeForm.reportValidity())return;
         if(newPassword.value!==confirmPassword.value){status.textContent=say("Mật khẩu mới không khớp.","New passwords do not match.");clearSecrets();return;}
         if(!window.confirm(say("Đổi mật khẩu sẽ kết thúc mọi phiên đăng nhập local của tài khoản này.","Changing the password ends all local sessions for this account.")))return;
-        const input={currentPassword:oldPassword.value,newPassword:newPassword.value},csrf=current.csrf;clearSecrets();
+        const input={currentPassword:oldPassword.value,newPassword:newPassword.value,...(current.user.mfaEnabled?{code:rotateCode.value.trim()}:{})},csrf=current.csrf;clearSecrets();
         void run(async()=>{render((await api("change-password",input,csrf)).session);status.textContent=say("Đã đổi mật khẩu. Hãy đăng nhập lại.","Password changed. Sign in again.");});
+    };
+    mfaStart.onclick=()=>{
+        if(!current.active||current.user.provider!=="local"||current.user.mfaEnabled)return;
+        if(mfaPassword.value.length<12){mfaStatus.textContent=say("Nhập mật khẩu hiện tại.","Enter your current password.");return;}
+        const password=mfaPassword.value,csrf=current.csrf;
+        clearMfaDisplay();const generation=mfaGeneration;
+        void run(async()=>{
+            const data=await api("mfa/start",{password},csrf);
+            if(generation!==mfaGeneration||document.hidden||!data.enrollment||!current.active||current.csrf!==csrf)return;
+            enrollmentId=data.enrollment.id;setupKey.textContent=data.enrollment.setupKey;enrollment.hidden=false;
+            mfaStatus.textContent=say("Nhập khóa vào Authenticator trong 5 phút.","Enter the setup key into your authenticator within five minutes.");
+        });
+    };
+    mfaConfirm.onclick=()=>{
+        if(!current.active||!enrollmentId)return;
+        if(!/^\d{6}$/.test(confirmCode.value)){mfaStatus.textContent=say("Nhập mã 6 số từ Authenticator.","Enter the six-digit authenticator code.");return;}
+        const input={enrollmentId,code:confirmCode.value},csrf=current.csrf,generation=mfaGeneration;
+        void run(async()=>{
+            if(!window.confirm(say("Bật 2FA, kết thúc các phiên cũ và lưu mã khôi phục?","Enable 2FA, revoke old sessions and save recovery codes?")))return;
+            const data=await api("mfa/confirm",input,csrf);
+            const visible=generation===mfaGeneration&&!document.hidden;
+            render(data.session);
+            if(visible&&data.recoveryCodes?.length===10&&data.session.active){
+                recoveryList.textContent=data.recoveryCodes.join("\n");recoveries.hidden=false;mfa.open=true;
+            }else status.textContent=say("2FA đã bật. Nếu chưa lưu mã khôi phục, hãy thiết lập lại khi còn truy cập Authenticator.","2FA enabled. If recovery codes were not saved, set up again while you can access the authenticator.");
+        });
+    };
+    mfaCancel.onclick=()=>{if(!current.active)return;const csrf=current.csrf;clearMfaDisplay();void run(async()=>{await api("mfa/cancel",{},csrf);mfaStatus.textContent=say("Đã hủy thiết lập.","Setup cancelled.");});};
+    mfaDismiss.onclick=()=>{recoveries.hidden=true;recoveryList.textContent="";};
+    mfaDisable.onclick=()=>{
+        if(!current.active||!current.user.mfaEnabled)return;
+        if(mfaPassword.value.length<12||!disableCode.value.trim()){mfaStatus.textContent=say("Nhập mật khẩu hiện tại và mã xác thực mới hoặc mã khôi phục.","Enter your current password and a fresh authenticator or recovery code.");return;}
+        if(!window.confirm(say("Tắt 2FA sẽ xóa các mã khôi phục và đăng xuất mọi phiên local. Tiếp tục?","Disabling 2FA deletes recovery codes and signs out all local sessions. Continue?")))return;
+        const input={password:mfaPassword.value,code:disableCode.value.trim()},csrf=current.csrf;
+        void run(async()=>{render((await api("mfa/disable",input,csrf)).session);status.textContent=say("Đã tắt 2FA. Đăng nhập lại.","2FA disabled. Sign in again.");});
     };
     google.onclick=()=>void run(async()=>{
         if(!enabled.google||current.active)return;
@@ -134,7 +210,7 @@ export function initAccountPanel(language:"vi"|"en",options:{sharedWorkspace?:bo
     function authenticate(operation:"register"|"login"){
         if(!form.reportValidity())return;
         if(operation==="register"&&!window.confirm(say("Tạo tài khoản local riêng? Chưa chuyển hoặc gắn dữ liệu tài chính.","Create a local account? This does not move or bind your ledger.")))return;
-        const input={handle:handle.value,password:password.value};password.value="";
+        const input={handle:handle.value,password:password.value,...(operation==="login"&&loginMfa.value.trim()?{code:loginMfa.value.trim()}:{})};password.value=loginMfa.value="";
         void run(async()=>render((await api(operation,{...input,...await captcha.tokens(captchaPolicy,operation)})).session));
     }
     form.onsubmit=event=>{event.preventDefault();authenticate("login");};

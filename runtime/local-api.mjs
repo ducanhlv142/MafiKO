@@ -158,7 +158,7 @@ export async function handleLocalApi(req,res,url,canonical,sessions,ai,accounts,
                 const keys=Object.keys(input),valid=captchaAction==="google"?keys.length===0:
                     captchaAction==="email_send"?keys.length===1&&typeof input.email==="string":
                     captchaAction==="email_verify"?keys.length===2&&typeof input.email==="string"&&typeof input.code==="string":
-                    keys.length===2&&typeof input.handle==="string"&&typeof input.password==="string";
+                    (keys.length===2||captchaAction==="login"&&keys.length===3&&typeof input.code==="string")&&typeof input.handle==="string"&&typeof input.password==="string";
                 if(!valid)throw new ApiError(400,"INVALID_INPUT");
                 if(path.startsWith("/api/v1/account/cloud/")&&(!cloud||accounts.status(id).active))throw new ApiError(cloud?409:404,cloud?"SIGN_OUT_FIRST":"CLOUD_DISABLED");
                 await captcha.verify(token,captchaAction);
@@ -195,7 +195,23 @@ export async function handleLocalApi(req,res,url,canonical,sessions,ai,accounts,
                 return reply(res,200,{apiVersion:API_VERSION,session:accounts.revokeOthers(id,accountCsrf)});
             if(path==="/api/v1/account/revoke-session"&&Object.keys(input).length===1&&typeof input.ref==="string")
                 return reply(res,200,{apiVersion:API_VERSION,session:accounts.revokeSession(id,accountCsrf,input.ref)});
-            if(path==="/api/v1/account/change-password"&&Object.keys(input).length===2&&typeof input.currentPassword==="string"&&typeof input.newPassword==="string"){
+            if(path==="/api/v1/account/mfa/start"&&Object.keys(input).length===1&&typeof input.password==="string"){
+                const result=await accounts.startMfa(id,accountCsrf,input);
+                return reply(res,200,{apiVersion:API_VERSION,...result});
+            }
+            if(path==="/api/v1/account/mfa/confirm"&&Object.keys(input).length===2&&typeof input.enrollmentId==="string"&&typeof input.code==="string"){
+                const result=await accounts.confirmMfa(id,accountCsrf,input);
+                res.setHeader("Set-Cookie",setAccountCookie(result.id));
+                return reply(res,200,{apiVersion:API_VERSION,session:result.session,recoveryCodes:result.recoveryCodes});
+            }
+            if(path==="/api/v1/account/mfa/cancel"&&Object.keys(input).length===0)
+                return reply(res,200,{apiVersion:API_VERSION,session:accounts.cancelMfa(id,accountCsrf)});
+            if(path==="/api/v1/account/mfa/disable"&&Object.keys(input).length===2&&typeof input.password==="string"&&typeof input.code==="string"){
+                const session=await accounts.disableMfa(id,accountCsrf,input);
+                res.setHeader("Set-Cookie",setAccountCookie());
+                return reply(res,200,{apiVersion:API_VERSION,session});
+            }
+            if(path==="/api/v1/account/change-password"&&(Object.keys(input).length===2||Object.keys(input).length===3&&typeof input.code==="string")&&typeof input.currentPassword==="string"&&typeof input.newPassword==="string"){
                 const session=await accounts.changePassword(id,accountCsrf,input);
                 res.setHeader("Set-Cookie",setAccountCookie());
                 return reply(res,200,{apiVersion:API_VERSION,session});
@@ -205,7 +221,7 @@ export async function handleLocalApi(req,res,url,canonical,sessions,ai,accounts,
                 res.setHeader("Set-Cookie",setAccountCookie());
                 return reply(res,200,{apiVersion:API_VERSION,session:{active:false}});
             }
-            if((path==="/api/v1/account/register"||path==="/api/v1/account/login")&&Object.keys(input).length===2&&typeof input.handle==="string"&&typeof input.password==="string"){
+            if((path==="/api/v1/account/register"||path==="/api/v1/account/login")&&(Object.keys(input).length===2||path.endsWith("/login")&&Object.keys(input).length===3&&typeof input.code==="string")&&typeof input.handle==="string"&&typeof input.password==="string"){
                 const created=path.endsWith("/register")?await accounts.register(input,id):await accounts.login(input,id);
                 cloud?.cancel(flowCookie(req.headers.cookie));
                 res.setHeader("Set-Cookie",cloud?[setAccountCookie(created.id),setFlowCookie()]:setAccountCookie(created.id));
