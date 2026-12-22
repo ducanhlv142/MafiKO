@@ -316,7 +316,7 @@ export function initAccountPanel(language:"vi"|"en",options:{sharedWorkspace?:bo
                     // active/pending identity. Server checks the Strict cookie again.
                     render((await api("cloud/google/complete",{receipt})).session);
                 }else if((result==="failed"||result==="ready")&&!current.active&&!current.mfaRequired)status.textContent=say("Không xác thực được Google. Hãy thử lại.","Google authentication failed. Try again.");
-            });
+            }).then(()=>{if(!options.sharedWorkspace)panel.scrollIntoView({block:"start",behavior:"instant"});});
         }else if(options.sharedWorkspace)void run(refresh);
     }
     else{check.disabled=true;status.textContent=say("Bản web tĩnh chưa có backend tài khoản. Sổ ngoại tuyến vẫn dùng được.","Static build has no account backend yet. Offline ledger remains usable.");}

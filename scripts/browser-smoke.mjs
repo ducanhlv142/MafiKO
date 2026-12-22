@@ -631,6 +631,8 @@ try{
         await viewport(width,844,true);
         await js("window.scrollTo(0,0)");
         assert.ok(await js("document.documentElement.scrollWidth<=document.documentElement.clientWidth+2"),"Christmas horizontal overflow "+width);
+        const filters=await js("(()=>{const month=document.querySelector('#month').getBoundingClientRect(),currency=document.querySelector('#currency').getBoundingClientRect(),trend=document.querySelector('#trend').getBoundingClientRect();return {monthWidth:month.width,monthBottom:month.bottom,currencyTop:currency.top,trendTop:trend.top,height:month.height};})()");
+        assert.ok(filters.monthWidth>240&&filters.height>=44&&filters.monthBottom<filters.currencyTop&&Math.abs(filters.currencyTop-filters.trendTop)<2,"Responsive filters "+width+" "+JSON.stringify(filters));
         await screenshot("dashboard-christmas-mobile-"+width);
     }
     await viewport(1440,900);
