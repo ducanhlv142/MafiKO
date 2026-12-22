@@ -1,14 +1,19 @@
 import { MobileSession, type VerifiedIdentity, type MobileSessionState } from "./mobile-session.js";
 import { MobileOAuthFlow } from "./mobile-oauth-flow.js";
 export type CloudFactor={id:string;label:string};
-export type MobileCredential={identity:VerifiedIdentity;accessToken:string;mfa?:{aal:"aal1"|"aal2";enrolled:boolean;factors:CloudFactor[]}};
+export type MfaSetupInput={name?:string;proofFactorId?:string;code?:string};
+export type MfaRemovalInput={factorId:string;proofFactorId:string;code:string};
+export type MfaRemovalResult={removed:boolean;sessionsRevoked:boolean};
+export type MobileCredential={identity:VerifiedIdentity;accessToken:string;mfa?:{aal:"aal1"|"aal2";enrolled:boolean;total?:number;factors:CloudFactor[]}};
 export type MobileAuthState=MobileSessionState|{status:"mfa-required";factors:CloudFactor[]};
 export interface MobileAuthTransport {
     authorize(redirect: string, state: string, challenge: string): string;
     exchange(code: string, verifier: string, signal: AbortSignal): Promise<MobileCredential>;
     verifyMfa?(credential:MobileCredential,factorId:string,code:string,signal:AbortSignal):Promise<MobileCredential>;
     verifyCurrent?(credential:MobileCredential,signal:AbortSignal):Promise<void>;
-    enrollMfa?(credential:MobileCredential,signal:AbortSignal):Promise<{id:string;setupKey:string}>;
+    enrollMfa?(credential:MobileCredential,signal:AbortSignal,input?:MfaSetupInput):Promise<{id:string;setupKey:string;upgrade?:MobileCredential}>;
+    listMfa?(credential:MobileCredential,signal:AbortSignal):Promise<NonNullable<MobileCredential["mfa"]>>;
+    removeMfa?(credential:MobileCredential,input:MfaRemovalInput,signal:AbortSignal):Promise<MfaRemovalResult>;
     cancelMfa?(credential:MobileCredential,id:string,signal:AbortSignal):Promise<void>;
 }
 // One instance per document. Never store access tokens in browser storage.
@@ -45,6 +50,7 @@ export class MobileAuthController {
         return state;
     }
     get mfaEnabled():boolean{return this.credential?.mfa?.enrolled===true;}
+    get mfaFactors():CloudFactor[]{return this.state.status==="verified"?(this.credential?.mfa?.factors??[]).map(f=>({...f})):[];}
     signOut(): void { this.clear(); this.flow.cancel(); }
     async startGoogle(): Promise<string> {
         this.signOut();
@@ -88,12 +94,37 @@ export class MobileAuthController {
             return result;
         }finally{this.active.delete(abort);if(generation===this.generation)this.mfaBusy=false;}
     }
-    async startMfa():Promise<{id:string;setupKey:string}>{
-        if(this.state.status!=="verified"||this.mfaEnabled||this.enrollment||!this.transport.enrollMfa)throw Error("Setup unavailable");
+    async startMfa(input:MfaSetupInput={}):Promise<{id:string;setupKey:string}>{
+        if(this.state.status!=="verified"||this.enrollment||!this.transport.enrollMfa)throw Error("Setup unavailable");
+        if(this.mfaEnabled&&(!input.proofFactorId||!this.mfaFactors.some(f=>f.id===input.proofFactorId)||!/^\d{6}$/.test(input.code??"")))throw Error("Authenticator proof required");
         const generation=this.generation;
-        const result=await this.mfaOperation((credential,signal)=>this.transport.enrollMfa!(credential,signal));
+        const result=await this.mfaOperation((credential,signal)=>this.transport.enrollMfa!(credential,signal,input));
         if(generation!==this.generation)throw Error("Authentication changed");
-        this.enrollment={id:result.id,expiresAt:this.now()+300000,attempts:0};return result;
+        if(result.upgrade){
+            const upgraded=result.upgrade,old=this.credential;
+            if(!old||old.identity.issuer!==upgraded.identity.issuer||old.identity.subject!==upgraded.identity.subject||upgraded.mfa?.aal!=="aal2"||!upgraded.mfa.factors.some(f=>f.id===input.proofFactorId))throw Error("Authenticator proof invalid");
+            this.clear();const next=this.generation;
+            if(!await this.session.authenticate({verify:async()=>upgraded.identity})||next!==this.generation)throw Error("Authentication changed");
+            this.credential=upgraded;
+        }
+        this.enrollment={id:result.id,expiresAt:this.now()+300000,attempts:0};
+        return {id:result.id,setupKey:result.setupKey};
+    }
+    async refreshMfa():Promise<void>{
+        if(this.state.status!=="verified"||!this.transport.listMfa||this.enrollment)throw Error("MFA management unavailable");
+        const generation=this.generation;
+        const mfa=await this.mfaOperation((credential,signal)=>this.transport.listMfa!(credential,signal));
+        if(generation!==this.generation||!this.credential)throw Error("Authentication changed");
+        this.credential={...this.credential,mfa};
+    }
+    async removeMfa(input:MfaRemovalInput):Promise<MfaRemovalResult>{
+        if(this.state.status!=="verified"||this.credential?.mfa?.aal!=="aal2"||this.enrollment||!this.transport.removeMfa)throw Error("MFA management unavailable");
+        const factors=this.mfaFactors;
+        if(factors.length<2||input.factorId===input.proofFactorId||!factors.some(f=>f.id===input.factorId)||!factors.some(f=>f.id===input.proofFactorId)||!/^\d{6}$/.test(input.code))throw Error("A different verified authenticator is required");
+        const generation=this.generation;
+        const result=await this.mfaOperation((credential,signal)=>this.transport.removeMfa!(credential,input,signal));
+        if(generation!==this.generation)throw Error("Authentication changed");
+        this.clear();return result;
     }
     async cancelMfa():Promise<void>{
         if(this.state.status!=="verified"||!this.enrollment||!this.transport.cancelMfa)throw Error("Setup unavailable");
@@ -109,6 +140,7 @@ export class MobileAuthController {
         else this.enrollment.attempts++;
         const generation=this.generation;
         const upgraded=await this.mfaOperation(async(credential,signal)=>{
+            if(state.status==="verified"&&this.transport.verifyCurrent)await this.transport.verifyCurrent(credential,signal);
             const result=await this.transport.verifyMfa!(credential,id,code,signal);
             if(result.identity.subject!==credential.identity.subject||result.identity.issuer!==credential.identity.issuer||result.mfa?.aal!=="aal2"||!result.mfa.factors.some(f=>f.id===id))throw Error("Second factor not verified");
             return result;

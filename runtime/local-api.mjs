@@ -175,8 +175,18 @@ export async function handleLocalApi(req,res,url,canonical,sessions,ai,accounts,
                     return reply(res,200,{apiVersion:API_VERSION,session:accounts.status(id),storage});
                 }
                 const csrf=req.headers["x-mafiko-account-csrf"];
-                if(path==="/api/v1/account/cloud/mfa/start"&&Object.keys(input).length===0)
-                    return reply(res,200,{apiVersion:API_VERSION,...await accounts.cloudMfaStart(id,csrf,cloud)});
+                if(path==="/api/v1/account/cloud/mfa/start"&&(Object.keys(input).length===0||Object.keys(input).length===1&&typeof input.name==="string"||Object.keys(input).length===3&&typeof input.name==="string"&&typeof input.proofFactorId==="string"&&typeof input.code==="string")){
+                    const result=await accounts.cloudMfaStart(id,csrf,cloud,input);
+                    if(result.id)res.setHeader("Set-Cookie",setAccountCookie(result.id));
+                    return reply(res,200,{apiVersion:API_VERSION,session:result.session,enrollment:result.enrollment});
+                }
+                if(path==="/api/v1/account/cloud/mfa/devices"&&Object.keys(input).length===0)
+                    return reply(res,200,{apiVersion:API_VERSION,session:await accounts.cloudMfaDevices(id,csrf,cloud)});
+                if(path==="/api/v1/account/cloud/mfa/remove"&&Object.keys(input).length===3&&typeof input.factorId==="string"&&typeof input.proofFactorId==="string"&&typeof input.code==="string"){
+                    const result=await accounts.cloudMfaRemove(id,csrf,input,cloud);
+                    res.setHeader("Set-Cookie",setAccountCookie());
+                    return reply(res,200,{apiVersion:API_VERSION,...result});
+                }
                 if(path==="/api/v1/account/cloud/mfa/cancel"&&Object.keys(input).length===0)
                     return reply(res,200,{apiVersion:API_VERSION,session:await accounts.cloudMfaCancel(id,csrf,cloud)});
                 if(path==="/api/v1/account/cloud/mfa/confirm"&&Object.keys(input).length===2&&typeof input.factorId==="string"&&typeof input.code==="string"){
