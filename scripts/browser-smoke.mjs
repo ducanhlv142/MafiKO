@@ -596,6 +596,7 @@ try{
     assert.equal(await js("document.querySelector('#shared-workspace-records').children.length"),0);
     assert.equal(await js("!!document.querySelector('#entry')"),false);
     await navigate("index.html");
+    await until(()=>js("!document.querySelector('#result').hidden && !!document.querySelector('#identity-check')"),"Browser ledger and account controls did not load after switching workspace");
     assert.match(await js("document.querySelector('#worth').textContent"),/900[.,\s]000/);
     await click("#identity-check");
     await until(()=>js("document.querySelector('#identity-status').dataset.state==='inactive'"),"Browser mode account state missing");
