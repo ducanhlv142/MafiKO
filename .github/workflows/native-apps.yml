@@ -23,7 +23,7 @@ jobs:
           set +o pipefail
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-35" "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64" > /dev/null
       - name: Build APK
-        run: mobile/android/build.sh "$(node -p "require('./package.json').version")" "$((100 + GITHUB_RUN_NUMBER))"
+        run: mobile/android/build.sh "$(node -p "require('./package.json').version")" "$(($(date +%s) / 3600))"
       - name: Sign test copies with a throwaway key
         working-directory: dist/native/android
         run: |
@@ -51,6 +51,27 @@ jobs:
           path: |
             dist/native/android/mafiko-release-unsigned.apk
             dist/native/android/apksigner.jar
+  android-studio:
+    # The same project files Android Studio opens, on Windows like the owner's PC.
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 24, cache: npm}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: 21}
+      - name: Build with Gradle
+        working-directory: mobile/android
+        run: .\gradlew.bat --no-daemon --stacktrace assembleDebug assembleRelease
+      - name: Check contents and permissions
+        shell: bash
+        run: |
+          cd mobile/android/build/outputs/apk
+          tool=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt2.exe
+          for apk in release/*.apk debug/*.apk; do ls -la "$apk"; "$tool" dump badging "$apk" | grep -E "^package|application-label:|permission" ; unzip -l "$apk" | grep -E "assets/(headers.json|www/index.html|www/native-bridge.js)"; done
+          ! "$tool" dump permissions release/*.apk | grep -q "uses-permission"
+          test "$(unzip -l release/*.apk | grep -cE 'assets/(headers.json|www/index.html|www/native-bridge.js)')" = 3
   ios:
     runs-on: macos-15-intel # The arm64 pool repeatedly refused jobs for lack of capacity.
     timeout-minutes: 40
@@ -60,7 +81,7 @@ jobs:
         with: {node-version: 24, cache: npm}
       - run: npm ci && npm run package:mobile
       - name: Build IPA
-        run: mobile/ios/build.sh "$(node -p "require('./package.json').version.split('-')[0]")" "$((100 + GITHUB_RUN_NUMBER))"
+        run: mobile/ios/build.sh "$(node -p "require('./package.json').version.split('-')[0]")" "$(($(date +%s) / 3600))"
       - name: Test on an iPhone simulator
         run: bash mobile/smoke/ios.sh dist/native/ios/simulator/MafiKO.app dist/native/screens
       - uses: actions/upload-artifact@v4

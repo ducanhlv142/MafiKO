@@ -1,7 +1,7 @@
 # Module 40 — Installable Android and iPhone apps
 
 ## What they are
-Two small native wrappers (`mobile/android`, `mobile/ios`) that show the same verified static release as the PWA, from files inside the app. No Capacitor, Gradle, Xcode project or third-party library. `mobile/prepare.mjs` copies `dist/mobile-deploy/public` and both wrappers send its exact security headers.
+Two small native wrappers (`mobile/android`, `mobile/ios`) that show the same verified static release as the PWA, from files inside the app. No Capacitor, Xcode project or third-party library. The Gradle files exist only so that Android Studio can open the Android app. `mobile/prepare.mjs` copies `dist/mobile-deploy/public` and both wrappers send its exact security headers.
 
 | | Android | iPhone / iPad |
 |---|---|---|
@@ -23,6 +23,12 @@ The workflow `MafiKO phone apps` runs on pull requests that touch `mobile/` and 
     npm run package:mobile
     ANDROID_HOME=... mobile/android/build.sh 1.0.0 101
     mobile/ios/build.sh 1.0.0 101   # macOS only
+
+### Android Studio
+Requires Node.js. Open the folder `mobile/android`, not the repository root. The build runs `npm run package:mobile` by itself.
+
+- **Run** installs "MafiKO Test" with its own separate ledger. It never replaces the real app.
+- **Build → Generate Signed App Bundle or APK → APK → release** produces the file to install. Use the same key every time.
 
 ## Signing
 CI output is unsigned. **Never commit a key or put one in this public repository.**

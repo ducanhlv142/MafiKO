@@ -8,7 +8,9 @@ tools=$(ls -d "$ANDROID_HOME"/build-tools/* | grep -Ev 'rc|preview' | sort -V | 
 rm -rf "$out"; mkdir -p "$out/gen" "$out/classes" "$out/dex"
 node "$root/mobile/prepare.mjs" "$out/assets"
 "$tools/aapt2" compile --dir "$here/res" -o "$out/res.zip"
-link() { "$tools/aapt2" link -I "$jar" --manifest "$here/AndroidManifest.xml" -A "$out/assets" --java "$out/gen" --min-sdk-version 26 --target-sdk-version 35 --version-code "$code" --version-name "$name" "$@" "$out/res.zip"; }
+# Gradle keeps the package name outside the manifest; aapt2 needs it inside.
+sed 's/<manifest /<manifest package="vn.kuvko.mafiko" /' "$here/AndroidManifest.xml" > "$out/AndroidManifest.xml"
+link() { "$tools/aapt2" link -I "$jar" --manifest "$out/AndroidManifest.xml" -A "$out/assets" --java "$out/gen" --min-sdk-version 26 --target-sdk-version 35 --version-code "$code" --version-name "$name" "$@" "$out/res.zip"; }
 link -o "$out/release.zip"; link --debug-mode -o "$out/debug.zip"
 javac -Xlint:-options -source 11 -target 11 -encoding UTF-8 -classpath "$jar" -d "$out/classes" $(find "$here/java" "$out/gen" -name '*.java')
 "$tools/d8" --release --lib "$jar" --min-api 26 --output "$out/dex" $(find "$out/classes" -name '*.class')
