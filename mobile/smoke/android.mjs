@@ -10,7 +10,8 @@ mkdirSync(shots,{recursive:true});
 const adb=(...args)=>execFileSync("adb",args,{maxBuffer:50*1024*1024}),shell=(...args)=>adb("shell",...args).toString().trim();
 const shot=name=>writeFileSync(shots+"/android-"+name+".png",adb("exec-out","screencap","-p"));
 async function until(test,label,times=60){for(let i=0;i<times;i++){try{const value=await test();if(value)return value;}catch{/* not there yet */}await delay(500);}shot("failure");throw Error(label);}
-const screen=()=>{shell("uiautomator","dump","/sdcard/ui.xml");return shell("cat","/sdcard/ui.xml");};
+// Remove the old dump first: a failed dump must not be mistaken for the current screen.
+const screen=()=>{shell("rm","-f","/sdcard/ui.xml");shell("uiautomator","dump","/sdcard/ui.xml");return shell("cat","/sdcard/ui.xml");};
 async function tap(pattern,label){
     const node=await until(()=>[...screen().matchAll(/<node [^>]*>/g)].map(match=>match[0]).find(text=>pattern.test(text)&&/enabled="true"/.test(text)),"Not on screen: "+label,30);
     const [x1,y1,x2,y2]=/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(node).slice(1).map(Number);
@@ -78,7 +79,7 @@ web.close();shell("am","force-stop",app);
 
 // The file people install: signed with a throwaway key here, started, and checked for crashes.
 adb("uninstall",app);adb("logcat","-c");adb("install",release);shell("am","start","-W","-n",app+"/.MainActivity");await delay(6000);shot("release-start");
-assert.ok(shell("pidof",app));assert.match(screen(),/Tổng quan|Overview|MafiKO/);
+assert.ok(shell("pidof",app));await until(()=>{const now=screen();return now.includes('package="'+app+'"')&&/Tổng quan tài chính|Net worth|Tài sản ròng/.test(now);},"Release build does not show the dashboard");
 assert.doesNotMatch(adb("logcat","-d","-s","AndroidRuntime:E").toString(),/FATAL/);
 assert.throws(()=>shell("run-as",app,"id"),"Release build must not be debuggable");
 console.log("Android smoke PASS.");
