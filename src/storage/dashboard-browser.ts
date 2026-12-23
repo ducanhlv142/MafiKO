@@ -1,184 +1,218 @@
-import { uiIcon } from "../presentation/shared/ui-icons.js";
 import { buildDashboard, dashboardCurrencies } from "../application/queries/dashboard.js";
 import type { DashboardDue, DashboardSnapshot } from "../application/queries/dashboard";
+import { planningBasis } from "../application/queries/planning.js";
 import { isValidCurrency } from "../domain/finance/currency.js";
-import { currentLanguage, formatDisplayMoney, formatBusinessDate, localizedError } from "../presentation/shared/localization.js";
-import { openDatabase } from "./database.js";
+import { projectNetWorth, MIN_HISTORY_MONTHS } from "../domain/planning/cash-flow.js";
+import { sumMinor } from "../domain/finance/money.js";
+import { mountSeriesChart } from "../presentation/charts/series-chart.js";
+import { mountAwareness } from "../presentation/dashboard/awareness.js";
+import { mountWorkspace } from "../presentation/dashboard/workspace.js";
+import { dashboardWords } from "../presentation/dashboard/words.js";
+import type { DashKey } from "../presentation/dashboard/words";
+import { APPEARANCE_EVENT } from "../presentation/shared/appearance.js";
+import { CALM_EVENT } from "../presentation/shared/calm-mode.js";
+import { h, localDate, svg } from "../presentation/shared/dom.js";
+import { currentLanguage, formatBusinessDate, formatDisplayMoney, localizedError } from "../presentation/shared/localization.js";
+import { uiIcon } from "../presentation/shared/ui-icons.js";
+import { mountScene } from "../presentation/themes/theme-scenes.js";
+import type { ThemeId } from "../presentation/themes/theme-catalog";
 import { readDashboardSnapshot } from "../infrastructure/indexeddb/finance-query.js";
+import { openDatabase } from "./database.js";
 
-const vi={
-    title:"Tổng quan tài chính",subtitle:"Tài sản theo sổ, từng loại tiền tệ.",refresh:"Tải lại",filters:"Bộ lọc",currency:"Tiền tệ",month:"Tháng báo cáo",trend:"Xu hướng",six:"6 tháng",twelve:"12 tháng",
-    worth:"Tài sản ròng",assets:"Tổng tài sản",liabilities:"Nợ phải trả",period:"Thu chi ròng",income:"Thu nhập",expense:"Chi phí ròng",net:"Chênh lệch",
-    reportNote:"Gồm lãi đã nhập gốc, giảm trừ hoàn tiền; không bao gồm chuyển nội bộ và gốc vay/tiết kiệm.",
-    monthly:"Xu hướng thu chi",historyWorth:"Xu hướng tài sản ròng",historical:"Tái dựng theo ngày hiệu lực của dữ liệu hiện còn, không phải ảnh chụp lịch sử bất biến.",
-    spending:"Chi tiêu theo danh mục",positions:"Phân bổ tài sản / nợ",allocation:"Cơ cấu tài sản dương",budgets:"Ngân sách",goals:"Mục tiêu tài chính",openBudgets:"Quản lý ngân sách",openGoals:"Quản lý mục tiêu",
-    due:"Đến hạn trong 30 ngày và quá hạn",dueNote:"Kỳ định kỳ chưa xử lý sớm nhất; khoản vay hiển thị gốc còn lại, không phải số tiền trả góp dự kiến.",
-    health:"Chỉ số tài chính",healthNote:"Chỉ số mô tả dữ liệu đã ghi, không phải điểm tín dụng hay khuyến nghị đầu tư. Không quy đổi ngoại tệ.",
-    liquid:"Số dư ròng tài khoản không gồm thẻ",savings:"Số dư tiết kiệm",ratio:"Nợ / tài sản",margin:"Chênh lệch / thu nhập",exceeded:"Ngân sách vượt hạn mức",overdue:"Mục quá hạn",
-    name:"Tên",type:"Loại",date:"Ngày",amount:"Số tiền",remaining:"Còn thiếu",account:"Tài khoản",loan:"Khoản vay / cho vay",saving:"Sổ tiết kiệm",
-    uncategorized:"Chưa phân loại",empty:"Chưa có dữ liệu.",noCurrency:"Chưa có tài khoản, ngân sách hoặc mục tiêu. Hãy tạo dữ liệu trước.",loading:"Đang đọc dữ liệu...",asOf:"Tính đến",
-    recurringIncome:"Thu định kỳ",recurringExpense:"Chi định kỳ",loanPayable:"Nợ gốc đến hạn",loanReceivable:"Gốc cho vay đến hạn",savingsMaturity:"Tiết kiệm đáo hạn",goal:"Hạn mục tiêu",
-    normal:"Bình thường",warning:"Gần hạn mức",reached:"Chạm hạn mức",exceededStatus:"Vượt hạn mức",active:"Đang thực hiện",completed:"Đã đạt",overdueStatus:"Quá hạn",
-    openAccounts:"Tạo tài khoản",today:"Hôm nay",days:"ngày",dueIn:"Còn",overdueBy:"Quá",through:"Đến hết",
-};
-type Key=keyof typeof vi;
-const en:Record<Key,string>={
-    title:"Financial dashboard",subtitle:"Book values, separated by currency.",refresh:"Refresh",filters:"Filters",currency:"Currency",month:"Report month",trend:"Trend",six:"6 months",twelve:"12 months",
-    worth:"Net worth",assets:"Total assets",liabilities:"Liabilities",period:"Net income and expenses",income:"Income",expense:"Net expenses",net:"Net result",
-    reportNote:"Includes capitalized interest and refunds; excludes internal transfers and loan/savings principal.",
-    monthly:"Income and expense trend",historyWorth:"Net worth trend",historical:"Reconstructed from currently retained effective-date records, not immutable historical statements.",
-    spending:"Spending by category",positions:"Asset / liability positions",allocation:"Positive asset composition",budgets:"Budgets",goals:"Financial goals",openBudgets:"Manage budgets",openGoals:"Manage goals",
-    due:"Due within 30 days and overdue",dueNote:"Earliest unresolved recurring occurrence; loans show outstanding principal, not predicted installments.",
-    health:"Financial indicators",healthNote:"Descriptive book-data indicators, not a credit score or investment recommendation. No currency conversion.",
-    liquid:"Net non-card account balances",savings:"Savings balance",ratio:"Liabilities / assets",margin:"Net result / income",exceeded:"Budgets exceeded",overdue:"Overdue items",
-    name:"Name",type:"Type",date:"Date",amount:"Amount",remaining:"Remaining",account:"Account",loan:"Loan / receivable",saving:"Savings plan",
-    uncategorized:"Uncategorized",empty:"No records.",noCurrency:"No accounts, budgets or goals yet. Create records first.",loading:"Reading data...",asOf:"As of",
-    recurringIncome:"Recurring income",recurringExpense:"Recurring expense",loanPayable:"Loan principal due",loanReceivable:"Receivable principal due",savingsMaturity:"Savings maturity",goal:"Goal deadline",
-    normal:"Normal",warning:"Near limit",reached:"Limit reached",exceededStatus:"Over limit",active:"In progress",completed:"Completed",overdueStatus:"Overdue",
-    openAccounts:"Create account",today:"Today",days:"days",dueIn:"In",overdueBy:"Overdue by",through:"Through",
-};
-const lang=currentLanguage(),words=lang==="en"?en:vi;
-const tr=(key:Key)=>words[key];
-for(const node of document.querySelectorAll<HTMLElement>("[data-dash]"))node.textContent=tr(node.dataset.dash as Key);
-for(const node of document.querySelectorAll<HTMLElement>("[data-panel-icon]")){const marker=document.createElement("span");marker.className="panel-icon";marker.append(uiIcon(node.dataset.panelIcon!));node.prepend(marker);}
-const el=<T extends HTMLElement>(id:string)=>document.getElementById(id) as T;
-const filters=el<HTMLFieldSetElement>("filters"),currency=el<HTMLSelectElement>("currency"),month=el<HTMLInputElement>("month"),trend=el<HTMLSelectElement>("trend"),result=el("result"),status=el("status"),refreshButton=el<HTMLButtonElement>("refresh");
-refreshButton.classList.add("refresh-control");refreshButton.setAttribute("aria-label",tr("refresh"));refreshButton.title=tr("refresh");const refreshLabel=document.createElement("span");refreshLabel.textContent=tr("refresh");refreshButton.replaceChildren(uiIcon("refresh"),refreshLabel);
-let db:IDBDatabase|undefined,snapshot:DashboardSnapshot|undefined,busy=false;
-const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");};
-function append(parent:HTMLElement,tag:string,text:string,cls?:string){const node=document.createElement(tag);node.textContent=text;if(cls)node.className=cls;parent.append(node);return node;}
-function metric(parent:HTMLElement,label:string,value:string,cls?:string){const card=document.createElement("div");card.className="metric";const top=document.createElement("div");top.className="metric-top";const symbol=document.createElement("span");symbol.className="metric-icon";const key=label===tr("worth")?"dashboard":label===tr("assets")?"wallet":label===tr("liabilities")?"loan":label===tr("income")?"income":label===tr("expense")?"expense":label===tr("savings")?"saving":label===tr("overdue")?"calendar":"chart";symbol.append(uiIcon(key));top.append(symbol);append(top,"span",label);card.append(top);append(card,"strong",value,cls);parent.append(card);}
-function table(id:string,headers:string[],rows:string[][]){
-    const table=el<HTMLTableElement>(id);table.replaceChildren();
-    const header=table.createTHead().insertRow();
-    for(const label of headers){const th=document.createElement("th");th.scope="col";th.textContent=label;header.append(th);}
-    const body=table.createTBody();
-    for(const row of rows){const r=body.insertRow();for(const v of row)r.insertCell().textContent=v;}
-    if(!rows.length){const td=body.insertRow().insertCell();td.colSpan=headers.length;td.textContent=tr("empty");}
+const lang = currentLanguage(), locale = lang === "en" ? "en-US" : "vi-VN", words = dashboardWords(lang);
+const tr = (key: DashKey) => words[key];
+for (const node of document.querySelectorAll<HTMLElement>("[data-dash]")) node.textContent = tr(node.dataset.dash as DashKey);
+const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const filters = el<HTMLFieldSetElement>("filters"), currency = el<HTMLSelectElement>("currency"), month = el<HTMLInputElement>("month"), trend = el<HTMLSelectElement>("trend");
+const result = el("result"), status = el("status"), refreshButton = el<HTMLButtonElement>("refresh"), skeleton = el("dash-skeleton"), focusLine = el("hero-focus");
+refreshButton.classList.add("refresh-control"); refreshButton.setAttribute("aria-label", tr("refresh")); refreshButton.title = tr("refresh");
+refreshButton.replaceChildren(uiIcon("refresh"), h("span", { text: tr("refresh") }));
+el("dash-date").textContent = new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date());
+
+let db: IDBDatabase | undefined, snapshot: DashboardSnapshot | undefined, busy = false, seen = false;
+type Data = ReturnType<typeof buildDashboard>;
+const charts = new Map<string, () => void>();
+function chart(id: string, options: Parameters<typeof mountSeriesChart>[1]): void { charts.get(id)?.(); charts.set(id, mountSeriesChart(el(id), options)); }
+
+// ---- Scene behind net worth: follows the active or previewed theme ----
+const scene = document.querySelector<HTMLElement>(".hero .scene")!;
+const paintScene = () => { const theme = (document.documentElement.dataset.season ?? "classic") as ThemeId; if (scene.dataset.scene !== theme) mountScene(scene, theme); };
+paintScene();
+window.addEventListener(APPEARANCE_EVENT, paintScene);
+
+const workspace = mountWorkspace(tr);
+const awareness = mountAwareness(lang, tr, journal => {
+    // The long-term focus is the person's own sentence; it takes the place of the chart in Calm Mode.
+    focusLine.textContent = journal?.longTermFocus ?? "";
+    focusLine.hidden = !focusLine.textContent;
+});
+
+function table(id: string, headers: string[], rows: (string | Node)[][], money: number[] = []): void {
+    const target = el<HTMLTableElement>(id); target.replaceChildren();
+    const header = target.createTHead().insertRow();
+    headers.forEach((label, index) => header.append(h("th", { scope: "col", text: label, class: money.includes(index) ? "amount" : undefined })));
+    const body = target.createTBody();
+    for (const row of rows) { const line = body.insertRow(); row.forEach((value, index) => { const cell = line.insertCell(); cell.append(value); if (money.includes(index)) cell.className = "amount"; }); }
 }
-function bar(parent:HTMLElement,percent:number){const track=document.createElement("span");track.className="track";track.setAttribute("aria-hidden","true");const fill=document.createElement("i");fill.style.width=Math.max(0,Math.min(100,percent))+"%";track.append(fill);parent.append(track);}
-function entry(parent:HTMLElement,label:string,amount:string,description?:string,percent?:number,cls?:string){
-    const item=document.createElement("div");item.className="entry";const row=document.createElement("div");
-    append(row,"span",label);append(row,"strong",amount,cls);item.append(row);
-    if(percent!==undefined)bar(item,percent);
-    if(description)append(item,"p",description,"muted");parent.append(item);
+function empty(parent: HTMLElement, text: string): void { parent.append(h("p", { class: "empty-note", text })); }
+function bar(percent: number, tone = ""): HTMLElement {
+    const fill = h("i"); fill.style.width = Math.max(0, Math.min(100, percent)) + "%";
+    return h("span", { class: "track " + tone, "aria-hidden": "true" }, fill);
 }
-function svgNode<K extends keyof SVGElementTagNameMap>(name:K,attrs:Record<string,string|number>){
-    const n=document.createElementNS("http://www.w3.org/2000/svg",name);for(const [key,v] of Object.entries(attrs))n.setAttribute(key,String(v));return n;
+const monthName = (value: string, style: "short" | "long" = "long") =>
+    new Intl.DateTimeFormat(locale, { month: style === "long" ? "long" : "numeric", year: style === "long" ? "numeric" : "2-digit", timeZone: "UTC" }).format(new Date(value + "-01T00:00:00Z"));
+
+function renderHero(data: Data, money: (value: number) => string): void {
+    const worth = el("worth"), first = data.trend[0], change = data.total.netWorthMinor - first.netWorthMinor;
+    const previous = monthName(first.month);
+    worth.replaceChildren(
+        h("p", { class: "hero-label" }, tr("worth"), h("span", { text: " · " + tr("asOf") + " " + formatBusinessDate(data.asOf, lang) })),
+        h("strong", { class: "hero-number num private-amount" + (data.total.netWorthMinor < 0 ? " is-negative" : ""), text: money(data.total.netWorthMinor) }),
+        h("p", { class: "hero-change noncritical" }, change === 0 ? tr("unchanged") + " " + previous : h("span", {}, h("b", { class: "num private-amount", text: (change > 0 ? "+" : "") + money(change) }), " " + tr("since") + " " + previous)),
+        h("dl", { class: "hero-facts" },
+            h("div", {}, h("dt", { text: tr("assets") }), h("dd", { class: "num private-amount", text: money(data.total.assetsMinor) })),
+            h("div", { "data-essential": true }, h("dt", { text: tr("liabilities") }), h("dd", { class: "num", text: money(data.total.liabilitiesMinor) }))));
+    chart("worth-chart", {
+        label: tr("trend"), bare: true, height: 128, legend: true, lineClass: "worth-line", periods: data.trend.map(point => monthName(point.month, "short")),
+        series: [{ label: tr("worth"), color: "var(--hero-line)", values: data.trend.map(point => point.netWorthMinor), kind: "line", area: true }],
+        still: { label: tr("startLevel"), value: first.netWorthMinor }, format: money, compact: money,
+    });
 }
-type Data=ReturnType<typeof buildDashboard>;
-function chart(parent:HTMLElement,data:Data,worth:boolean){
-    parent.replaceChildren();
-    const W=620,H=178,L=12,R=10,T=12,B=32,plot=H-T-B;
-    const values=data.trend.flatMap(t=>worth?[t.netWorthMinor]:[t.incomeMinor,t.expenseMinor]);
-    const min=Math.min(0,...values),max=Math.max(0,...values);
-    const span=max-min||1,y=(v:number)=>T+(max-v)/span*plot;
-    const step=(W-L-R)/data.trend.length;
-    const svg=svgNode("svg",{viewBox:"0 0 "+W+" "+H,role:"img","aria-label":tr(worth?"historyWorth":"monthly")});
-    for(let j=0;j<=4;j++){const gy=T+plot*j/4;svg.append(svgNode("line",{x1:L,x2:W-R,y1:gy,y2:gy,stroke:"var(--border)","stroke-width":.8,"stroke-dasharray":"3 5"}));}
-    svg.append(svgNode("line",{x1:L,x2:W-R,y1:y(0),y2:y(0),stroke:"var(--strong-border)","stroke-width":1}));
-    if(worth){const coords=data.trend.map((t,i)=>[L+step*(i+.5),y(t.netWorthMinor)]);const line=coords.map(([x,v],i)=>(i?"L":"M")+x+" "+v).join(" ");const area=line+" L"+coords.at(-1)![0]+" "+y(0)+" L"+coords[0][0]+" "+y(0)+" Z";svg.append(svgNode("path",{d:area,fill:"var(--chart-worth)",opacity:.10}));svg.append(svgNode("path",{d:line,fill:"none",stroke:"var(--chart-worth)","stroke-width":2.8,"stroke-linejoin":"round","stroke-linecap":"round",class:"worth-line"}));}
-    for(const [i,t] of data.trend.entries()){
-        const x=L+step*(i+.5);
-        const series=worth?[[t.netWorthMinor,"var(--chart-worth)"] as const]:[[t.incomeMinor,"var(--chart-income)"] as const,[t.expenseMinor,"var(--chart-expense)"] as const];
-        for(const [j,[value,color]] of series.entries()){
-            const width=Math.min(18,step/(worth?2:3));
-            if(worth){const point=svgNode("circle",{cx:x,cy:y(value),r:4,fill:color,stroke:"var(--surface)","stroke-width":1.7});const tip=svgNode("title",{});tip.textContent=t.month+": "+formatDisplayMoney(value,data.currency,lang);point.append(tip);svg.append(point);continue;}
-            const rect=svgNode("rect",{x:x+(worth?-width/2:(j-1)*width),y:Math.min(y(0),y(value)),width:Math.max(1,width-2),height:Math.abs(y(value)-y(0)),fill:color,rx:2});
-            const tip=svgNode("title",{});tip.textContent=t.month+": "+formatDisplayMoney(value,data.currency,lang);rect.append(tip);svg.append(rect);
-        }
-        const label=svgNode("text",{x,y:H-10,"font-size":10,fill:"var(--muted)","text-anchor":"middle"});
-        label.textContent=t.month.slice(5)+"/"+t.month.slice(2,4);svg.append(label);
+function renderEssentials(data: Data, money: (value: number) => string): void {
+    // Overdue, due within a week, and exceeded budgets. Independent of layout and Calm Mode.
+    const items: Node[] = [];
+    for (const due of data.due.filter(item => item.daysRemaining <= 7 && !["goal", "recurringIncome"].includes(item.kind)))
+        items.push(h("li", { class: due.daysRemaining < 0 ? "is-late" : "is-soon" }, h("span", {}, h("a", { href: "./" + destinations[due.kind], text: due.name }), " · " + tr(due.kind)), h("span", { class: "num" }, money(due.amountMinor)), h("span", { text: relative(due.daysRemaining) })));
+    for (const budget of data.budgets.filter(item => item.status === "exceeded"))
+        items.push(h("li", { class: "is-late" }, h("span", {}, h("a", { href: "./budgets.html", text: budget.label }), " · " + tr("exceededStatus")), h("span", { class: "num", text: money(budget.spentMinor) + " " + tr("ofLimit") + " " + money(budget.budget.limitMinor) }), h("span", { text: percent(budget.usagePercent) })));
+    el("essential-list").replaceChildren(...items);
+    el("essential").hidden = items.length === 0;
+}
+const destinations: Record<DashboardDue["kind"], string> = { recurringIncome: "recurring.html", recurringExpense: "recurring.html", loanPayable: "loans.html", loanReceivable: "loans.html", savingsMaturity: "savings.html", goal: "goals.html" };
+const relative = (days: number) => days === 0 ? tr("today") : days < 0 ? tr("overdueBy") + " " + -days + " " + tr("days") : tr("dueIn") + " " + days + " " + tr("days");
+const percent = (value: number | null) => value === null ? "—" : new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(value) + "%";
+
+function renderPeriod(data: Data, money: (value: number) => string): void {
+    const fact = (label: string, value: number, tone = "") => h("div", {}, h("span", { text: label }), h("strong", { class: "num private-amount " + tone, text: money(value) }));
+    el("period-label").textContent = monthName(data.month);
+    el("period").replaceChildren(fact(tr("income"), data.period.incomeMinor), fact(tr("expense"), data.period.expenseMinor),
+        fact(tr("net"), data.period.netMinor, data.period.netMinor < 0 ? "negative" : data.period.netMinor > 0 ? "positive" : ""));
+}
+function renderPlans(data: Data, money: (value: number) => string): void {
+    const budgets = el("budgets"), goals = el("goals"); budgets.replaceChildren(); goals.replaceChildren();
+    for (const item of data.budgets) budgets.append(h("div", { class: "entry" }, h("div", {}, h("span", { text: item.label }), h("strong", { class: "num", text: money(item.spentMinor) })),
+        bar(item.usagePercent, "is-" + item.status), h("p", { class: "muted" }, tr(item.status === "exceeded" ? "exceededStatus" : item.status) + " · " + percent(item.usagePercent) + " " + tr("ofLimit") + " " + money(item.budget.limitMinor))));
+    if (!data.budgets.length) empty(budgets, tr("emptyBudgets"));
+    for (const item of data.goals) goals.append(h("div", { class: "entry" }, h("div", {}, h("span", { text: item.goal.name }), h("strong", { class: "num private-amount", text: money(item.savedMinor) })),
+        bar(item.percent), h("p", { class: "muted" }, percent(item.percent) + " " + tr("ofLimit") + " " + money(item.goal.targetMinor) + " · " + (item.status === "active" ? tr("remaining") + " " + money(item.remainingMinor) : tr(item.status === "overdue" ? "overdueStatus" : item.status)))));
+    if (!data.goals.length) empty(goals, tr("emptyGoals"));
+}
+function renderAllocation(data: Data, money: (value: number) => string): void {
+    const host = el("allocation-chart"); host.replaceChildren();
+    const positive = data.positions.filter(position => position.netMinor > 0), total = data.total.assetsMinor;
+    if (total <= 0) { empty(host, tr("empty")); return; }
+    const parts = ([["account", "account", "var(--chart-worth)"], ["savings", "saving", "var(--chart-income)"], ["loan", "loan", "var(--chart-expense)"]] as const)
+        .map(([kind, label, color]) => ({ label: tr(label), color, value: sumMinor(positive.filter(position => position.kind === kind).map(position => position.netMinor)) })).filter(part => part.value > 0);
+    const ring = svg("svg", { viewBox: "0 0 120 120", role: "img", "aria-label": tr("allocation") + ": " + parts.map(part => part.label + " " + percent(part.value / total * 100)).join(", ") },
+        svg("circle", { cx: 60, cy: 60, r: 47, fill: "none", stroke: "var(--border)", "stroke-width": 12 }));
+    let offset = 0;
+    const legend = h("div", { class: "allocation-legend" });
+    for (const part of parts) {
+        const share = part.value / total * 100, gap = parts.length > 1 ? 1 : 0;
+        ring.append(svg("circle", { cx: 60, cy: 60, r: 47, fill: "none", stroke: part.color, "stroke-width": 12, pathLength: 100, "stroke-dasharray": Math.max(.5, share - gap) + " 100", "stroke-dashoffset": -offset, transform: "rotate(-90 60 60)" }));
+        offset += share;
+        const mark = h("i"); mark.style.background = part.color;
+        legend.append(h("div", {}, mark, h("span", { text: part.label }), h("strong", { class: "num", text: percent(share) }), h("small", { class: "num private-amount", text: money(part.value) })));
     }
-    parent.append(svg);
-    if(!worth){const legend=document.createElement("div");legend.className="legend";for(const [key,color] of [["income","var(--chart-income)"],["expense","var(--chart-expense)"]] as const){const s=append(legend,"span",tr(key));s.style.setProperty("--swatch",color);}parent.append(legend);}
+    ring.append(svg("text", { x: 60, y: 65, "text-anchor": "middle", class: "ring-label" }, data.currency));
+    host.append(ring, legend);
 }
-function allocationChart(parent:HTMLElement,data:Data){
-    parent.replaceChildren();
-    const positive=data.positions.filter(p=>p.netMinor>0);
-    const categories=[
-        {label:tr("account"),value:positive.filter(p=>p.kind==="account").reduce((a,p)=>a+p.netMinor,0),color:"var(--chart-worth)"},
-        {label:tr("saving"),value:positive.filter(p=>p.kind==="savings").reduce((a,p)=>a+p.netMinor,0),color:"var(--chart-income)"},
-        {label:tr("loan"),value:positive.filter(p=>p.kind==="loan").reduce((a,p)=>a+p.netMinor,0),color:"var(--chart-expense)"},
-    ].filter(p=>p.value>0);
-    const total=data.total.assetsMinor;
-    if(total===0){append(parent,"p",tr("empty"),"muted");return;}
-    const svg=svgNode("svg",{viewBox:"0 0 120 120",role:"img","aria-label":tr("allocation")});
-    svg.append(svgNode("circle",{cx:60,cy:60,r:43,fill:"none",stroke:"var(--border)","stroke-width":14}));
-    let offset=0;
-    const legend=document.createElement("div");legend.className="allocation-legend";
-    for(const part of categories){
-        const percent=part.value/total*100;
-        const arc=svgNode("circle",{cx:60,cy:60,r:43,fill:"none",stroke:part.color,"stroke-width":14,pathLength:100,"stroke-dasharray":percent+" "+(100-percent),"stroke-dashoffset":-offset,transform:"rotate(-90 60 60)"});
-        const tip=svgNode("title",{});tip.textContent=part.label+": "+formatDisplayMoney(part.value,data.currency,lang);arc.append(tip);svg.append(arc);offset+=percent;
-        const line=document.createElement("div"),marker=document.createElement("i");marker.style.background=part.color;line.append(marker);
-        append(line,"span",part.label);append(line,"strong",percent.toFixed(1)+"%");append(line,"small",formatDisplayMoney(part.value,data.currency,lang));legend.append(line);
+function fact(label: string, value: string, note?: string, secret = false): HTMLElement {
+    return h("div", {}, h("dt", { text: label }), h("dd", { class: "num" + (secret ? " private-amount" : ""), text: value }), note !== undefined && h("dd", { class: "muted", text: note }));
+}
+function renderIntelligence(data: Data, money: (value: number) => string, compact: (value: number) => string): void {
+    const periods = data.trend.map(point => monthName(point.month, "short"));
+    chart("flow-chart", { label: tr("flow"), periods, format: money, compact, series: [
+        { label: tr("income"), color: "var(--chart-income)", kind: "bar", values: data.trend.map(point => point.incomeMinor) },
+        { label: tr("expense"), color: "var(--chart-expense)", kind: "bar", values: data.trend.map(point => point.expenseMinor) }] });
+    table("trend-table", [tr("monthColumn"), tr("through"), tr("income"), tr("expense"), tr("net"), tr("worth")],
+        data.trend.map(point => [point.month, point.through, money(point.incomeMinor), money(point.expenseMinor), money(point.netMinor), money(point.netWorthMinor)]), [2, 3, 4, 5]);
+    chart("trend-chart", { label: tr("trend"), periods, format: money, compact, series: [{ label: tr("worth"), color: "var(--chart-worth)", kind: "line", area: true, values: data.trend.map(point => point.netWorthMinor) }],
+        still: { label: tr("startLevel"), value: data.trend[0].netWorthMinor } });
+
+    const now = data.asOf.slice(0, 7), { history, stability: facts } = planningBasis(snapshot!, data.currency, data.asOf);
+    const stability = el("stability"), projection = el("projection"), future = projectNetWorth(history, data.total.netWorthMinor, now, 6);
+    const missing = tr("notEnough") + " " + history.length + "/" + MIN_HISTORY_MONTHS + ".";
+    stability.replaceChildren();
+    if (!facts) stability.append(h("div", {}, h("dd", { class: "empty-note", text: missing })));
+    else stability.append(
+        fact(tr("covered"), facts.monthsCovered === null ? "—" : new Intl.NumberFormat(locale).format(facts.monthsCovered) + " " + tr("monthsShort"), facts.monthsCovered === null ? tr("noExpense") : undefined),
+        fact(tr("averageIncome"), money(facts.averageIncomeMinor), undefined, true), fact(tr("averageExpense"), money(facts.averageExpenseMinor), undefined, true),
+        fact(tr("positive"), facts.positiveMonths + "/" + facts.months), fact(tr("spread"), money(facts.expenseSpreadMinor), undefined, true),
+        h("div", {}, h("dd", { class: "muted", text: tr("basis") + ": " + monthName(history[0].month) + " – " + monthName(history[history.length - 1].month) + "." })));
+    charts.get("projection-chart")?.(); charts.delete("projection-chart");
+    if (!future) projection.replaceChildren(h("p", { class: "empty-note", text: missing }));
+    else {
+        projection.replaceChildren(h("div", { id: "projection-chart" }), h("p", { class: "muted", text: tr("projectionNote").replace("{avg}", money(future.averageNetMinor)).replace("{low}", money(future.lowestNetMinor)).replace("{high}", money(future.highestNetMinor)) + " " + tr("basis") + ": " + future.basisMonths + "." }));
+        const today = data.total.netWorthMinor;
+        chart("projection-chart", { label: tr("projection"), format: money, compact, periods: [monthName(now, "short"), ...future.points.map(point => monthName(point.month, "short"))],
+            band: { label: tr("projectionRange"), color: "var(--mind)", low: [today, ...future.points.map(point => point.lowMinor)], high: [today, ...future.points.map(point => point.highMinor)] },
+            series: [{ label: tr("projectionAverage"), color: "var(--mind)", kind: "line", dashed: true, values: [today, ...future.points.map(point => point.averageMinor)] }] });
     }
-    const label=svgNode("text",{x:60,y:56,"text-anchor":"middle","font-size":11,fill:"var(--muted)"});label.textContent=data.currency;svg.append(label);
-    const value=svgNode("text",{x:60,y:72,"text-anchor":"middle","font-size":14,"font-weight":750,fill:"var(--ink)"});value.textContent="100%";svg.append(value);
-    parent.append(svg,legend);
+
+    const categories = el("categories"); categories.replaceChildren();
+    const largest = Math.max(1, ...data.categories.map(category => Math.abs(category.amountMinor)));
+    for (const category of data.categories) categories.append(h("div", { class: "entry" }, h("div", {}, h("span", { text: category.label ?? tr("uncategorized") }), h("strong", { class: "num private-amount", text: money(category.amountMinor) })), bar(Math.abs(category.amountMinor) / largest * 100, category.amountMinor < 0 ? "is-refund" : "")));
+    if (!data.categories.length) empty(categories, tr("emptySpending"));
+    renderAllocation(data, money);
+    table("positions", [tr("name"), tr("type"), tr("amount")], data.positions.map(position => [position.kind === "loan" ? position.record.counterparty : position.record.name, tr(position.kind === "savings" ? "saving" : position.kind), money(position.netMinor)]), [2]);
+    el("health").replaceChildren(fact(tr("liquid"), money(data.health.liquidNetMinor), undefined, true), fact(tr("savings"), money(data.health.savingsMinor), undefined, true),
+        fact(tr("ratio"), percent(data.health.liabilityAssetPercent)), fact(tr("margin"), percent(data.health.netIncomePercent)), fact(tr("exceeded"), String(data.health.budgetsExceeded)), fact(tr("overdue"), String(data.health.overdueItems)));
+    awareness.update(snapshot!, data, facts);
 }
-function render(){
-    if(!snapshot||!isValidCurrency(currency.value)){result.hidden=true;return;}
-    const data=buildDashboard(snapshot,{currency:currency.value,asOf:today(),month:month.value,trendMonths:trend.value==="12"?12:6});
-    const money=(v:number)=>formatDisplayMoney(v,data.currency,lang),pct=(v:number|null)=>v===null?"—":new Intl.NumberFormat(lang==="en"?"en-US":"vi-VN",{maximumFractionDigits:1}).format(v)+"%";
-    const signed=(v:number)=>v<0?"negative":v>0?"positive":undefined;
-    el("as-of").textContent=tr("asOf")+" "+formatBusinessDate(data.asOf,lang);
-    el("period-label").textContent=data.month;
-    for(const id of ["worth","period","categories","budgets","goals","health"])el(id).replaceChildren();
-    metric(el("worth"),tr("worth"),money(data.total.netWorthMinor),signed(data.total.netWorthMinor));
-    metric(el("worth"),tr("assets"),money(data.total.assetsMinor));metric(el("worth"),tr("liabilities"),money(data.total.liabilitiesMinor));
-    metric(el("period"),tr("income"),money(data.period.incomeMinor));metric(el("period"),tr("expense"),money(data.period.expenseMinor));
-    metric(el("period"),tr("net"),money(data.period.netMinor),signed(data.period.netMinor));
-    chart(el("flow-chart"),data,false);chart(el("worth-chart"),data,true);
-    table("trend-table",[tr("month"),tr("through"),tr("income"),tr("expense"),tr("net"),tr("worth")],
-        data.trend.map(t=>[t.month,t.through,money(t.incomeMinor),money(t.expenseMinor),money(t.netMinor),money(t.netWorthMinor)]));
-    const largest=Math.max(1,...data.categories.map(c=>Math.abs(c.amountMinor)));
-    for(const c of data.categories)entry(el("categories"),c.label??tr("uncategorized"),money(c.amountMinor),undefined,Math.abs(c.amountMinor)/largest*100,c.amountMinor<0?"positive":undefined);
-    if(!data.categories.length)append(el("categories"),"p",tr("empty"),"muted");
-    allocationChart(el("allocation-chart"),data);
-    table("positions",[tr("name"),tr("type"),tr("amount")],data.positions.map(p=>[
-        p.kind==="loan"?p.record.counterparty:p.record.name,tr(p.kind==="savings"?"saving":p.kind),money(p.netMinor),
-    ]));
-    for(const b of data.budgets)entry(el("budgets"),b.label,money(b.spentMinor)+" / "+money(b.budget.limitMinor),tr(b.status==="exceeded"?"exceededStatus":b.status)+" · "+pct(b.usagePercent),b.usagePercent);
-    if(!data.budgets.length)append(el("budgets"),"p",tr("empty"),"muted");
-    for(const g of data.goals)entry(el("goals"),g.goal.name,money(g.savedMinor)+" / "+money(g.goal.targetMinor),tr(g.status==="overdue"?"overdueStatus":g.status)+" · "+pct(g.percent)+" · "+tr("remaining")+": "+money(g.remainingMinor),g.percent);
-    if(!data.goals.length)append(el("goals"),"p",tr("empty"),"muted");
-    const destinations:Record<DashboardDue["kind"],string>={recurringIncome:"recurring.html",recurringExpense:"recurring.html",loanPayable:"loans.html",loanReceivable:"loans.html",savingsMaturity:"savings.html",goal:"goals.html"};
-    table("due",[tr("date"),tr("type"),tr("name"),tr("amount")],data.due.map(d=>[
-        d.date+" · "+(d.daysRemaining===0?tr("today"):d.daysRemaining<0?tr("overdueBy")+" "+(-d.daysRemaining)+" "+tr("days"):tr("dueIn")+" "+d.daysRemaining+" "+tr("days")),tr(d.kind),d.name,money(d.amountMinor),
-    ]));
-    const dueRows=el<HTMLTableElement>("due").tBodies[0].rows;
-    data.due.forEach((d,i)=>{const cell=dueRows[i].cells[2],link=document.createElement("a");link.href="./"+destinations[d.kind];link.textContent=d.name;cell.replaceChildren(link);});
-    const h=el("health");
-    metric(h,tr("liquid"),money(data.health.liquidNetMinor));metric(h,tr("savings"),money(data.health.savingsMinor));
-    metric(h,tr("ratio"),pct(data.health.liabilityAssetPercent));metric(h,tr("margin"),pct(data.health.netIncomePercent));
-    metric(h,tr("exceeded"),String(data.health.budgetsExceeded));metric(h,tr("overdue"),String(data.health.overdueItems));
-    result.hidden=false;
+function render(): void {
+    if (!snapshot || !isValidCurrency(currency.value)) { result.hidden = true; return; }
+    const data = buildDashboard(snapshot, { currency: currency.value, asOf: localDate(), month: month.value, trendMonths: trend.value === "12" ? 12 : 6 });
+    const money = (value: number) => formatDisplayMoney(value, data.currency, lang);
+    const digits = new Intl.NumberFormat("en", { style: "currency", currency: data.currency }).resolvedOptions().maximumFractionDigits ?? 0;
+    const short = new Intl.NumberFormat(locale, { notation: "compact", maximumFractionDigits: 1 }), compact = (value: number) => short.format(value / 10 ** digits);
+    result.hidden = false; // charts measure their container
+    renderHero(data, money); renderEssentials(data, money); renderPeriod(data, money); renderPlans(data, money); renderIntelligence(data, money, compact);
+    table("due", [tr("date"), tr("type"), tr("name"), tr("amount")], data.due.map(due => [formatBusinessDate(due.date, lang) + " · " + relative(due.daysRemaining), tr(due.kind), h("a", { href: "./" + destinations[due.kind], text: due.name }), money(due.amountMinor)]), [3]);
+    if (!data.due.length) { const cell = el<HTMLTableElement>("due").tBodies[0].insertRow().insertCell(); cell.colSpan = 4; cell.textContent = tr("emptyDue"); }
+    if (!seen) { seen = true; result.classList.add("reveal"); window.setTimeout(() => result.classList.remove("reveal"), 1500); }
 }
-function safeRender(){try{render();status.textContent="";}catch(e){result.hidden=true;status.textContent=localizedError(e,lang);}}
-async function refresh(){
-    if(busy)return;busy=true;filters.disabled=true;refreshButton.disabled=true;result.hidden=true;el("welcome").hidden=true;status.textContent=tr("loading");
-    try{
-        db??=await openDatabase();const next=await readDashboardSnapshot(db);snapshot=next;
-        const previous=currency.value,codes=dashboardCurrencies(next);
-        currency.replaceChildren(...codes.map(c=>new Option(c,c)));
-        if(isValidCurrency(previous)&&codes.includes(previous))currency.value=previous;else if(codes.includes("VND"))currency.value="VND";
-        month.max=today().slice(0,7);if(!month.value||month.value>month.max)month.value=month.max;
-        if(!codes.length){
-            status.textContent="";
-            el("welcome-title").textContent=lang==="en"?"Start managing your money":"Bắt đầu quản lý tài chính";
-            el("welcome-copy").textContent=lang==="en"?"Add your first account or restore a backup to see your actual financial overview.":"Thêm tài khoản đầu tiên hoặc khôi phục bản sao để xem tổng quan tài chính thực tế.";
-            el("welcome-account").textContent=lang==="en"?"Add account":"Thêm tài khoản";
-            el("welcome-restore").textContent=lang==="en"?"Restore backup":"Khôi phục bản sao";
-            el("welcome").hidden=false;
-        }
-        else safeRender();
-    }catch(e){snapshot=undefined;status.textContent=localizedError(e,lang);}
-    finally{busy=false;filters.disabled=!snapshot||!currency.value;refreshButton.disabled=false;}
+function safeRender(): void { try { render(); status.textContent = ""; } catch (error) { result.hidden = true; status.textContent = localizedError(error, lang); } }
+async function refresh(): Promise<void> {
+    if (busy) return;
+    busy = true; filters.disabled = true; refreshButton.disabled = true; el("welcome").hidden = true;
+    // Keep the current figures on screen while refreshing; only the first load shows a skeleton.
+    if (!snapshot) { skeleton.hidden = false; status.textContent = ""; }
+    try {
+        db ??= await openDatabase(); const next = await readDashboardSnapshot(db); snapshot = next;
+        const previous = currency.value, codes = dashboardCurrencies(next);
+        currency.replaceChildren(...codes.map(code => new Option(code, code)));
+        if (isValidCurrency(previous) && codes.includes(previous)) currency.value = previous; else if (codes.includes("VND")) currency.value = "VND";
+        month.max = localDate().slice(0, 7); if (!month.value || month.value > month.max) month.value = month.max;
+        skeleton.hidden = true;
+        if (!codes.length) {
+            result.hidden = true; status.textContent = "";
+            el("welcome-title").textContent = lang === "en" ? "Start managing your money" : "Bắt đầu quản lý tài chính";
+            el("welcome-copy").textContent = lang === "en" ? "Add your first account or restore a backup to see your actual financial overview." : "Thêm tài khoản đầu tiên hoặc khôi phục bản sao để xem tổng quan tài chính thực tế.";
+            el("welcome-account").textContent = lang === "en" ? "Add account" : "Thêm tài khoản";
+            el("welcome-restore").textContent = lang === "en" ? "Restore backup" : "Khôi phục bản sao";
+            el("welcome").hidden = false;
+        } else safeRender();
+    } catch (error) { snapshot = undefined; skeleton.hidden = true; result.hidden = true; status.textContent = localizedError(error, lang); }
+    finally { busy = false; filters.disabled = !snapshot || !currency.value; refreshButton.disabled = false; workspace.setEnabled(!filters.disabled); }
 }
-for(const control of [currency,month,trend])control.onchange=()=>{if(!busy)safeRender();};
-refreshButton.onclick=()=>void refresh();
-window.addEventListener("focus",()=>void refresh());
-window.addEventListener("pagehide",()=>{db?.close();db=undefined;});
+for (const control of [currency, month, trend]) control.onchange = () => { if (!busy) safeRender(); };
+refreshButton.onclick = () => void refresh();
+window.addEventListener("focus", () => void refresh());
+window.addEventListener(CALM_EVENT, () => { if (!busy) safeRender(); });
+window.addEventListener("pagehide", () => { db?.close(); db = undefined; });
+// Links into the system section open it first.
+const openTools = () => { if (["#identity-panel", "#ai-panel", "#automation-panel"].includes(location.hash)) { el<HTMLDetailsElement>("system-tools").open = true; document.querySelector(location.hash)?.scrollIntoView(); } };
+el("dashboard-account-link").addEventListener("click", () => { el<HTMLDetailsElement>("system-tools").open = true; });
+window.addEventListener("hashchange", openTools); openTools();
 void refresh();

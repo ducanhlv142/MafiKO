@@ -7,7 +7,7 @@ describe("Explicit finance workspace routing",()=>{
         expect(isSharedWorkspace("?workspace=browser")).toBe(false);
         expect(isSharedWorkspace("?workspace=shared")).toBe(true);
     });
-    it("preserves all twelve navigation targets with the selected source",()=>{
+    it("preserves all thirteen navigation targets with the selected source",()=>{
         for(const page of navigation){
             const path=workspaceHref(page.href,true);
             expect(path).toBe("/"+page.href+"?workspace=shared");

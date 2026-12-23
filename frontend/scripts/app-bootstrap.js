@@ -2,6 +2,16 @@
 const notice=document.getElementById("boot-status");
 const script=document.querySelector('script[data-controller]');
 const controller=script?.dataset.controller;
+// A browser can drop a single module request (seen rarely around the first service
+// worker activation). Module maps remember that failure, so only a reload can recover.
+// Reload once, before anything can have been typed; a second failure is shown.
+const RETRY_KEY="mafiko.boot.retry";
+function retryOnce(error){
+    if(!(error instanceof TypeError))return false;
+    try{if(sessionStorage.getItem(RETRY_KEY))return false;sessionStorage.setItem(RETRY_KEY,"1");}catch{return false;}
+    console.warn("MafiKO startup retry:",error.message);
+    location.reload();return true;
+}
 // Independent of dist-web, so language preference still works on failed builds.
 function bootLanguage(){
     let preference;
@@ -30,7 +40,10 @@ try {
     await import("./dist-web/presentation/shared/app-shell.js");
     const mode=await import("./dist-web/presentation/shared/workspace-mode.js");
     const shared=mode.isSharedWorkspace(location.search);
-    if(shared){
+    // MafiKO Mind belongs to this browser profile, not to a ledger. In account mode
+    // it still opens, and its controller never reads the browser ledger there.
+    const mind=document.body.dataset.page==="mind";
+    if(shared&&!mind){
         // Do not initialize any legacy finance controller in account mode, including offline.
         document.querySelector("main")?.replaceChildren(...(notice?[notice]:[]));
         document.body.dataset.workspace="shared";
@@ -40,10 +53,12 @@ try {
         if(location.pathname==="/"||location.pathname==="/index.html")void import("./runtime-client.js").then(m=>m.initRuntimePanel(bootLang)).catch(error=>console.warn("MafiKO runtime panel:",error));
     }else{
         await import(controller);
-        document.body.dataset.workspace="browser";
-        mode.mountWorkspaceMode(bootLang,false);
+        document.body.dataset.workspace=shared?"shared":"browser";
+        if(!mind)mode.mountWorkspaceMode(bootLang,false);
     }
     document.body.dataset.boot="ready";
+    try{sessionStorage.removeItem(RETRY_KEY);}catch{}
+    window.dispatchEvent(new Event("mafiko:ready"));
     if(notice)notice.hidden=true;
     // Optional app shell support must never prevent finance controllers from starting.
     void import("./pwa-client.js").then(m=>m.initPwa(bootLang)).catch(error=>console.warn("MafiKO offline setup:",error));
@@ -54,9 +69,10 @@ try {
         void import("./dist-web/presentation/shared/ai-panel.js").then(m=>m.initAiPanel(bootLang)).catch(error=>console.warn("MafiKO AI panel:",error));
     }
 } catch(error) {
+    if(!retryOnce(error)){
     document.body.dataset.boot="failed";
     document.documentElement.lang=bootLang;
-    const fallbackEnglish={"index.html":"Overview","account-demo.html":"Accounts","transactions.html":"Transactions","budgets.html":"Budgets","loans.html":"Loans","categories.html":"Categories","savings.html":"Savings","goals.html":"Goals","recurring.html":"Recurring","adjustments.html":"Adjustments","history.html":"History / Trash","integrity.html":"Data integrity"};
+    const fallbackEnglish={"index.html":"Overview","mind.html":"MafiKO Mind","account-demo.html":"Accounts","transactions.html":"Transactions","budgets.html":"Budgets","loans.html":"Loans","categories.html":"Categories","savings.html":"Savings","goals.html":"Goals","recurring.html":"Recurring","adjustments.html":"Adjustments","history.html":"History / Trash","integrity.html":"Data integrity"};
     if(english)for(const link of document.querySelectorAll("#app-nav.fallback-nav a")){
         const key=new URL(link.href).pathname.split("/").pop();
         if(Object.hasOwn(fallbackEnglish,key))link.textContent=fallbackEnglish[key];
@@ -71,4 +87,5 @@ try {
         notice.append(title,message,detail,repair);
     }
     console.error("MafiKO startup:",error);
+    }
 }

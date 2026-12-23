@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import {readFile,readdir,lstat} from "node:fs/promises";
 import {resolve,join} from "node:path";
 import {createHash} from "node:crypto";
-import {assetManifestName,loadAssetManifest,recoveryAssets} from "./public-assets.mjs";
+import {assetManifestName,fontAssets,isBinaryAsset,loadAssetManifest,recoveryAssets} from "./public-assets.mjs";
 import {verifyRelease,releaseManifestName} from "./verify-release.mjs";
 import {assertNoSecrets} from "./secret-scan.mjs";
 const root=resolve("dist/mobile-deploy"),pub=join(root,"public");
@@ -32,9 +32,9 @@ async function walk(dir,prefix=""){
         const path=join(dir,name),relative=prefix+"/"+name,stat=await lstat(path);
         assert.ok(!stat.isSymbolicLink(),"Symbolic link in release");
         if(stat.isDirectory()){await walk(path,relative);continue;}
-        assert.ok(stat.isFile()&&expected.has(relative)&&(publicPattern.test(relative)||isKuvkoPublicAsset(relative.slice(1))||relative==="/dist-web/vendor/exceljs.min.js")&&!relative.includes(".."),"Unexpected release file: "+relative);
+        assert.ok(stat.isFile()&&expected.has(relative)&&(publicPattern.test(relative)||isKuvkoPublicAsset(relative.slice(1))||fontAssets.includes(relative.slice(1))||relative==="/dist-web/vendor/exceljs.min.js")&&!relative.includes(".."),"Unexpected release file: "+relative);
         const content=await readFile(path);bytes+=content.length;seen.add(relative);
-        if(!relative.endsWith(".png") && !relative.endsWith(".webp"))assertNoSecrets(relative,content.toString("utf8"),{publicAsset:true});
+        if(!isBinaryAsset(relative))assertNoSecrets(relative,content.toString("utf8"),{publicAsset:true});
         if(Object.hasOwn(assets,relative))assert.equal(createHash("sha256").update(content).digest("hex"),assets[relative],"Digest mismatch: "+relative);
     }
 }

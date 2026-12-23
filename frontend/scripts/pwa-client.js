@@ -3,8 +3,9 @@ export function initPwa(language){
     const en=language==="en",say=(vi,english)=>en?english:vi;
     const local=["127.0.0.1","localhost","[::1]"].includes(location.hostname);
     const standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
-    const panel=document.createElement("section");panel.className="pwa-panel";panel.setAttribute("aria-label",say("Ứng dụng ngoại tuyến","Offline app"));
-    const title=document.createElement("strong");title.textContent=say("MafiKO ngoại tuyến","MafiKO offline");
+    // Quiet by default; opens by itself only when an update or a problem needs attention.
+    const panel=document.createElement("details");panel.className="pwa-panel";panel.id="pwa-panel";
+    const title=document.createElement("summary");title.textContent=say("Ứng dụng ngoại tuyến và cập nhật","Offline app and updates");
     const status=document.createElement("p");status.id="pwa-status";status.setAttribute("role","status");
     const actions=document.createElement("div");actions.className="actions";
     const button=(id,text)=>{const b=document.createElement("button");b.type="button";b.id=id;b.textContent=text;actions.append(b);return b;};
@@ -19,7 +20,7 @@ export function initPwa(language){
     const summary=document.createElement("summary");summary.textContent=say("Cài trên điện thoại / máy tính","Install on phone / computer");
     const instructions=document.createElement("p");instructions.textContent=standalone?say("Đang chạy ở chế độ ứng dụng độc lập.","Running as a standalone app."):say("Android: Chrome → menu → Cài đặt ứng dụng. iPhone: Safari → Chia sẻ → Thêm vào màn hình chính, bật Mở dưới dạng ứng dụng web nếu có. Máy tính: dùng nút cài đặt của trình duyệt.","Android: Chrome → menu → Install app. iPhone: Safari → Share → Add to Home Screen; enable Open as Web App if available. Desktop: use the browser install option.");
     const device=document.createElement("p");device.textContent=local?say("Địa chỉ 127.0.0.1 chỉ dành cho thiết bị hiện tại. Điện thoại cần bản PWA trên một origin HTTPS riêng.","127.0.0.1 only addresses this device. A phone needs the PWA on a separate HTTPS origin."):say("Dữ liệu ở origin này độc lập với PC. Dùng bản sao mã hóa để chuyển sổ; khôi phục sẽ thay thế sổ hiện tại.","Data on this origin is separate from the PC. Transfer an encrypted backup; restoring replaces the current ledger.");
-    installHelp.append(summary,instructions,device);panel.append(title,status,actions,persistence,hint,installHelp);document.querySelector("main")?.append(panel);
+    installHelp.append(summary,instructions,device);panel.append(title,status,actions,persistence,hint,installHelp);(document.querySelector("#system-tools-body")??document.querySelector("main"))?.append(panel);
     let deferred,registration,failed=false;
     const supported=isSecureContext&&"serviceWorker" in navigator;
     function render(){
@@ -30,6 +31,7 @@ export function initPwa(language){
         else if(registration?.active){state="reload";text=say("Đã tải bộ ứng dụng. Mở lại trang để bật chế độ ngoại tuyến.","App shell downloaded. Reopen the page to enable offline use.");}
         else if(failed){state="error";text=local?say("Chưa chuẩn bị được chế độ ngoại tuyến. Kết nối server rồi thử lại.","Offline setup failed. Connect to the server and retry."):say("Chưa chuẩn bị được chế độ ngoại tuyến. Kết nối Internet rồi thử lại.","Offline setup failed. Connect to the internet and retry.");}
         else{state="preparing";text=say("Đang chuẩn bị bộ ứng dụng ngoại tuyến…","Preparing offline app shell…");}
+        if(status.dataset.state!==state&&(state==="update"||state==="error")){panel.open=true;const tools=panel.closest("#system-tools");if(tools)tools.open=true;}
         status.dataset.state=state;status.textContent=text+(failed&&state==="ready"&&navigator.onLine?(local?say(" Chưa kiểm tra được bản mới; hãy bật server."," Could not check for updates; start the local server."):say(" Chưa kiểm tra được bản mới; hãy kết nối Internet."," Could not check for updates; reconnect to the internet.")):"");
         check.disabled=!supported;repair.disabled=!registration;
     }

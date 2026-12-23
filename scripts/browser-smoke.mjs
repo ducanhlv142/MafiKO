@@ -172,7 +172,7 @@ try{
         await until(()=>js("location.pathname.endsWith("+JSON.stringify("/"+path.split("?")[0])+ ") && document.readyState==='complete' && document.body.classList.contains('shell-ready') && document.body.dataset.boot==='ready' && performance.timeOrigin!=="+previous),"Page did not initialize: "+path);
         await delay(200);
         assert.equal(await js("document.querySelectorAll('#app-nav a[aria-current=page]').length"),1,path+" active navigation");
-        assert.equal(await js("document.querySelectorAll('#app-nav .nav-link').length"),12,path+" nav entries");
+        assert.equal(await js("document.querySelectorAll('#app-nav .nav-link').length"),13,path+" nav entries");
         await assertKuvkoFooter();
         assert.equal(await js("document.querySelector('.brand-logo').getAttribute('src')"),"./assets/mafiko-mark.svg");
         assert.equal(await js("document.querySelector('link[rel=icon]').getAttribute('href')"),"./assets/mafiko-mark.svg");
@@ -182,6 +182,13 @@ try{
     };
     const change=(selector,value)=>js("(()=>{const e=document.querySelector("+JSON.stringify(selector)+");e.value="+JSON.stringify(value)+";e.dispatchEvent(new Event('change',{bubbles:true}));})()");
     const click=selector=>js("document.querySelector("+JSON.stringify(selector)+").click()");
+    // Appearance is previewed first and saved only by Apply.
+    const appearance=async(name,value)=>{
+        await click("#app-appearance");
+        await js("(()=>{const e=document.querySelector("+JSON.stringify("input[name=app-"+name+"][value="+value+"]")+");if(!e.checked)e.click();})()");
+        await js("(()=>{const e=document.querySelector('#appearance-apply');if(e.disabled)document.querySelector('#appearance-cancel').click();else e.click();})()");
+        await until(()=>js("!document.querySelector('#appearance-dialog').open"),"Appearance dialog did not close");
+    };
     async function screenshot(name){
         await delay(350); // capture settled theme, modal and page animations
         const r=await cdp("Page.captureScreenshot",{format:"png",captureBeyondViewport:false});
@@ -196,7 +203,7 @@ try{
     await cdp("Page.navigate",{url:origin+"/index.html"});
     await until(()=>js("document.body?.dataset.boot==='failed'"),"Missing-build warning not shown");
     assert.equal(await js("document.querySelector('#boot-status').hidden"),false);
-    assert.equal(await js("document.querySelectorAll('#app-nav a').length"),12);
+    assert.equal(await js("document.querySelectorAll('#app-nav a').length"),13);
     await screenshot("missing-build-recovery");
     const bootLanguage=await js("document.documentElement.lang");
     assert.ok(["vi","en"].includes(bootLanguage));
@@ -426,8 +433,8 @@ try{
     await click('#language-dialog [data-language="vi"]');
     await until(()=>js("performance.timeOrigin!=="+beforeLanguageReload+" && document.body?.dataset.boot==='ready' && !document.querySelector('#save').disabled && document.querySelector('#app-language').dataset.preference==='vi'"),"Language did not reload");
     await click("#app-appearance");assert.equal(await js("document.querySelector('#appearance-dialog').open"),true);
-    await change("#app-season","classic");
-    await change("#app-theme","light");
+    await appearance("season","classic");
+    await appearance("theme","light");
     await js("document.querySelector('#appearance-dialog').close()");
     assert.equal(await js("document.documentElement.dataset.theme"),"light");
     await change("#account-form [name=name]","Smoke Wallet");
@@ -612,13 +619,13 @@ try{
     await screenshot("dashboard-light-desktop");
     const seasonWorth=await js("document.querySelector('#worth').textContent");
     await click("#app-appearance");
-    await change("#app-season","christmas");
-    assert.equal(await js("document.documentElement.dataset.season"),"christmas");
+    await js("document.querySelector('input[name=app-season][value=christmas]').click()");
+    await until(()=>js("document.documentElement.dataset.season==='christmas'"),"Theme preview missing");
     assert.equal(await js("document.documentElement.dataset.theme"),"light");
     await screenshot("appearance-christmas");
-    await js("document.querySelector('#appearance-dialog').close()");
+    await click("#appearance-apply");
     assert.equal(await js("document.querySelector('#worth').textContent"),seasonWorth);
-    assert.match(await js("getComputedStyle(document.querySelector('.dash-header')).backgroundImage"),/christmas-banner\.webp/);
+    assert.match(await js("getComputedStyle(document.querySelector('.hero .scene')).backgroundImage"),/christmas-banner\.webp/);
     const themeImage=await fetch(origin+"/assets/christmas-banner.webp");
     assert.equal(themeImage.status,200);assert.match(themeImage.headers.get("content-type"),/image\/webp/);await themeImage.arrayBuffer();
     await screenshot("dashboard-christmas-light");
@@ -626,7 +633,7 @@ try{
     assert.equal(await js("document.documentElement.dataset.season"),"christmas");
     await navigate("index.html");
     await until(()=>js("!document.querySelector('#result').hidden"),"Seasonal dashboard not ready");
-    await change("#app-theme","dark");
+    await appearance("theme","dark");
     await screenshot("dashboard-christmas-dark");
     for(const width of [390,320]){
         await viewport(width,844,true);
@@ -637,10 +644,10 @@ try{
         await screenshot("dashboard-christmas-mobile-"+width);
     }
     await viewport(1440,900);
-    await change("#app-season","classic");
+    await appearance("season","classic");
     assert.equal(await js("document.documentElement.hasAttribute('data-season')"),false);
     assert.equal(await js("document.documentElement.dataset.theme"),"dark");
-    await change("#app-theme","dark");assert.equal(await js("document.documentElement.dataset.theme"),"dark");
+    await appearance("theme","dark");assert.equal(await js("document.documentElement.dataset.theme"),"dark");
     await assertKuvkoFooter();
     await screenshot("dashboard-dark-desktop");
     assert.equal(await js("getComputedStyle(document.querySelector('#status')).display"),"none");
@@ -789,9 +796,9 @@ try{
     assert.match(await js("document.querySelector('#database-health').textContent"),/History records: [1-9]/);
     await screenshot("database-health");
     await navigate("index.html");
-    await change("#app-theme","system");assert.equal(await js("document.documentElement.hasAttribute('data-theme')"),false);
+    await appearance("theme","system");assert.equal(await js("document.documentElement.hasAttribute('data-theme')"),false);
     await cdp("Emulation.setEmulatedMedia",{features:[{name:"prefers-color-scheme",value:"dark"},{name:"prefers-reduced-motion",value:"reduce"}]});
-    assert.equal(await js("getComputedStyle(document.documentElement).colorScheme"),"dark");
+    await until(()=>js("getComputedStyle(document.documentElement).colorScheme==='dark'"),"System color mode change not followed");
     await until(()=>js("!document.querySelector('#result').hidden"),"Final dashboard not ready");
     assert.match(await js("document.querySelector('#worth').textContent"),/900[.,\s]000/);
     // Conditional asset retrieval must never serve stale compiled code or cache HTML.
@@ -971,7 +978,7 @@ try{
     assert.match(await js("document.querySelector('#worth').textContent"),/890[.,\s]000/);
     await until(()=>js("(async()=>!!(await navigator.serviceWorker.getRegistration('/'))?.active)()"),"Shell not reinstalled",30000);
     await writeFile("ui-smoke/pwa-evidence.json",JSON.stringify({cachedAssets:precache.keys.length,pages:pages.length,offlineWrite:true,offlineExcelBytes:offlineExcel,updatedBalance:890000,badUpdateRejected:true,waitingUpdate:true,oldCacheRemoved:true,versionIsolation:true,repairPreservedData:true,financialDataInShell:false},null,2));
-    console.log("PWA smoke PASS: all 12 pages offline, persisted expense, install manifest and icons, safe waiting update and old cache cleanup.");
+    console.log("PWA smoke PASS: all 12 ledger pages offline, persisted expense, install manifest and icons, safe waiting update and old cache cleanup.");
     // Use the exact exported static package, on a second origin. This is a
     // browser emulation test, not a claim of real iOS/Android installation.
     const encrypted=await js(`(async()=>{
@@ -1314,7 +1321,7 @@ try{
     assert.equal(await js("document.querySelector('#identity-captcha iframe')"),null);
     console.log("CAPTCHA browser smoke PASS: cross-origin isolation, wrong-source rejection, cancellation, verified authentication (mock).");
     assert.deepEqual(exceptions,[],"Uncaught browser exceptions");
-    console.log("Browser smoke PASS: 12 pages at desktop and mobile, real account/expense, dashboard, navigation, search, themes and reduced motion.");
+    console.log("Browser smoke PASS: 12 ledger pages at desktop and mobile, real account/expense, dashboard, navigation, search, themes and reduced motion.");
 }finally{
     ws?.close();await stopChrome(instance);await stopServer(mobileServer);await stopServer(captchaServer);await stopServer(server);await rm(identityDir,{recursive:true,force:true});
 }

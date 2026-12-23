@@ -1,7 +1,7 @@
 import {mobileCloudFromEnv,mobileCloudHtml} from "./mobile-cloud-config.mjs";
 import {sourcePath} from "./frontend-layout.mjs";
 import {verifyKuvkoBrand} from "./kuvko-brand.mjs";
-import {precacheFixed,recoveryAssets,verifyCompilerOutput,createAssetManifest,assetManifestName} from "./public-assets.mjs";
+import {isBinaryAsset,precacheFixed,recoveryAssets,verifyCompilerOutput,createAssetManifest,assetManifestName} from "./public-assets.mjs";
 import {minifyWeb} from "./minify-web.mjs";
 import {assertNoSecrets} from "./secret-scan.mjs";
 import {readFile,writeFile,mkdir,rm} from "node:fs/promises";
@@ -52,7 +52,7 @@ await writeFile(resolve(pwa,"icon-192.png"),icon(192));await writeFile(resolve(p
 const paths=[...precacheFixed,...compiled].sort();
 const hashAsset=async path=>{
     const bytes=await readFile(resolve(root,sourcePath(path)));
-    if(!path.endsWith(".png") && !path.endsWith(".webp"))assertNoSecrets(path,bytes.toString("utf8"),{publicAsset:true});
+    if(!isBinaryAsset(path))assertNoSecrets(path,bytes.toString("utf8"),{publicAsset:true});
     return sha(bytes);
 };
 const assets=Object.fromEntries(await Promise.all(paths.map(async path=>["/"+path,await hashAsset(path)])));

@@ -6,8 +6,11 @@ import {resolve,relative,dirname,isAbsolute,sep} from "node:path";
 import {sourcePath} from "./frontend-layout.mjs";
 import {kuvkoPublicAssets} from "./kuvko-brand.mjs";
 export const rootScripts=Object.freeze(["theme-init.js","app-bootstrap.js","pwa-client.js","runtime-client.js","offline-repair.js"]);
+// Binary assets are covered by digests and the exact inventory, not the text secret scan.
+export const isBinaryAsset=name=>/\.(?:png|webp|woff2)$/.test(name);
+export const fontAssets=Object.freeze([...["latin","vietnamese"].flatMap(set=>[400,600,700].map(weight=>"assets/be-vietnam-pro-"+set+"-"+weight+".woff2")),"assets/mafiko-numerals.woff2"]);
 export const recoveryAssets=Object.freeze(["offline-repair.html","offline-repair.js"]);
-export const precacheFixed=Object.freeze(["index.html","mobile-cloud.html","mobile-cloud-config.html","account-demo.html","transactions.html","budgets.html","loans.html","categories.html","savings.html","goals.html","recurring.html","adjustments.html","history.html","integrity.html","app-shell.css","dashboard.css",...rootScripts.filter(p=>p!=="offline-repair.js"),"manifest.webmanifest","assets/mafiko-mark.svg","assets/finance-orbit.svg","assets/christmas-banner.webp","assets/flag-vn.svg","assets/flag-gb.svg",...kuvkoPublicAssets,"dist-web/vendor/exceljs.min.js","dist-web/pwa/icon-192.png","dist-web/pwa/icon-512.png","dist-web/pwa/icon-maskable.png"]);
+export const precacheFixed=Object.freeze(["index.html","mind.html","mobile-cloud.html","mobile-cloud-config.html","account-demo.html","transactions.html","budgets.html","loans.html","categories.html","savings.html","goals.html","recurring.html","adjustments.html","history.html","integrity.html","themes.css","app-shell.css","dashboard.css","mind.css","motion.css",...rootScripts.filter(p=>p!=="offline-repair.js"),"manifest.webmanifest","assets/mafiko-mark.svg","assets/finance-orbit.svg","assets/christmas-banner.webp","assets/flag-vn.svg","assets/flag-gb.svg",...fontAssets,...kuvkoPublicAssets,"dist-web/vendor/exceljs.min.js","dist-web/pwa/icon-192.png","dist-web/pwa/icon-512.png","dist-web/pwa/icon-maskable.png"]);
 export const assetManifestName="ASSET-INTEGRITY.json";
 export const sha256=bytes=>createHash("sha256").update(bytes).digest("hex");
 export const isDigest=value=>typeof value==="string"&&/^[a-f0-9]{64}$/.test(value);

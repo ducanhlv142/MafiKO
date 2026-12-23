@@ -1,0 +1,98 @@
+/* MafiKO Motion System.
+ * Movement answers "what just changed?": where a page came from, which widget
+ * moved, what was saved. Interface motion is short and never blocks input.
+ * Ambient scene motion is decoration, so it is the first thing switched off.
+ * Off switches: prefers-reduced-motion, [data-motion="reduced"], Calm Mode,
+ * [data-decor="off"] and [data-idle] (hidden tab or low-power device). */
+
+/* Interaction feedback */
+.nav-link,.palette-link,button,input,select,textarea,.quick-create,.goal,.item,.wallet-card,.theme-sample,.segmented span{transition:background-color var(--t-fast) linear,border-color var(--t-fast) linear,color var(--t-fast) linear,box-shadow var(--motion),transform var(--motion)}
+button:not(:disabled):active,.quick-create:active{transform:scale(.975)}
+.quick-create .ui-icon,.nav-link .ui-icon{transition:transform var(--motion)}
+.quick-create:hover .ui-icon{transform:rotate(90deg)}
+#accounts .wallet-card:hover{transform:translateY(-2px)}
+progress::-webkit-progress-value{transition:width var(--t-slow) var(--ease)}
+.budget-progress-fill{transition:width var(--t-slow) var(--ease)}
+
+/* Dialogs, drawer, disclosure */
+dialog{opacity:0;transform:translateY(14px) scale(.985);transition:opacity var(--motion),transform var(--motion),overlay var(--motion) allow-discrete,display var(--motion) allow-discrete}
+dialog[open]{opacity:1;transform:none}
+@starting-style{dialog[open]{opacity:0;transform:translateY(14px) scale(.985)}}
+dialog::backdrop{opacity:0;transition:opacity var(--motion),overlay var(--motion) allow-discrete,display var(--motion) allow-discrete}
+dialog[open]::backdrop{opacity:1}
+@starting-style{dialog[open]::backdrop{opacity:0}}
+@media(max-width:600px){.appearance-dialog,.language-dialog{transform:translateY(40px)}@starting-style{.appearance-dialog[open],.language-dialog[open]{transform:translateY(40px)}}}
+@media(max-width:900px){.app-nav{transition:transform var(--motion),visibility var(--motion)}}
+:root{interpolate-size:allow-keywords}
+@supports selector(::details-content){
+  details::details-content{block-size:0;overflow:clip;opacity:0;transition:block-size var(--motion),opacity var(--motion),content-visibility var(--motion) allow-discrete}
+  details[open]::details-content{block-size:auto;opacity:1}
+}
+summary::marker{color:var(--muted)}
+
+/* Status messages: one short acknowledgement */
+[role="status"]:not(:empty){animation:acknowledge var(--t-slow) var(--ease)}
+@keyframes acknowledge{from{opacity:0;transform:translateY(-4px)}}
+
+/* Page and theme changes */
+@view-transition{navigation:auto}
+.shell-ready main{view-transition-name:mafiko-content}
+.app-header{view-transition-name:mafiko-header}
+@media(min-width:901px){.app-nav{view-transition-name:mafiko-sidebar}}
+.page-title-icon{view-transition-name:mafiko-page-icon}
+::view-transition-group(*){animation-duration:var(--t-base);animation-timing-function:var(--ease)}
+::view-transition-old(mafiko-content){animation:leave 120ms linear both}
+::view-transition-new(mafiko-content){animation:enter var(--t-base) var(--ease) both}
+::view-transition-old(root),::view-transition-new(root){animation-duration:var(--t-slow)}
+@keyframes leave{to{opacity:0}}
+@keyframes enter{from{opacity:0;transform:translateY(var(--reveal))}}
+
+/* Staggered reveal: only first paint, at most eight steps, 40ms apart */
+.reveal>*{animation:enter var(--t-slow) var(--ease) backwards}
+.reveal>:nth-child(2){animation-delay:40ms}.reveal>:nth-child(3){animation-delay:80ms}.reveal>:nth-child(4){animation-delay:120ms}
+.reveal>:nth-child(5){animation-delay:160ms}.reveal>:nth-child(6){animation-delay:200ms}.reveal>:nth-child(7){animation-delay:240ms}.reveal>:nth-child(n+8){animation-delay:280ms}
+
+/* Skeleton: one soft sweep, reserved space so nothing jumps */
+.skeleton{display:grid;gap:14px}
+.skeleton i{display:block;border-radius:var(--radius);background:linear-gradient(100deg,var(--surface-alt) 35%,var(--border) 50%,var(--surface-alt) 65%) 0 0/300% 100%;animation:sweep 1.8s linear infinite}
+@keyframes sweep{from{background-position:100% 0}to{background-position:-50% 0}}
+
+/* Charts draw in the direction of time */
+.chart-first .chart-line{stroke-dasharray:1;stroke-dashoffset:0;animation:draw calc(var(--t-slow)*1.8) var(--ease)}
+@keyframes draw{from{stroke-dashoffset:1}}
+.chart-first .chart-area{animation:appear calc(var(--t-slow)*1.8) linear}
+.chart-first .chart-bar{transform-box:fill-box;transform-origin:50% 100%;animation:grow-y var(--t-slow) var(--ease) backwards}
+.track i,.share i{transform-origin:left;animation:grow-x var(--t-slow) var(--ease)}
+@keyframes appear{from{opacity:0}}
+@keyframes grow-y{from{transform:scaleY(0)}}
+@keyframes grow-x{from{transform:scaleX(0)}}
+
+/* Ambient scenes: transform and opacity only, 20s or slower */
+.s-drift{animation:drift calc(26s*var(--pace,1)) ease-in-out infinite alternate}
+.s-slow{animation-duration:calc(38s*var(--pace,1));animation-direction:alternate-reverse}
+.s-sway{transform-box:fill-box;transform-origin:100% 0;animation:sway calc(20s*var(--pace,1)) ease-in-out infinite alternate}
+.s-glow{animation:glow calc(22s*var(--pace,1)) ease-in-out infinite alternate}
+.s-fall{animation:fall calc(28s*var(--pace,1)) linear infinite}
+@keyframes drift{from{transform:translateX(-26px)}to{transform:translateX(26px)}}
+@keyframes sway{from{transform:rotate(-.7deg)}to{transform:rotate(.9deg)}}
+@keyframes glow{from{opacity:.72}to{opacity:1}}
+@keyframes fall{0%{transform:translate(34px,-120px);opacity:0}12%{opacity:1}82%{opacity:1}100%{transform:translate(-80px,240px);opacity:0}}
+.theme-sample *{animation:none!important}
+:root:is([data-calm="on"],[data-decor="off"],[data-idle]) .scene *{animation:none!important}
+:root[data-decor="off"] .hero .scene{display:none}
+
+/* Reduced motion: state still changes, nothing travels */
+:root[data-motion="reduced"]::view-transition-group(*),:root[data-motion="reduced"]::view-transition-old(*),:root[data-motion="reduced"]::view-transition-new(*){animation:none!important}
+:root[data-motion="reduced"] *,:root[data-motion="reduced"] *::before,:root[data-motion="reduced"] *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after,::details-content,::backdrop{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+  @view-transition{navigation:none}
+  ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}
+}
+
+/* Mind: two waves move, the line between them never does */
+.still-line .wave-a{animation:drift calc(30s*var(--pace,1)) ease-in-out infinite alternate}
+.still-line .wave-b{animation:drift calc(44s*var(--pace,1)) ease-in-out infinite alternate-reverse}
+:root:is([data-calm="on"],[data-decor="off"],[data-idle]) .still-line path{animation:none!important}
+.emotion-line{transition:transform var(--motion)}
+.emotion-button:hover .emotion-line{transform:scale(1.12)}

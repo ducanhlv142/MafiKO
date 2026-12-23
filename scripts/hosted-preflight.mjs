@@ -10,7 +10,7 @@ import {mobileCloudFromEnv,parseMobileCloudHtml,mobileCloudCsp,validateMobileClo
 import {securityHeaders} from "./serve.mjs";
 
 const sha256=bytes=>createHash("sha256").update(bytes).digest("hex");
-const mime={".html":["text/html"],".css":["text/css"],".js":["text/javascript","application/javascript"],".svg":["image/svg+xml"],".webp":["image/webp"],".png":["image/png"],".webmanifest":["application/manifest+json","application/json"]};
+const mime={".html":["text/html"],".css":["text/css"],".js":["text/javascript","application/javascript"],".svg":["image/svg+xml"],".webp":["image/webp"],".woff2":["font/woff2","application/font-woff2"],".png":["image/png"],".webmanifest":["application/manifest+json","application/json"]};
 const denied=new Set([401,403]);
 const missing=new Set([403,404,410]);
 const privatePaths=["/.git/config","/.env","/src/domain/finance/money.ts","/frontend/scripts/theme-init.js","/runtime/accounts/cloud-auth.mjs","/scripts/serve.mjs","/package.json","/package-lock.json","/ASSET-INTEGRITY.json","/BUILD-INFO.json","/RELEASE-INTEGRITY.json","/Verify-MafiKO.mjs","/wrangler.json","/_headers","/_redirects","/dist-web/vendor/exceljs.min.js.map","/api/v1/health","/mafiko-nonexistent-acceptance.html"];

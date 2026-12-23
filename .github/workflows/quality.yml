@@ -9,7 +9,7 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -57,6 +57,8 @@ jobs:
         run: npm run check:cloud-sync
       - name: Real browser smoke test
         run: node scripts/browser-smoke.mjs
+      - name: Experience E2E (themes, dashboard layers, Mind, Calm Mode, offline, 320px-4K)
+        run: npm run check:experience
       - name: Upload UI previews (synthetic test data)
         if: always()
         uses: actions/upload-artifact@v4

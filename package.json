@@ -7,7 +7,7 @@
     "build": "node scripts/clean-web.mjs && tsc -p tsconfig.build.json && node scripts/build-pwa.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
-    "check": "node --check scripts/browser-smoke.mjs && npm run typecheck && npm test && npm run build",
+    "check": "node --check scripts/browser-smoke.mjs && node --check scripts/experience-smoke.mjs && npm run typecheck && npm test && npm run build",
     "prestart": "npm run check:runtime-version && npm run build",
     "start": "node scripts/serve.mjs",
     "check:security": "node scripts/security-smoke.mjs",
@@ -29,6 +29,7 @@
     "check:release-package": "node scripts/check-release-package.mjs",
     "check:source-secrets": "node scripts/secret-scan.mjs",
     "check:release-hardening": "node scripts/release-hardening-smoke.mjs",
+    "check:experience": "node scripts/experience-smoke.mjs",
     "check:hosted": "node scripts/hosted-preflight.mjs",
     "check:provider": "node scripts/hosted-preflight.mjs --provider",
     "check:hosted-preflight": "node scripts/hosted-preflight-smoke.mjs"

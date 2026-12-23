@@ -1,6 +1,7 @@
 import type { MessageKey } from "./localization";
 export const navigation = [
     {key:"home",href:"index.html",icon:"dashboard",group:"overview"},
+    {key:"mind",href:"mind.html",icon:"mind",group:"overview"},
     {key:"accounts",href:"account-demo.html",icon:"wallet",group:"money"},
     {key:"transactions",href:"transactions.html",icon:"arrows",group:"money"},
     {key:"adjustments",href:"adjustments.html",icon:"adjust",group:"money"},

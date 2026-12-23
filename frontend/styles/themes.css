@@ -1,0 +1,203 @@
+/* MafiKO Theme Engine.
+ * One light and one dark block per theme, keyed by [data-season] so the same
+ * tokens drive the page (on :root) and each preview card in the theme gallery.
+ * [data-mode] is the resolved light/dark mode set by theme-init.js / theme.ts.
+ *
+ * A theme may define: palette, hero and scene colours, chart colours, surface
+ * radius and motion character. It must NOT define --positive, --negative or
+ * --warning: financial meaning belongs to the mode (app-shell.css).
+ */
+
+/* ---- Classic ---- */
+:root:not([data-season]),[data-season="classic"]{
+  --bg:#eff3f3;--surface:#ffffff;--surface-alt:#f4f8f7;--surface-raised:#ffffff;
+  --ink:#10292e;--muted:#4c666c;--border:#d9e3e3;--strong-border:#a9bfc0;
+  --accent:#0b7468;--accent-hover:#085c53;--accent-ink:#ffffff;--accent-soft:#dff1ec;--focus:#0b7468;
+  --mind:#5a43d6;--mind-soft:#ecebfd;
+  --chart-income:#14806f;--chart-expense:#c0672a;--chart-worth:#2f6f9f;
+  --hero-a:#0c3238;--hero-b:#14544f;--hero-ink:#f3fffb;--hero-muted:#b9dcd5;--hero-line:#8ff0d6;
+  --s1:#1d6b63;--s2:#2b8a7c;--s3:#8ff0d6;--s4:#f0c987;--s5:#0a262c;
+  --radius:16px;--reveal:10px;--pace:1;
+}
+:root:not([data-season])[data-mode="dark"],[data-season="classic"][data-mode="dark"]{
+  --bg:#0b1518;--surface:#122024;--surface-alt:#172a2e;--surface-raised:#1b3136;
+  --ink:#e6f1f0;--muted:#9db6b7;--border:#243a3e;--strong-border:#456166;
+  --accent:#5ed3bc;--accent-hover:#8be4d2;--accent-ink:#06302a;--accent-soft:#17403c;--focus:#7fe3cf;
+  --mind:#ab9dff;--mind-soft:#262448;
+  --chart-income:#4fc4ab;--chart-expense:#e79a5c;--chart-worth:#78b4e6;
+  --hero-a:#0a262c;--hero-b:#124440;
+}
+/* ---- Midnight ---- */
+[data-season="midnight"]{
+  --bg:#eef0f7;--surface:#fdfdff;--surface-alt:#f2f4fb;--surface-raised:#ffffff;
+  --ink:#1a2140;--muted:#525c80;--border:#dadff0;--strong-border:#a9b2d3;
+  --accent:#3d51b5;--accent-hover:#2f409a;--accent-ink:#ffffff;--accent-soft:#e3e7fa;--focus:#3d51b5;
+  --mind:#7a3fb8;--mind-soft:#f1e8fb;
+  --chart-income:#1f7f8c;--chart-expense:#b9682c;--chart-worth:#4a5fc4;
+  --hero-a:#0d1330;--hero-b:#25306b;--hero-ink:#f4f6ff;--hero-muted:#bcc6ee;--hero-line:#c9d4ff;
+  --s1:#1a2250;--s2:#121838;--s3:#0a0e24;--s4:#f6f0d8;--s5:#8f9de0;
+  --radius:14px;--reveal:8px;--pace:1.2;
+}
+[data-season="midnight"][data-mode="dark"]{
+  --bg:#080b18;--surface:#101529;--surface-alt:#161c35;--surface-raised:#1b2240;
+  --ink:#e8ebfb;--muted:#a3adcf;--border:#242c4c;--strong-border:#495382;
+  --accent:#9fb0ff;--accent-hover:#bfcaff;--accent-ink:#10184a;--accent-soft:#222b57;--focus:#b3c0ff;
+  --mind:#d0a5ff;--mind-soft:#33234d;
+  --chart-income:#5bbfcb;--chart-expense:#e3a067;--chart-worth:#9aabff;
+  --hero-a:#0a0e24;--hero-b:#1e2858;
+}
+/* ---- Aurora ---- */
+[data-season="aurora"]{
+  --bg:#edf4f4;--surface:#fcfffe;--surface-alt:#f0f7f6;--surface-raised:#ffffff;
+  --ink:#12302f;--muted:#48686a;--border:#d3e4e3;--strong-border:#9dbdbd;
+  --accent:#0a7370;--accent-hover:#075a58;--accent-ink:#ffffff;--accent-soft:#d9f1ee;--focus:#0a7370;
+  --mind:#7e3da6;--mind-soft:#f3e8f9;
+  --chart-income:#0f8069;--chart-expense:#b0598a;--chart-worth:#5a62c4;
+  --hero-a:#071d2c;--hero-b:#123f4e;--hero-ink:#f0fffb;--hero-muted:#b3d9d8;--hero-line:#a5ffdc;
+  --s1:#38e8b0;--s2:#5a7cf0;--s3:#b66be0;--s4:#e9fff8;--s5:#04121d;
+  --radius:20px;--reveal:14px;--pace:1.35;
+}
+[data-season="aurora"][data-mode="dark"]{
+  --bg:#06121a;--surface:#0d1e28;--surface-alt:#122834;--surface-raised:#17303d;
+  --ink:#e3f5f2;--muted:#97b8bd;--border:#1d3843;--strong-border:#3f626e;
+  --accent:#56e0ba;--accent-hover:#8deed3;--accent-ink:#04332a;--accent-soft:#123f41;--focus:#7cecd0;
+  --mind:#d59cf5;--mind-soft:#34234a;
+  --chart-income:#4bcda6;--chart-expense:#e48bb9;--chart-worth:#8f9bf5;
+  --hero-a:#04121d;--hero-b:#0d3340;
+}
+/* ---- Zen ---- */
+[data-season="zen"]{
+  --bg:#edeeea;--surface:#f9faf7;--surface-alt:#f1f3ee;--surface-raised:#fcfdfa;
+  --ink:#2a2f2b;--muted:#5a635b;--border:#dadfd7;--strong-border:#b0b9ae;
+  --accent:#4a6650;--accent-hover:#3a5240;--accent-ink:#ffffff;--accent-soft:#e2eae1;--focus:#4a6650;
+  --mind:#6b5877;--mind-soft:#ede8ef;
+  --chart-income:#4d7a5c;--chart-expense:#a56a45;--chart-worth:#5a7183;
+  --hero-a:#e6e8e1;--hero-b:#d5dacf;--hero-ink:#262b27;--hero-muted:#4e574f;--hero-line:#3e5a45;
+  --s1:#c2c9bb;--s2:#8b948a;--s3:#5f6961;--s4:#aeb7a8;--s5:#3e4640;
+  --radius:6px;--reveal:4px;--pace:1.6;
+}
+[data-season="zen"][data-mode="dark"]{
+  --bg:#141614;--surface:#1c1f1c;--surface-alt:#232723;--surface-raised:#292e29;
+  --ink:#e6e9e3;--muted:#a7afa5;--border:#2f352f;--strong-border:#566056;
+  --accent:#a5c2a9;--accent-hover:#c2d8c4;--accent-ink:#1a2b1d;--accent-soft:#2b382d;--focus:#b7d0ba;
+  --mind:#c4b0d0;--mind-soft:#352e3a;
+  --chart-income:#84b594;--chart-expense:#d39c78;--chart-worth:#9ab3c6;
+  --hero-a:#1a1e1a;--hero-b:#2a312a;--hero-ink:#eef1eb;--hero-muted:#b3bcb1;--hero-line:#c2d8c4;
+  --s1:#3a433a;--s2:#4d574d;--s3:#6a756a;--s4:#343c34;--s5:#0f110f;
+}
+/* ---- Ocean ---- */
+[data-season="ocean"]{
+  --bg:#eaf2f7;--surface:#fcfeff;--surface-alt:#eff6fa;--surface-raised:#ffffff;
+  --ink:#0f2c40;--muted:#48657a;--border:#d2e1eb;--strong-border:#9cb8ca;
+  --accent:#0d6896;--accent-hover:#0a5277;--accent-ink:#ffffff;--accent-soft:#d9ecf6;--focus:#0d6896;
+  --mind:#5b4bc4;--mind-soft:#eae8fb;
+  --chart-income:#0e7f80;--chart-expense:#c2693a;--chart-worth:#1f6fb0;
+  --hero-a:#0a3352;--hero-b:#17617f;--hero-ink:#f2fbff;--hero-muted:#bfdfee;--hero-line:#b8f1ff;
+  --s1:#2c86a5;--s2:#1c6a8c;--s3:#125274;--s4:#ffe0ae;--s5:#0a3a5a;
+  --radius:18px;--reveal:12px;--pace:1.15;
+}
+[data-season="ocean"][data-mode="dark"]{
+  --bg:#07141e;--surface:#0e202d;--surface-alt:#132938;--surface-raised:#183242;
+  --ink:#e2f0f8;--muted:#98b5c6;--border:#1e3949;--strong-border:#426475;
+  --accent:#6cc6ee;--accent-hover:#9bdaf6;--accent-ink:#04293c;--accent-soft:#143d52;--focus:#8ad4f4;
+  --mind:#b3a7ff;--mind-soft:#29264d;
+  --chart-income:#4fc3bf;--chart-expense:#e99a6c;--chart-worth:#74b8f0;
+  --hero-a:#06202f;--hero-b:#114a64;
+  --s1:#1e6480;--s2:#154e69;--s3:#0d3a52;--s4:#f0cf9a;--s5:#07293d;
+}
+/* ---- Sakura ---- */
+[data-season="sakura"]{
+  --bg:#f6f0f2;--surface:#fffdfd;--surface-alt:#faf4f6;--surface-raised:#ffffff;
+  --ink:#3b2430;--muted:#725866;--border:#ebdde3;--strong-border:#cbb0bc;
+  --accent:#a83862;--accent-hover:#8a2b4f;--accent-ink:#ffffff;--accent-soft:#fae4ec;--focus:#a83862;
+  --mind:#6a4bb8;--mind-soft:#eee9fa;
+  --chart-income:#3f7d67;--chart-expense:#b8632f;--chart-worth:#9a4a86;
+  --hero-a:#fbecf1;--hero-b:#f3d5e0;--hero-ink:#43202f;--hero-muted:#744d5e;--hero-line:#a83862;
+  --s1:#f7b9cd;--s2:#ee8fae;--s3:#7a4a52;--s4:#fff4c9;--s5:#ffe7ee;
+  --radius:22px;--reveal:12px;--pace:1.2;
+}
+[data-season="sakura"][data-mode="dark"]{
+  --bg:#180f14;--surface:#23171d;--surface-alt:#2c1e25;--surface-raised:#34242c;
+  --ink:#f7e8ee;--muted:#c5a7b3;--border:#402d36;--strong-border:#6f525f;
+  --accent:#f5a3bf;--accent-hover:#fbc3d6;--accent-ink:#4a1229;--accent-soft:#4a2635;--focus:#f9b6cd;
+  --mind:#c3b0ff;--mind-soft:#332a4d;
+  --chart-income:#7ec4a6;--chart-expense:#eaa273;--chart-worth:#dc97cb;
+  --hero-a:#2b1a22;--hero-b:#4c2a3a;--hero-ink:#fff0f5;--hero-muted:#debac8;--hero-line:#ffc2d6;
+  --s1:#d983a0;--s2:#b85f80;--s3:#8c5e62;--s4:#ffe9a8;--s5:#5a3344;
+}
+/* ---- Autumn ---- */
+[data-season="autumn"]{
+  --bg:#f3f0ec;--surface:#fffdfb;--surface-alt:#f8f4ef;--surface-raised:#ffffff;
+  --ink:#352419;--muted:#6d584a;--border:#e6dcd2;--strong-border:#c4ae9c;
+  --accent:#9c4a1c;--accent-hover:#7d3a14;--accent-ink:#ffffff;--accent-soft:#f8e6d9;--focus:#9c4a1c;
+  --mind:#6b4a9a;--mind-soft:#eee8f7;
+  --chart-income:#5a7a35;--chart-expense:#b55422;--chart-worth:#8a6420;
+  --hero-a:#4a2413;--hero-b:#8e451d;--hero-ink:#fff7ef;--hero-muted:#f0d2bb;--hero-line:#ffd79a;
+  --s1:#d98a3d;--s2:#b8602a;--s3:#7e3a1a;--s4:#ffd596;--s5:#4a2413;
+  --radius:14px;--reveal:10px;--pace:1.1;
+}
+[data-season="autumn"][data-mode="dark"]{
+  --bg:#16100c;--surface:#211812;--surface-alt:#2a2018;--surface-raised:#33271e;
+  --ink:#f6eae0;--muted:#c3aa98;--border:#3d2f25;--strong-border:#6e5646;
+  --accent:#f0a56b;--accent-hover:#f7c49c;--accent-ink:#40200a;--accent-soft:#4a2d1b;--focus:#f5b787;
+  --mind:#c6b0ee;--mind-soft:#352b49;
+  --chart-income:#a5c274;--chart-expense:#ee9160;--chart-worth:#dcb866;
+  --hero-a:#2b160c;--hero-b:#6a3418;
+  --s1:#a8622a;--s2:#85431d;--s3:#592912;--s4:#f5c37e;--s5:#2b160c;
+}
+/* ---- Christmas (15–26 December in automatic mode) ---- */
+[data-season="christmas"]{
+  --bg:#eff3ee;--surface:#fdfffc;--surface-alt:#f2f6f1;--surface-raised:#ffffff;
+  --ink:#19352c;--muted:#4e685d;--border:#dae4d9;--strong-border:#9db5a5;
+  --accent:#176448;--accent-hover:#104f38;--accent-ink:#ffffff;--accent-soft:#e1f0e7;--focus:#176448;
+  --mind:#8a3a52;--mind-soft:#f8e8ec;
+  --chart-income:#1c7a55;--chart-expense:#b4562f;--chart-worth:#98702a;
+  --hero-a:#07190f;--hero-b:#0d2a1c;--hero-ink:#fffdf5;--hero-muted:#cfdfd2;--hero-line:#f1d194;
+  --s1:#1c5a40;--s2:#b3263c;--s3:#f1d194;--s4:#f1d194;--s5:#07190f;
+  --season-gold:#8a5e18;--radius:16px;--reveal:10px;--pace:1;
+}
+[data-season="christmas"][data-mode="dark"]{
+  --bg:#0b1713;--surface:#12241e;--surface-alt:#182e26;--surface-raised:#1e372e;
+  --ink:#edf4ec;--muted:#a8c0b2;--border:#29423a;--strong-border:#4e6c5d;
+  --accent:#8bd9af;--accent-hover:#b0e8c9;--accent-ink:#0f3121;--accent-soft:#214234;--focus:#a2dfbb;
+  --mind:#f0a5b6;--mind-soft:#472530;
+  --chart-income:#74c99b;--chart-expense:#ec9670;--chart-worth:#e2bd70;
+  --season-gold:#e9c57c;
+}
+/* ---- New Year (27 December – 5 January in automatic mode) ---- */
+[data-season="new-year"]{
+  --bg:#f0f0f5;--surface:#fefeff;--surface-alt:#f4f4fa;--surface-raised:#ffffff;
+  --ink:#211d3d;--muted:#5b5778;--border:#dfdeeb;--strong-border:#b3b0cd;
+  --accent:#6a3ca5;--accent-hover:#552f86;--accent-ink:#ffffff;--accent-soft:#efe6fa;--focus:#6a3ca5;
+  --mind:#a5377a;--mind-soft:#fbe7f2;
+  --chart-income:#19808a;--chart-expense:#bd6630;--chart-worth:#6f55c0;
+  --hero-a:#130c2e;--hero-b:#3b2168;--hero-ink:#fff9ee;--hero-muted:#d5c9f0;--hero-line:#ffd98a;
+  --s1:#ffd98a;--s2:#ff8fb2;--s3:#8fd8ff;--s4:#0c0820;--s5:#251648;
+  --radius:16px;--reveal:12px;--pace:.95;
+}
+[data-season="new-year"][data-mode="dark"]{
+  --bg:#0d0a1b;--surface:#17122a;--surface-alt:#1e1836;--surface-raised:#251e41;
+  --ink:#f0ecfb;--muted:#b3aace;--border:#2e2649;--strong-border:#594e80;
+  --accent:#f2c874;--accent-hover:#f8dca4;--accent-ink:#3a2705;--accent-soft:#3d3049;--focus:#f6d48d;
+  --mind:#f7a3cf;--mind-soft:#472440;
+  --chart-income:#64c5cd;--chart-expense:#eda06d;--chart-worth:#b6a1f5;
+}
+/* ---- Tết Nguyên Đán (Vietnamese lunar calendar, UTC+7) ---- */
+[data-season="tet"]{
+  --bg:#f6f0eb;--surface:#fffdfa;--surface-alt:#fbf4ee;--surface-raised:#ffffff;
+  --ink:#3c1a16;--muted:#75534a;--border:#eddcd1;--strong-border:#cfac9b;
+  --accent:#a92a24;--accent-hover:#8a1f1a;--accent-ink:#ffffff;--accent-soft:#fbe5e0;--focus:#a92a24;
+  --mind:#7b4a9e;--mind-soft:#f1e8f7;
+  --chart-income:#4a7d3f;--chart-expense:#c0632a;--chart-worth:#9a6b12;
+  --hero-a:#7a1512;--hero-b:#ab2a20;--hero-ink:#fff8ea;--hero-muted:#f9d5c2;--hero-line:#ffd977;
+  --s1:#ffcf4a;--s2:#f7879a;--s3:#4a1512;--s4:#ffe9a6;--s5:#d8402f;
+  --radius:12px;--reveal:12px;--pace:1;
+}
+[data-season="tet"][data-mode="dark"]{
+  --bg:#190c0a;--surface:#261411;--surface-alt:#301b17;--surface-raised:#3a221d;
+  --ink:#fbeae1;--muted:#d0aa9c;--border:#45291f;--strong-border:#7a5143;
+  --accent:#f7c55c;--accent-hover:#fbdb95;--accent-ink:#3f2600;--accent-soft:#4d2e1b;--focus:#fad080;
+  --mind:#d4b1f0;--mind-soft:#3b2a4a;
+  --chart-income:#9cc986;--chart-expense:#f29c6a;--chart-worth:#e8bf5c;
+  --hero-a:#4d0d0b;--hero-b:#841d17;
+}
