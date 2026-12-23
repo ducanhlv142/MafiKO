@@ -15,6 +15,10 @@ coverage/
 *.db-*
 *.pem
 *.key
+*.jks
+*.keystore
+*.p12
+*.mobileprovision
 .mafiko/
 .mafiko-ai/
 backups/

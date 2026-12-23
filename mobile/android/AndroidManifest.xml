@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- No permissions on purpose: without INTERNET the app cannot send the ledger anywhere. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="vn.kuvko.mafiko">
+    <application android:label="MafiKO" android:icon="@mipmap/ic_launcher" android:theme="@style/AppTheme"
+        android:allowBackup="false" android:dataExtractionRules="@xml/no_cloud_backup" android:usesCleartextTraffic="false"
+        android:hardwareAccelerated="true" android:supportsRtl="false">
+        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|layoutDirection|locale">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+    <queries>
+        <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="https" /></intent>
+    </queries>
+</manifest>

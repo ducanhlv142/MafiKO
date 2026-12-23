@@ -432,3 +432,6 @@ details.pwa-panel>summary{color:var(--muted);font-size:14px}
 }
 @media(forced-colors:active){.nav-link[aria-current="page"],.segmented input:checked+span,.theme-card input:checked~.theme-sample{outline:2px solid Highlight}}
 @media print{.app-nav,.app-header,.mobile-tabs,.kuvko-footer,.pwa-panel{display:none!important}.shell-ready main{margin:0}}
+
+/* Installed phone app: these two entries need a local PC backend or a hosted HTTPS site. */
+[data-native] :is(#dashboard-account-link,a[href^="/mobile-cloud.html"]){display:none}

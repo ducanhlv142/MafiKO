@@ -1,0 +1,67 @@
+name: MafiKO phone apps
+# Builds are unsigned. Signing keys are never stored in this repository or in GitHub.
+on:
+  pull_request:
+    paths: ['mobile/**', '.github/workflows/native-apps.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 24, cache: npm}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: 17}
+      - run: npm ci && npm run package:mobile
+      - name: Android SDK
+        run: |
+          echo "$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator" | tr ':' '\n' >> "$GITHUB_PATH"
+          set +o pipefail
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-35" "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64" > /dev/null
+      - name: Build APK
+        run: mobile/android/build.sh "$(node -p "require('./package.json').version")" "$((100 + GITHUB_RUN_NUMBER))"
+      - name: Sign test copies with a throwaway key
+        working-directory: dist/native/android
+        run: |
+          keytool -genkeypair -keystore "$RUNNER_TEMP/test.jks" -storepass testing -alias test -keyalg RSA -keysize 2048 -validity 2 -dname "CN=MafiKO CI test"
+          for kind in release debug; do java -jar apksigner.jar sign --ks "$RUNNER_TEMP/test.jks" --ks-pass pass:testing --out "$RUNNER_TEMP/$kind.apk" "mafiko-$kind-unsigned.apk"; done
+      - name: Test on an Android 15 emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          echo no | avdmanager create avd -n phone -k "system-images;android-35;google_apis;x86_64" -d pixel_6
+          emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          timeout 600 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0
+          sleep 15
+          timeout 900 node mobile/smoke/android.mjs "$RUNNER_TEMP/debug.apk" "$RUNNER_TEMP/release.apk" dist/native/screens
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: android-screens, path: dist/native/screens, if-no-files-found: ignore}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-unsigned
+          path: |
+            dist/native/android/mafiko-release-unsigned.apk
+            dist/native/android/apksigner.jar
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 24, cache: npm}
+      - run: npm ci && npm run package:mobile
+      - name: Build IPA
+        run: mobile/ios/build.sh "$(node -p "require('./package.json').version.split('-')[0]")" "$((100 + GITHUB_RUN_NUMBER))"
+      - name: Test on an iPhone simulator
+        run: bash mobile/smoke/ios.sh dist/native/ios/simulator/MafiKO.app dist/native/screens
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: ios-screens, path: dist/native/screens, if-no-files-found: ignore}
+      - uses: actions/upload-artifact@v4
+        with: {name: ios-unsigned, path: dist/native/ios/MafiKO-unsigned.ipa}
