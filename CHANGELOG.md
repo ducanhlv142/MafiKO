@@ -1,0 +1,28 @@
+# Changelog
+
+## Unreleased — Next Generation Experience (Module 39)
+
+No change to finance calculations, database versions, backup formats, sync, authentication or runtime dependencies.
+
+### Added
+
+- **MafiKO Mind**: check-in, decision journal with an optional pause, values, resilience scenarios, reflection space, and an AI companion that prepares text for manual sharing. Separate database, optional encryption, export, import and erase.
+- **Calm Mode** on every page. Debts, due dates and warnings are never softened.
+- **Theme engine**: ten themes with independent light and dark palettes, original artwork, preview before applying, decoration and motion switches, automatic dates including Tết by the Vietnamese lunar calendar.
+- **Dashboard** in three layers with movable widgets, essentials that cannot be hidden, charts readable by pointer, touch and keyboard, stability figures and a transparent projection.
+- Bundled Vietnamese typeface and tabular figures.
+- `npm run check:experience`: browser suite for all of the above, 320px to 4K, offline and network isolation.
+
+### Changed
+
+- Stylesheets consolidated into tokens, themes, shell, dashboard, Mind and motion.
+- Mobile tab bar shows Mind in place of Budgets; Budgets is under More.
+- System, account, reminder and AI panels on the dashboard are grouped in one section. The offline panel opens by itself only for an update or an error.
+- Automatic theme now also covers New Year, Tết, spring, summer and autumn. Saved Classic and Christmas choices are kept.
+
+### Fixed
+
+- A single lost module request no longer leaves a page unusable: it reloads once, and a repeated failure is still reported.
+- Pages no longer jump while starting on desktop.
+- Accessible names for the search and language buttons and the CSV and Excel file inputs.
+- Edit and delete buttons in transaction history now meet the 44px touch size on phones.
