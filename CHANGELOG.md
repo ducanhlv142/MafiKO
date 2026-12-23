@@ -6,6 +6,7 @@ No change to finance calculations, database versions, backup formats, sync, auth
 
 ### Added
 
+- Installable offline Android and iPhone apps, built and tested in CI (`docs/MODULE-39-PHONE-APPS.md`).
 - **MafiKO Mind**: check-in, decision journal with an optional pause, values, resilience scenarios, reflection space, and an AI companion that prepares text for manual sharing. Separate database, optional encryption, export, import and erase.
 - **Calm Mode** on every page. Debts, due dates and warnings are never softened.
 - **Theme engine**: ten themes with independent light and dark palettes, original artwork, preview before applying, decoration and motion switches, automatic dates including Tết by the Vietnamese lunar calendar.
@@ -22,6 +23,7 @@ No change to finance calculations, database versions, backup formats, sync, auth
 
 ### Fixed
 
+- Date fields no longer widen the dashboard and transaction pages on iPhone.
 - A single lost module request no longer leaves a page unusable: it reloads once, and a repeated failure is still reported.
 - Pages no longer jump while starting on desktop.
 - Accessible names for the search and language buttons and the CSV and Excel file inputs.
