@@ -55,7 +55,8 @@ await tap(/resource-id="android:id\/button1"/,"confirm");
 await until(()=>/documentsui/.test(screen()),"System file picker not shown");shot("save-dialog");
 await tap(/resource-id="android:id\/button1"/,"Save");
 const saved=await until(()=>shell("find","/sdcard/Download","/sdcard/Documents","-name","mafiko-*.json").split("\n").find(Boolean),"No file saved");
-const ledger=JSON.parse(shell("cat",saved));assert.equal(ledger.accounts.length,1);assert.equal(ledger.accounts[0].name,"Smoke Wallet");assert.equal(ledger.transactions.length,1);
+// The picker creates the file first; the app fills it a moment later. An empty file must never remain.
+const ledger=await until(()=>JSON.parse(shell("cat",saved)),"Saved file stayed empty or incomplete");assert.equal(ledger.accounts.length,1);assert.equal(ledger.accounts[0].name,"Smoke Wallet");assert.equal(ledger.transactions.length,1);
 console.log("PASS export: "+saved);
 // Restore: pick that same file with the system picker.
 await delay(1500);await web.js("(()=>{const i=document.querySelector('#backup-file');i.scrollIntoView({block:'center'});})()");await delay(500);
