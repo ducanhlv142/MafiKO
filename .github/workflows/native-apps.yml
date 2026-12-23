@@ -52,7 +52,7 @@ jobs:
             dist/native/android/mafiko-release-unsigned.apk
             dist/native/android/apksigner.jar
   ios:
-    runs-on: macos-latest
+    runs-on: macos-15-intel # The arm64 pool repeatedly refused jobs for lack of capacity.
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
