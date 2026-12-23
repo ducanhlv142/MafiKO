@@ -9,7 +9,7 @@ async function api(path,options={}){
 }
 export function initRuntimePanel(language){
     const en=language==="en",say=(vi,english)=>en?english:vi;
-    const main=document.querySelector("main");if(!main)return;
+    const main=document.querySelector("#system-tools-body")??document.querySelector("main");if(!main)return;
     const panel=document.createElement("section");panel.className="pwa-panel";panel.id="runtime-panel";
     const title=document.createElement("strong");title.textContent=say("Backend nội bộ","Local backend");
     const status=document.createElement("p");status.id="runtime-status";status.setAttribute("role","status");

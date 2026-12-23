@@ -7,7 +7,7 @@ type Session={active:false}|{active:true;csrf:string;user:{id:string;issuer?:str
 type Preview={prompt:string;promptHash:string;revision:number;digest:string};
 export function initAiPanel(language:"vi"|"en",options?:{parent:HTMLElement;getSession:()=>Session}){
     const en=language==="en",say=(vi:string,english:string)=>en?english:vi;
-    const main=options?.parent??document.querySelector("main");if(!main)return;
+    const main=options?.parent??document.querySelector<HTMLElement>("#system-tools-body")??document.querySelector("main");if(!main)return;
     const panel=document.createElement("section");panel.id="ai-panel";panel.className="pwa-panel";
     const title=document.createElement("h2");title.textContent="MafiKO AI";
     const info=document.createElement("p");info.textContent=say("Chế độ chuyển sang ChatGPT thủ công. Không tự gửi dữ liệu, không dùng API key. Chỉ tạo tổng hợp tối thiểu trên thiết bị khi bạn yêu cầu.","Manual ChatGPT handoff. No automatic upload or API key. Minimal aggregates are generated locally only on request.");

@@ -3,9 +3,9 @@ import {navigation,currentPage,normalizeSearch,searchNavigation} from "../../src
 import {normalizeTheme,readTheme,applyTheme,THEME_KEY} from "../../src/presentation/shared/theme.js";
 import {translate} from "../../src/presentation/shared/localization.js";
 describe("MafiKO UI shell",()=>{
-    it("provides a unique stable destination for all twelve pages",()=>{
-        expect(navigation).toHaveLength(12);
-        expect(new Set(navigation.map(n=>n.href)).size).toBe(12);
+    it("provides a unique stable destination for all thirteen pages",()=>{
+        expect(navigation).toHaveLength(13);
+        expect(new Set(navigation.map(n=>n.href)).size).toBe(13);
         expect(currentPage("/mafiko/")).toBe(navigation[0]);
         expect(currentPage("/mafiko/savings.html").key).toBe("savings");
     });
@@ -15,7 +15,7 @@ describe("MafiKO UI shell",()=>{
         expect(searchNavigation("dinh ky",label).map(n=>n.key)).toEqual(["recurring"]);
         expect(searchNavigation("tiet kiem",label).map(n=>n.key)).toEqual(["savings"]);
         expect(searchNavigation("unmatched",label)).toEqual([]);
-        expect(searchNavigation("",label)).toHaveLength(12);
+        expect(searchNavigation("",label)).toHaveLength(13);
     });
     it("supports English aliases independently of active language",()=>{
         expect(searchNavigation("savings",k=>translate(k,"vi")).map(n=>n.key)).toEqual(["savings"]);

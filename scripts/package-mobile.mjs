@@ -1,5 +1,5 @@
 import {parseMobileCloudHtml,mobileCloudCsp} from "./mobile-cloud-config.mjs";
-import {assetManifestName,loadAssetManifest,pathForAsset,readRegularAsset,recoveryAssets,sha256} from "./public-assets.mjs";
+import {assetManifestName,isBinaryAsset,loadAssetManifest,pathForAsset,readRegularAsset,recoveryAssets,sha256} from "./public-assets.mjs";
 import {assertNoSecrets} from "./secret-scan.mjs";
 import {createReleaseManifest} from "./verify-release.mjs";
 // Build an explicit, verified static-only release for a dedicated HTTPS origin.
@@ -29,7 +29,7 @@ async function write(path,bytes){
 for(const [path,digest] of Object.entries(manifest.files)){
     const bytes=readRegularAsset(root,pathForAsset(root,path));
     if(sha256(bytes)!==digest)throw Error("Asset changed after build: "+path);
-    if(!path.endsWith(".png") && !path.endsWith(".webp"))assertNoSecrets(path,bytes.toString("utf8"),{publicAsset:true});
+    if(!isBinaryAsset(path))assertNoSecrets(path,bytes.toString("utf8"),{publicAsset:true});
     await write("/"+path,bytes);
 }
 const mobileCloud=parseMobileCloudHtml(await readFile(resolve(publicDir,"mobile-cloud-config.html"),"utf8"));

@@ -22,6 +22,13 @@ const shapes:Record<string,readonly string[]>={
     income:["M7 17 17 7M7 7v10h10"],expense:["M7 17 17 7M7 7h10v10"],
     refresh:["M20 7v5h-5","M4 17v-5h5","M6 8a7 7 0 0 1 12-2l2 6","M18 16a7 7 0 0 1-12 2l-2-6"],
     calendar:["M4 6h16v15H4z","M8 3v6M16 3v6M4 11h16"],
+    mind:["M12 20c-5-1-8-4-8-8 3 0 5 1 6 3-1-4 0-8 2-11 2 3 3 7 2 11 1-2 3-3 6-3 0 4-3 7-8 8z","M8 21h8"],
+    calm:["M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"],
+    up:["M12 19V5","m6 11 6-6 6 6"],arrowdown:["M12 5v14","m6 13 6 6 6-6"],
+    hide:["M4 4l16 16","M9.9 5.2A10 10 0 0 1 12 5c5 0 8.5 4 10 7a15 15 0 0 1-3 3.8M6.3 6.8C4.3 8.2 2.9 10.2 2 12c1.5 3 5 7 10 7a10 10 0 0 0 4.3-1"],
+    layout:["M4 4h16v6H4z","M4 14h7v6H4z","M15 14h5v6h-5z"],
+    grip:["M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"],
+    trash:["M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"],edit:["M4 20l4-1L19 8l-3-3L5 16z"],
     lock:["M6 11h12v10H6z","M8 11V7a4 4 0 1 1 8 0v4"],
 };
 export function uiIcon(name:string):SVGSVGElement {

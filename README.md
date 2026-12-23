@@ -5,6 +5,7 @@
   <h1>MafiKO</h1>
   <p><strong>Your money. Your data. Your decisions.</strong></p>
   <p>Local-first personal finance workspace.</p>
+  <p><em>Master your money. Master yourself.</em></p>
   <p><a href="https://github.com/ducanhlv142/MafiKO/actions/workflows/quality.yml"><img src="https://github.com/ducanhlv142/MafiKO/actions/workflows/quality.yml/badge.svg?branch=main" alt="Quality gate"></a> · TypeScript · IndexedDB · SQLite · Windows-first</p>
   <img src="frontend/assets/finance-orbit.svg" width="380" alt="MafiKO finance illustration">
 </div>
@@ -58,7 +59,9 @@ Switch workspace explicitly from the app. Browser data does not become private t
 - Monthly budgets, loans/repayment, savings, goals and recurring schedules.
 - Currency-specific net worth and reporting; no implicit FX conversion.
 - JSON backups, CSV/Excel exchange, audit history and integrity checks.
-- Vietnamese/English, themes, responsive layouts, offline PWA shell.
+- Three-layer dashboard: overview, intelligence and awareness, with movable widgets and interactive charts.
+- [MafiKO Mind](docs/HUONG-DAN-SU-DUNG.md): private check-ins, decision journal, values, resilience scenarios and reflection. Kept in its own optionally encrypted database; **not part of ledger backups**, so export it separately.
+- Calm Mode, ten light/dark themes with automatic seasons and Tết, Vietnamese/English, offline PWA shell.
 - Account-mode 37 allowlisted finance commands, revision protection and restore checkpoint; not full legacy feature parity.
 - Local read-only reminders and consent-gated AI aggregate previews.
 - Optional cloud: encrypted snapshots, explicit push/pull, common-base capture and conservative three-way merge.
@@ -72,6 +75,7 @@ The Browser Workspace remains the broadest feature set; some account-mode operat
 | IndexedDB | mafiko v11 |
 | Finance SQLite | v4 |
 | Identity SQLite | v1 |
+| Mind journal | mafiko-mind v1, separate from the ledger |
 | JSON backup | v9 |
 | Protected backup | v1, AES-256-GCM / PBKDF2-SHA256 |
 | CSV | v3/v4 |
@@ -101,7 +105,7 @@ MafiKO binds to loopback only. Do not expose the desktop server to the Internet 
 
 ~~~text
 frontend/            HTML, CSS, scripts, SVG assets, manifest
-src/domain/          Money, finance rules and ledger
+src/domain/          Money, finance rules, ledger, planning, calendar and Mind
 src/application/     Commands and read models
 src/infrastructure/  IndexedDB/cloud adapters
 src/presentation/    UI, workspace and localization
@@ -117,6 +121,7 @@ docs/                Module records, roadmap and release checklist
 
 ~~~bash
 npm run check
+npm run check:experience   # needs Chrome
 npm run check:security
 npm run check:captcha
 npm run audit:deps
@@ -128,7 +133,7 @@ npm run check:release-hardening
 
 CI also runs account/SQLite, session, mocked OAuth/sync/AI, disposable PostgreSQL RLS and real Chromium smoke tests. Windows launcher clean/cached builds and local contracts are included in the release candidate gate. The screenshots and static mobile package are generated from synthetic fixtures. A green CI run does not prove safety on real data or external provider acceptance.
 
-See [release readiness](docs/RELEASE-READINESS.md), [current roadmap](docs/ROADMAP.md), [development history](docs/DEVELOPMENT-HISTORY.md) and [security notes](docs/MODULE-25-SECURITY.md). Historical module docs describe their own implementation stage, not the latest product status.
+See [next generation architecture](docs/NEXT-GENERATION-ARCHITECTURE.md), [changelog](CHANGELOG.md), [release readiness](docs/RELEASE-READINESS.md), [current roadmap](docs/ROADMAP.md), [development history](docs/DEVELOPMENT-HISTORY.md) and [security notes](docs/MODULE-25-SECURITY.md). Historical module docs describe their own implementation stage, not the latest product status.
 
 ## Ownership
 

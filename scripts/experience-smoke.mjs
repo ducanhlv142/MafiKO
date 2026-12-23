@@ -1,0 +1,241 @@
+// End-to-end checks for the next generation experience: theme engine, layered
+// dashboard, Calm Mode, MafiKO Mind and responsive layout. Synthetic data only.
+import assert from "node:assert/strict";
+import {once} from "node:events";
+import {mkdtemp,readdir,readFile,rm} from "node:fs/promises";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {createLocalServer} from "./serve.mjs";
+import {delay,launchBrowser,seedLedger,until} from "./browser-harness.mjs";
+
+const server=createLocalServer();server.listen(0,"127.0.0.1");await once(server,"listening");
+const origin="http://127.0.0.1:"+server.address().port;
+const downloads=await mkdtemp(join(tmpdir(),"mafiko-mind-export-"));
+let browser;
+try{
+    browser=await launchBrowser();
+    const {js,go,viewport,media,shot,cdp,key}=browser,quote=JSON.stringify;
+    const click=async selector=>{await until(()=>js("!!document.querySelector("+quote(selector)+")"),"Missing "+selector);await js("document.querySelector("+quote(selector)+").click()");};
+    const fill=(selector,value)=>js("(()=>{const e=document.querySelector("+quote(selector)+");e.value="+quote(value)+";e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));})()");
+    const text=selector=>js("document.querySelector("+quote(selector)+")?.textContent??''");
+    const root=name=>js("document.documentElement.dataset["+quote(name)+"]??null");
+    const saved=name=>js("localStorage.getItem('mafiko.preferences."+name+"')");
+    const prefer=values=>js("(()=>{for(const [k,v] of Object.entries("+quote(values)+"))v===null?localStorage.removeItem('mafiko.preferences.'+k):localStorage.setItem('mafiko.preferences.'+k,v);})()");
+    const dashboard=async()=>{await go(origin+"/index.html");await until(()=>js("!document.querySelector('#result').hidden"),"Dashboard not ready");};
+    const mind=async(section="today")=>{await go(origin+"/mind.html#"+section);await until(()=>js("document.querySelector('#mind-body').childElementCount>0"),"Mind not ready");};
+    const said=expected=>until(async()=>(await text("#mind-status")).includes(expected),"Status did not say: "+expected);
+    const ledger=()=>js("(async()=>{const {openDatabase}=await import('/dist-web/storage/database.js');const {createBackup}=await import('/dist-web/storage/backup.js');const db=await openDatabase();try{return JSON.stringify({...await createBackup(db),exportedAt:''});}finally{db.close();}})()");
+
+    await viewport(1440,900);await media({"prefers-color-scheme":"light"});
+    await go(origin+"/index.html");await prefer({language:"vi",season:"classic"});
+    assert.ok(await js(seedLedger)>70);
+    const original=await ledger();
+
+    // ---- Theme engine: preview is not saved, cancel restores, apply persists ----
+    await dashboard();
+    const figures=await text("#worth");
+    await click("#app-appearance");await until(()=>js("document.querySelectorAll('.theme-card').length===11"),"Theme gallery incomplete");
+    await click("input[name=app-season][value=tet]");await until(async()=>await root("season")==="tet","Preview not applied");
+    assert.equal(await saved("season"),"classic","Preview must not be saved");
+    assert.equal(await js("document.querySelector('.hero .scene').dataset.scene"),"tet");
+    await shot("experience-theme-gallery");
+    await click("#appearance-cancel");await until(async()=>await root("season")===null,"Cancel did not restore the theme");
+    await click("#app-appearance");await click("input[name=app-season][value=ocean]");await click("input[name=app-theme][value=dark]");await click("#appearance-apply");
+    await until(()=>js("!document.querySelector('#appearance-dialog').open"),"Dialog still open");
+    assert.deepEqual([await saved("season"),await saved("theme")],["ocean","dark"]);
+    await dashboard();assert.deepEqual([await root("season"),await root("mode")],["ocean","dark"]);
+    // Every theme, both modes: same figures, unchanged financial colours, artwork present.
+    const semantic={};
+    for(const mode of ["light","dark"])for(const theme of ["classic","midnight","aurora","zen","ocean","sakura","autumn","christmas","new-year","tet"]){
+        await prefer({season:theme,theme:mode});await dashboard();
+        assert.equal(await text("#worth"),figures,theme+" changed figures");
+        const state=await js("(()=>{const s=getComputedStyle(document.documentElement),scene=document.querySelector('.hero .scene');return {colors:['--positive','--negative','--warning'].map(n=>s.getPropertyValue(n).trim()).join(),art:!!scene.querySelector('svg')||getComputedStyle(scene).backgroundImage.includes('christmas-banner'),overflow:document.documentElement.scrollWidth-document.documentElement.clientWidth};})()");
+        semantic[mode]??=state.colors;assert.equal(state.colors,semantic[mode],theme+" changed financial meaning");
+        assert.ok(state.art,theme+" has no artwork");assert.ok(state.overflow<=1,theme+" overflows");
+        await shot("theme-"+theme+"-"+mode);
+    }
+    await prefer({season:"classic",theme:"light",decor:"off"});await dashboard();
+    assert.equal(await js("getComputedStyle(document.querySelector('.hero .scene')).display"),"none","Decoration switch ignored");
+    await prefer({decor:"on",motion:"reduced"});await dashboard();
+    assert.equal(await js("document.getAnimations().length"),0,"In-app reduced motion ignored");
+    await prefer({motion:"system"});await media({"prefers-color-scheme":"light","prefers-reduced-motion":"reduce"});await dashboard();
+    assert.equal(await js("document.getAnimations().length"),0,"System reduced motion ignored");
+    await media({"prefers-color-scheme":"light"});
+    console.log("Theme engine PASS: preview/cancel/apply, 20 palettes, constant financial colours, decoration and motion switches.");
+
+    // ---- Dashboard: layers, keyboard-readable charts, arrangement ----
+    await dashboard();
+    assert.match(await text("#essential"),/Internet gia đình/);assert.match(await text("#essential"),/Vượt hạn mức/);
+    assert.equal(await js("document.querySelectorAll('.layer:not([hidden])').length"),1);
+    await js("document.querySelector('#tab-overview').focus()");await key("ArrowRight","ArrowRight",39);
+    await until(()=>js("document.activeElement.id==='tab-intelligence'&&!document.querySelector('#layer-intelligence').hidden"),"Tabs do not follow the keyboard");
+    const slider="document.querySelector('#trend-chart .chart')";
+    await until(()=>js("!!"+slider+".querySelector('svg')"),"Chart not drawn after its layer opened");
+    await js(slider+".focus()");const latest=await js(slider+".getAttribute('aria-valuetext')");
+    await key("ArrowLeft","ArrowLeft",37);const earlier=await js(slider+".getAttribute('aria-valuetext')");
+    assert.notEqual(earlier,latest);assert.match(earlier,/Tài sản ròng: .+₫/);assert.equal(await js(slider+".querySelector('.chart-tip').hidden"),false);
+    assert.match(await text("#projection"),/không phải dự báo chắc chắn/);assert.match(await text("#stability"),/tháng/);
+    await shot("dashboard-intelligence",true);
+    await click("#tab-overview");await click("#customize");
+    assert.equal(await js("[...document.querySelectorAll('[data-widget=due] .widget-tools button')].some(b=>b.getAttribute('aria-label').startsWith('Ẩn'))"),false,"Due list can be hidden");
+    await js("document.querySelector('[data-widget=goals] .widget-tools button[aria-label^=\"Ẩn\"]').click()");
+    await js("document.querySelector('[data-widget=budgets] .widget-tools button[aria-label^=\"Đưa lên\"]').click()");await delay(400);
+    await shot("dashboard-arranging",true);await dashboard();
+    assert.deepEqual(await js("[...document.querySelectorAll('[data-widgets=overview]>[data-widget]')].map(n=>n.dataset.widget+(n.hidden?'-':''))"),["budgets","flow","goals-","due"]);
+    await click("#customize");await click("#layout-reset");await until(()=>js("!document.querySelector('[data-widget=goals]').hidden"),"Layout reset failed");await click("#customize");
+    console.log("Dashboard PASS: essentials, layers, keyboard chart reading, saved arrangement and reset.");
+
+    // ---- MafiKO Mind ----
+    await mind("today");
+    await click("#checkin-form button[type=submit]");await said("Chọn một cảm xúc");
+    const feelings=["fomo","fomo","calm","excited","anxious","calm"];
+    const options=await js("[...document.querySelectorAll('#checkin-form [name=transaction] option')].map(o=>[o.value,o.textContent])");
+    const headphones=options.find(([,label])=>label.includes("Tai nghe"))[0],coffee=options.find(([,label])=>label.includes("Cà phê"))[0];
+    for(const [index,feeling] of feelings.entries()){
+        await click("#checkin-form input[value="+feeling+"]");
+        await fill("#checkin-form textarea",index===0?"Thấy ai cũng mua nên muốn mua theo":"");
+        if(index<2||index===2)await fill("#checkin-form [name=transaction]",index<2?headphones:coffee);
+        await click("#checkin-form button[type=submit]");await until(()=>js("document.querySelectorAll('.entry-list li').length==="+(index+1)),"Check-in not listed");
+    }
+    await fill("#focus-form input","Đủ dùng, đủ rảnh để ăn cơm tối cùng gia đình");await click("#focus-form button");await said("Đã lưu");
+    await shot("mind-today",true);
+    // Decision with a pause: choosing stays possible while the pause is running.
+    await mind("decisions");
+    await fill("#decision-form [name=title]","Mua xe máy điện");await fill("#decision-form [name=reason]","Xe cũ hay hỏng, đi làm trễ hai lần trong tháng");
+    await click("#decision-form input[name=decision-emotion][value=excited]");await fill("#decision-form [name=options]","Sửa xe cũ, đi xe buýt ba tháng");await fill("#decision-form [name=risks]","Pin yếu sau vài năm");
+    await click("#decision-form .chip input[value=freedom]");await click("#decision-important");
+    assert.equal(await js("document.querySelectorAll('#pause-box textarea').length"),4);
+    await fill("#pause-box select","7d");await fill("#pause-box [name=answer-goal]","Đi làm đúng giờ mà không lo xe hỏng");await shot("mind-decision-pause",true);
+    await click("#decision-form button[type=submit]");await said("Đã lưu quyết định");
+    assert.match(await text(".decision-status"),/Đang suy nghĩ đến/);assert.equal(await js("[...document.querySelectorAll('.decision .actions button')].some(b=>b.disabled)"),false,"A pause must never block a choice");
+    await js("[...document.querySelectorAll('.decision .actions button')].find(b=>b.textContent==='Tôi sẽ làm').click()");await said("Đã ghi nhận");
+    await js("document.querySelector('.decision-after details').open=true");await fill(".decision [name=outcome]","Đi làm đúng giờ, tốn ít tiền xăng hơn");await fill(".decision [name=lesson]","Chờ một tuần giúp mặc cả được giá tốt hơn");
+    await click(".decision-after button[type=submit]");await said("Đã lưu phần nhìn lại");
+    assert.match(await text(".then-now"),/Xe cũ hay hỏng[\s\S]*Chờ một tuần/);await shot("mind-decision-then-now",true);
+    // Values, resilience, reflection.
+    await mind("values");
+    for(const value of ["family","freedom","knowledge"]){await click("#value-choices input[value="+value+"]");await until(()=>js("document.querySelector('#value-choices input[value="+value+"]').checked"),"Value not saved");await said("Đã lưu");await js("document.querySelector('#mind-status').textContent=''");}
+    await js("document.querySelector('#value-assign').open=true");
+    await js("(()=>{const label=[...document.querySelectorAll('.assign-list label')].find(l=>l.textContent.startsWith('Ăn uống'));const s=label.querySelector('select');s.value='family';s.dispatchEvent(new Event('change'));})()");await said("Đã lưu");
+    assert.match(await text("#value-shares"),/Gia đình.*%/);
+    await fill("#independence-form [name=months]","24");await fill("#independence-form [name=meaning]","Dám nhận việc mình thích");await click("#independence-form button[type=submit]");await said("Đã lưu mục tiêu");assert.equal(await js("getComputedStyle(document.querySelector('#value-shares .track')).display"),"block","Shared data styles missing");
+    const mindCovers=/khoảng ([\d,]+) tháng/.exec(await text("#mind-body"))[1];await shot("mind-values",true);
+    await mind("resilience");await click("input[name=scenario][value=income-loss]");await click("#scenario-form button[type=submit]");
+    await until(()=>js("!!document.querySelector('#scenario-result svg')"),"Scenario chart missing");assert.match(await text("#scenario-result"),/Kịch bản giả định, không phải dự báo/);await shot("mind-resilience",true);
+    await mind("reflection");await fill("#reflection-form textarea","Tuần này mình đã nói không với một món đồ chỉ để khoe.");await click("#reflection-form button[type=submit]");await said("Đã cất vào nhật ký");
+    assert.match(await text("#month-review"),/Chờ một tuần/);assert.doesNotMatch(await text("#mind-body"),/điểm số|\/100/);await shot("mind-reflection",true);
+    // AI companion: nothing selected by default, consent bound to the previewed text.
+    await mind("companion");
+    assert.equal(await js("document.querySelectorAll('.scope-list input:checked').length"),0);
+    await click(".scope-list input[value=decisions]");await click("#companion-form button[type=submit]");await until(()=>js("document.querySelector('#companion-preview').value.length>0"),"Preview missing");
+    const prompt=await js("document.querySelector('#companion-preview').value");
+    assert.ok(prompt.includes("Mua xe máy điện")&&!prompt.includes("fomo")&&!prompt.includes("Tuần này mình")&&!prompt.includes("Tai nghe"),"Unselected data entered the prompt");
+    assert.equal(await js("document.querySelector('#companion-copy').disabled"),true);await click("#companion-consent");await until(()=>js("!document.querySelector('#companion-copy').disabled"),"Consent did not enable copying");
+    await shot("mind-companion",true);await fill("#companion-form [name=question]","Đổi câu hỏi");assert.equal(await js("document.querySelector('.companion-result').hidden&&document.querySelector('#companion-copy').disabled"),true,"Consent survived a change");
+    // Awareness layer on the dashboard, and Calm Mode.
+    await dashboard();const covers=/([\d,]+) tháng/.exec(await text("#stability"))[1];
+    await click("#tab-awareness");assert.ok((await text("#aware-independence")).includes(covers+" / 24"),"Dashboard figures disagree");assert.equal(covers,mindCovers,"Dashboard and Mind disagree on months covered");
+    await until(async()=>(await text("#aware-feelings")).includes("7.400.000"),"Linked spending missing");
+    await click("#aware-checkin [data-emotion=calm]");await until(async()=>(await text("#checkin-status")).includes("Đã ghi"),"One-tap check-in failed");await shot("dashboard-awareness",true);
+    await click("#tab-overview");await click("#app-calm");await until(async()=>await root("calm")==="on","Calm Mode did not start");
+    const blurred=selector=>js("getComputedStyle(document.querySelector("+quote(selector)+")).filter!=='none'");
+    assert.equal(await blurred(".hero-number"),true);assert.equal(await blurred(".hero-facts [data-essential] dd"),false,"Debt was hidden");
+    assert.equal(await js("[...document.querySelectorAll('#essential .num,#due td,#budgets strong')].some(e=>getComputedStyle(e).filter!=='none')"),false,"Obligations were hidden");
+    assert.equal(await js("document.querySelector('#essential').offsetHeight>0&&document.querySelector('#worth-chart').offsetHeight===0"),true);
+    assert.match(await text("#hero-focus"),/ăn cơm tối/);assert.equal(await js("document.querySelector('#calm-question').hidden"),true,"Question appeared unasked");
+    await click("#calm-ask");assert.equal(await js("document.querySelector('#calm-question').hidden"),false);await shot("calm-mode");
+    await click("#calm-reveal");assert.equal(await blurred(".hero-number"),false);
+    await go(origin+"/account-demo.html");await until(()=>js("!!document.querySelector('.wallet-value')"),"Wallets missing");assert.equal(await blurred(".wallet-value"),true,"Calm Mode did not carry over");
+    await click("#calm-off");assert.equal(await root("calm"),null);assert.equal(await js("!!document.querySelector('#calm-bar')"),false);
+    // Encryption, lock, wrong passphrase, export, import, erase.
+    await mind("privacy");await fill("#mind-password","synthetic mind passphrase");await fill("#mind-password-repeat","synthetic mind passphrasE");await click("#mind-encrypt");await said("không khớp");
+    await fill("#mind-password","synthetic mind passphrase");await fill("#mind-password-repeat","synthetic mind passphrase");await click("#mind-encrypt");await until(()=>js("!!document.querySelector('#mind-lock')"),"Encryption failed",30000);
+    const stored=await js("new Promise((ok,fail)=>{const r=indexedDB.open('mafiko-mind');r.onsuccess=()=>{const g=r.result.transaction('journal').objectStore('journal').getAll();g.onsuccess=()=>{r.result.close();ok(JSON.stringify(g.result));};};r.onerror=fail;})");
+    assert.ok(!stored.includes("xe máy điện")&&stored.includes("vault"),"Journal readable at rest");
+    await mind("decisions");assert.match(await text("#mind-body"),/Nhật ký đang khóa/);assert.ok(!(await text("body")).includes("Mua xe máy điện"));await shot("mind-locked");
+    await fill("#mind-unlock-password","an incorrect passphrase");await click("#mind-unlock");await until(async()=>(await text("#mind-status")).includes("không đúng"),"Wrong passphrase accepted",30000);
+    await fill("#mind-unlock-password","synthetic mind passphrase");await click("#mind-unlock");await until(async()=>(await text("#mind-body")).includes("Mua xe máy điện"),"Unlock failed",30000);
+    await cdp("Page.setDownloadBehavior",{behavior:"allow",downloadPath:downloads});
+    await js("location.hash='privacy'");await click("#mind-export");
+    const file=await until(async()=>(await readdir(downloads)).find(name=>name.endsWith(".json")),"Export missing"),exported=await until(async()=>JSON.parse(await readFile(join(downloads,file),"utf8")),"Export incomplete");
+    assert.equal(exported.app,"MafiKO-Mind");assert.equal(exported.journal.decisions[0].title,"Mua xe máy điện");
+    await fill("#mind-erase-word","sai");await click("#mind-erase");await said("Chưa xóa");await fill("#mind-erase-word","xoa");await click("#mind-erase");await said("Đã xóa toàn bộ");
+    const {root:{nodeId}}=await cdp("DOM.getDocument"),input=await cdp("DOM.querySelector",{nodeId,selector:"#mind-import-file"});await cdp("DOM.setFileInputFiles",{nodeId:input.nodeId,files:[join(downloads,file)]});
+    await click("#mind-import");await said("Đã gộp");await js("location.hash='decisions'");await until(async()=>(await text("#mind-body")).includes("Mua xe máy điện"),"Import did not restore the journal");
+    // The ledger must be byte-for-byte what it was, and nothing may have left this origin.
+    assert.equal(await ledger(),original,"Mind changed the ledger");assert.ok(!(await ledger()).includes("Mua xe máy điện"));
+    // Account mode never exposes the browser ledger through Mind.
+    await go(origin+"/mind.html?workspace=shared#resilience");await until(()=>js("!!document.querySelector('#scenario-form')"),"Mind unavailable in account mode");
+    assert.equal(await js("document.querySelector('#scenario-form [name=income]').value"),"","Browser ledger leaked into account mode");
+    assert.equal(await js("document.querySelector('#app-nav a[data-nav=home]').search"),"?workspace=shared");
+    console.log("MafiKO Mind PASS: check-ins, decisions, pause, values, scenarios, reflection, AI consent, Calm Mode, encryption, export/import/erase, unchanged ledger.");
+
+    // ---- One lost module request recovers by itself; a persistent one is reported ----
+    await cdp("Network.setCacheDisabled",{cacheDisabled:true});await cdp("Network.setBypassServiceWorker",{bypass:true});
+    await cdp("Network.setBlockedURLs",{urls:["*dist-web/presentation/shared/app-shell.js*"]});await cdp("Page.navigate",{url:origin+"/transactions.html"});
+    await until(()=>browser.retries.length===1,"No automatic retry");await cdp("Network.setBlockedURLs",{urls:[]});
+    const outcome=await until(()=>js("document.body?.dataset.boot"),"Startup never settled");
+    if(outcome==="ready")assert.equal(await js("sessionStorage.getItem('mafiko.boot.retry')"),null);
+    await cdp("Network.setBlockedURLs",{urls:["*dist-web/presentation/shared/app-shell.js*"]});await js("sessionStorage.removeItem('mafiko.boot.retry')");await cdp("Page.navigate",{url:origin+"/loans.html"});
+    await until(()=>js("document.body?.dataset.boot==='failed'&&!document.querySelector('#boot-status').hidden"),"Persistent failure not reported");assert.equal(browser.retries.length,2,"Reload loop");
+    await cdp("Network.setBlockedURLs",{urls:[]});await cdp("Network.setCacheDisabled",{cacheDisabled:false});await cdp("Network.setBypassServiceWorker",{bypass:false});
+    await go(origin+"/loans.html");assert.equal(await js("sessionStorage.getItem('mafiko.boot.retry')"),null);
+    console.log("Startup recovery PASS: single retry, no reload loop, persistent failure still reported.");
+    const provoked=browser.retries.length;
+
+    // ---- Layout stability from navigation to settled page ----
+    const {identifier}=await cdp("Page.addScriptToEvaluateOnNewDocument",{source:"window.__shift=0;new PerformanceObserver(list=>{for(const entry of list.getEntries())if(!entry.hadRecentInput)window.__shift+=entry.value;}).observe({type:'layout-shift',buffered:true});"});
+    for(const [width,height,mobile] of [[1440,900,false],[390,844,true]]){
+        await viewport(width,height,mobile);
+        for(const page of ["index.html","mind.html","transactions.html"]){await go(origin+"/"+page);await delay(1200);const shift=await js("window.__shift");assert.ok(shift<=.1,width+" "+page+" layout shift "+shift);}
+    }
+    await cdp("Page.removeScriptToEvaluateOnNewDocument",{identifier});await viewport(1440,900);
+    console.log("Layout stability PASS: cumulative shift at most 0.1 on desktop and phone.");
+
+    // ---- Offline ----
+    await until(()=>js("(async()=>!!(await navigator.serviceWorker.getRegistration('/'))?.active)()"),"Service worker missing",30000);await mind("today");
+    await until(()=>js("!!navigator.serviceWorker.controller"),"Page not controlled",30000);
+    await cdp("Network.emulateNetworkConditions",{offline:true,latency:0,downloadThroughput:0,uploadThroughput:0});
+    await mind("reflection");await fill("#reflection-form textarea","Viết khi không có mạng");await click("#reflection-form button[type=submit]");await said("Đã cất vào nhật ký");await dashboard();
+    assert.equal(await js("document.fonts.check('16px \"Be Vietnam Pro\"')&&document.querySelector('.hero .scene svg')!==null"),true);
+    await cdp("Network.emulateNetworkConditions",{offline:false,latency:0,downloadThroughput:-1,uploadThroughput:-1});
+    console.log("Offline PASS: Mind writes, dashboard, fonts and artwork without a network.");
+
+    // ---- Responsive: long names and 15-digit amounts, 320px to 4K, all pages ----
+    await js(`(async()=>{const {openDatabase}=await import('/dist-web/storage/database.js');const db=await openDatabase();await new Promise((ok,fail)=>{const tx=db.transaction(['accounts','goals'],'readwrite');
+        tx.objectStore('accounts').put({id:'long',name:'Tài khoản tiết kiệm chung của cả gia đình dành cho việc học của các con '+'x'.repeat(24),kind:'bank',currency:'VND',openingBalanceMinor:987654321098765,openingBalanceDate:'2026-01-01'});
+        tx.objectStore('goals').put({id:'long',name:'Mua'+'NgôiNhàĐầuTiên'.repeat(6),currency:'VND',targetMinor:987654321098765,sourceKind:'manual',manualMinor:123456789012345,note:''});tx.oncomplete=ok;tx.onabort=()=>fail(tx.error);});db.close();})()`);
+    const pages=["index.html","mind.html","account-demo.html","transactions.html","budgets.html","loans.html","savings.html","goals.html","recurring.html","adjustments.html","categories.html","integrity.html","history.html"];
+    const sizes=[[320,640,true],[360,780,true],[390,844,true],[430,932,true],[600,960,true],[768,1024,true],[901,700,false],[1024,768,false],[1280,800,false],[1440,900,false],[1920,1080,false],[2560,1440,false],[3840,2160,false],[844,390,true]];
+    const problems=[];
+    for(const [width,height,mobile] of sizes){
+        await viewport(width,height,mobile);
+        for(const page of pages){
+            await go(origin+"/"+page);
+            if(page==="index.html"){await until(()=>js("!document.querySelector('#result').hidden"),"Dashboard "+width);await delay(100);}
+            for(const layer of page==="index.html"?["overview","intelligence","awareness"]:[""]){
+                if(layer){await click("#tab-"+layer);await until(()=>js("!document.querySelector('#layer-"+layer+"').hidden"),"Layer "+layer);await until(()=>js("document.getAnimations().every(a=>!(a.effect?.pseudoElement??'').startsWith('::view-transition'))"),"Layer change did not finish");}
+                const measure="(()=>{const doc=document.documentElement,limit=doc.clientWidth+1,bad=[];if(doc.scrollWidth>limit+1)bad.push('page '+doc.scrollWidth+'>'+doc.clientWidth);const scrolls=e=>{for(let p=e.parentElement;p&&p!==document.body;p=p.parentElement){const o=getComputedStyle(p).overflowX;if(o!=='visible')return true;}return false;};for(const e of document.querySelectorAll('main *')){const r=e.getBoundingClientRect();if(r.width&&r.right>limit&&!scrolls(e)&&!e.closest('svg,[hidden]'))bad.push((e.id||e.className||e.tagName)+' right '+Math.round(r.right));}return bad.slice(0,4);})()";
+                // A view transition briefly paints a snapshot as wide as the window. Judge the settled page.
+                let found=await js(measure);for(let retry=0;found.length&&retry<8;retry++){await delay(200);found=await js(measure);}
+                if(found.length)problems.push(width+" "+page+" "+layer+": "+found.join("; "));
+            }
+            if(mobile&&width<=430){
+                const small=await js("[...document.querySelectorAll('.app-header button,.app-header a,.mobile-tab,main button,main select,main summary')].filter(e=>{const r=e.getBoundingClientRect();return r.width&&(r.height<27.5||e.matches('.app-header *,.mobile-tab,main button')&&r.height<43.5);}).map(e=>(e.id||e.textContent.trim().slice(0,30))+' '+Math.round(e.getBoundingClientRect().height)).slice(0,4)");
+                if(small.length)problems.push(width+" "+page+" small targets: "+small.join("; "));
+            }
+        }
+    }
+    assert.deepEqual(problems,[],"Responsive problems");
+    for(const [width,height,mobile] of [[320,640,true],[390,844,true],[768,1024,true],[844,390,true],[3840,2160,false]]){
+        await viewport(width,height,mobile);await dashboard();await delay(700);await shot("responsive-dashboard-"+width,width<800);
+        await mind("today");await shot("responsive-mind-"+width,width<800);
+    }
+    console.log("Responsive PASS: "+pages.length+" pages × "+sizes.length+" viewports, 320px to 3840px, long names and 15-digit amounts.");
+    const foreign=browser.requests.filter(url=>!url.startsWith(origin+"/")&&!/^(?:blob:|data:|about:)/.test(url));
+    assert.ok(browser.requests.length>500);assert.deepEqual(foreign,[],"A request left this origin");
+    assert.deepEqual(browser.exceptions,[],"Uncaught browser exceptions");
+    const natural=browser.retries.slice(provoked);
+    if(natural.length)console.warn("Startup retries observed outside the recovery test: "+natural.length+"\n"+natural.join("\n"));
+    console.log("Experience smoke PASS.");
+}finally{await browser?.close();server.closeAllConnections();server.close();await rm(downloads,{recursive:true,force:true});}

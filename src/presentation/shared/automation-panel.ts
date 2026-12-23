@@ -5,7 +5,7 @@ import {openDatabase} from "../../storage/database.js";
 import {createBackup} from "../../storage/backup.js";
 type Session={active:false}|{active:true;csrf:string;user:{id:string;issuer?:string}};
 export function mountAutomation(language:"vi"|"en",options?:{parent:HTMLElement;getSession:()=>Session}){
-    const parent=options?.parent??document.querySelector("main");if(!parent)return;
+    const parent=options?.parent??document.querySelector<HTMLElement>("#system-tools-body")??document.querySelector("main");if(!parent)return;
     const say=(vi:string,en:string)=>language==="en"?en:vi;
     const root=document.createElement("section");root.id="automation-panel";root.className="pwa-panel";
     const heading=document.createElement("h2");heading.textContent=say("Trung tâm cảnh báo","Financial reminders");

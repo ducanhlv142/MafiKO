@@ -300,7 +300,7 @@ export function initAccountPanel(language:"vi"|"en",options:{sharedWorkspace?:bo
     form.onsubmit=event=>{event.preventDefault();authenticate("login");};
     register.onclick=()=>authenticate("register");
     logout.onclick=()=>void run(async()=>{if(!current.active&&!current.mfaRequired){render((await api("status")).session);return;}render((await api("logout",{},current.csrf)).session);});
-    panel.append(heading,notice,status,form,actions,cloudForm,cloudMfa,captcha.root,security);if(options.sharedWorkspace)main.prepend(panel);else main.append(panel);
+    panel.append(heading,notice,status,form,actions,cloudForm,cloudMfa,captcha.root,security);if(options.sharedWorkspace)main.prepend(panel);else (document.querySelector("#system-tools-body")??main).append(panel);
     const jump=document.querySelector<HTMLAnchorElement>("#dashboard-account-link");
     if(jump)jump.hidden=false;
     if(location.protocol==="http:"&&location.hostname==="127.0.0.1"){
@@ -316,7 +316,7 @@ export function initAccountPanel(language:"vi"|"en",options:{sharedWorkspace?:bo
                     // active/pending identity. Server checks the Strict cookie again.
                     render((await api("cloud/google/complete",{receipt})).session);
                 }else if((result==="failed"||result==="ready")&&!current.active&&!current.mfaRequired)status.textContent=say("Không xác thực được Google. Hãy thử lại.","Google authentication failed. Try again.");
-            }).then(()=>{if(!options.sharedWorkspace)panel.scrollIntoView({block:"start",behavior:"instant"});});
+            }).then(()=>{if(!options.sharedWorkspace){const tools=panel.closest("details");if(tools)tools.open=true;}if(!options.sharedWorkspace)panel.scrollIntoView({block:"start",behavior:"instant"});});
         }else if(options.sharedWorkspace)void run(refresh);
     }
     else{check.disabled=true;status.textContent=say("Bản web tĩnh chưa có backend tài khoản. Sổ ngoại tuyến vẫn dùng được.","Static build has no account backend yet. Offline ledger remains usable.");}
