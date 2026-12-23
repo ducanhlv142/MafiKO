@@ -1,20 +1,22 @@
 import {describe,it,expect,vi,afterEach} from "vitest";
 import {readFileSync} from "node:fs";
-import {runInNewContext} from "node:vm";
+import {compileFunction} from "node:vm";
 import {normalizeSeason,normalizeTheme,readSeason,saveSeason,applySeason,effectiveSeason,applyTheme,applyMode,applySwitches,readSwitches,saveSwitches,readTheme,SEASON_KEY,THEME_KEY,DECOR_KEY,MOTION_KEY,CALM_KEY} from "../../src/presentation/shared/theme.js";
 import {themes} from "../../src/presentation/themes/theme-catalog.js";
 
 const earlyScript=readFileSync(new URL("../../frontend/scripts/theme-init.js",import.meta.url),"utf8");
+// Compiled once: a new VM context for each of ~12,800 days is slower than the test limit on CI.
+const runEarlyScript=compileFunction(earlyScript,["Date","document","matchMedia","localStorage"]);
 const date=(month,day,year=2026)=>new Date(year,month-1,day,12);
 afterEach(()=>vi.unstubAllGlobals());
 /** Run the pre-paint script against a fake document and return the attributes it set. */
 function prepaint(stored,now,{blocked=false,dark=false}={}){
     const root={dataset:{}};
-    runInNewContext(earlyScript,{
-        Date:Object.assign(class{constructor(){return now;}},{UTC:Date.UTC}),
-        document:{documentElement:root},matchMedia:()=>({matches:dark}),
-        localStorage:{getItem(key){if(blocked)throw Error("blocked");return stored[key]??null;}}
-    });
+    runEarlyScript(
+        Object.assign(class{constructor(){return now;}},{UTC:Date.UTC}),
+        {documentElement:root},()=>({matches:dark}),
+        {getItem(key){if(blocked)throw Error("blocked");return stored[key]??null;}}
+    );
     return {...root.dataset};
 }
 function runtime(stored,now,{dark=false}={}){
