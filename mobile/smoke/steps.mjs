@@ -24,7 +24,7 @@ export const steps=[
         $("#checkin-form input[value=calm]").click();$("#checkin-form button[type=submit]").click();
         await until(()=>document.querySelectorAll(".entry-list li").length===1,"Check-in not saved");return "saved";`},
     ...pages.map(page=>({phase:"1",name:"page "+page,page:page+".html",script:`await ready();await new Promise(done=>setTimeout(done,500));
-        const wide=document.documentElement.scrollWidth-document.documentElement.clientWidth;if(wide>0)throw Error("Horizontal overflow "+wide);
+        const wide=document.documentElement.scrollWidth-document.documentElement.clientWidth;if(wide>0)throw Error("Horizontal overflow "+wide+": "+[...document.querySelectorAll("body *")].filter(e=>e.getBoundingClientRect().right>innerWidth+.5&&!e.closest(".table-frame")).slice(0,8).map(e=>e.tagName+"#"+e.id+"."+e.className+"["+(e.type??"")+"] "+Math.round(e.getBoundingClientRect().left)+"-"+Math.round(e.getBoundingClientRect().right)).join(" | "));
         await document.fonts.ready;if(![...document.fonts].some(font=>font.status==="loaded"))throw Error("Fonts missing");
         return innerWidth+"x"+innerHeight;`})),
     {phase:"2",name:"ledger kept after restart",page:"index.html",script:`await ready();await until(()=>/900[.,\\s]000/.test($("#worth")?.textContent??""),"Balance lost: "+$("#worth")?.textContent);return $("#worth").textContent;`},

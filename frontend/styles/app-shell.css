@@ -433,5 +433,11 @@ details.pwa-panel>summary{color:var(--muted);font-size:14px}
 @media(forced-colors:active){.nav-link[aria-current="page"],.segmented input:checked+span,.theme-card input:checked~.theme-sample{outline:2px solid Highlight}}
 @media print{.app-nav,.app-header,.mobile-tabs,.kuvko-footer,.pwa-panel{display:none!important}.shell-ready main{margin:0}}
 
+/* iPhone and iPad size native date fields by their content and ignore width, which widened the page. */
+@supports (-webkit-touch-callout:none){
+  input:is([type=date],[type=month],[type=time],[type=datetime-local]){-webkit-appearance:none;appearance:none;min-width:0;max-width:100%}
+  input::-webkit-date-and-time-value{text-align:start}
+}
+
 /* Installed phone app: these two entries need a local PC backend or a hosted HTTPS site. */
 [data-native] :is(#dashboard-account-link,a[href^="/mobile-cloud.html"]){display:none}
