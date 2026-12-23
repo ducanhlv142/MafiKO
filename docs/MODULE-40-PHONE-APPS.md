@@ -1,4 +1,4 @@
-# Module 39 — Installable Android and iPhone apps
+# Module 40 — Installable Android and iPhone apps
 
 ## What they are
 Two small native wrappers (`mobile/android`, `mobile/ios`) that show the same verified static release as the PWA, from files inside the app. No Capacitor, Gradle, Xcode project or third-party library. `mobile/prepare.mjs` copies `dist/mobile-deploy/public` and both wrappers send its exact security headers.

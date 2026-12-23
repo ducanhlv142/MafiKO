@@ -80,7 +80,7 @@ web.close();shell("am","force-stop",app);
 // The file people install: signed with a throwaway key here, started, and checked for crashes.
 adb("uninstall",app);adb("logcat","-c");adb("install",release);shell("am","start","-W","-n",app+"/.MainActivity");await delay(6000);shot("release-start");
 assert.ok(shell("pidof",app));let words="";
-try{await until(()=>{const now=screen();words=[...now.matchAll(/ (?:text|content-desc)="([^"]+)"/g)].map(match=>match[1]).join(" · ");return now.includes('package="'+app+'"')&&/Tổng quan tài chính|Financial overview/.test(words);},"Release build does not show the dashboard");}
+try{await until(()=>{const now=screen();words=[...now.matchAll(/ (?:text|content-desc)="([^"]+)"/g)].map(match=>match[1]).join(" · ");return now.includes('package="'+app+'"')&&/Tổng quan tài chính|Financial dashboard/.test(words);},"Release build does not show the dashboard");}
 finally{console.log("Release screen: "+words.slice(0,600));}
 assert.doesNotMatch(adb("logcat","-d","-s","AndroidRuntime:E").toString(),/FATAL/);
 assert.throws(()=>shell("run-as",app,"id"),"Release build must not be debuggable");

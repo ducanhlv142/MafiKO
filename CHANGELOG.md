@@ -6,7 +6,7 @@ No change to finance calculations, database versions, backup formats, sync, auth
 
 ### Added
 
-- Installable offline Android and iPhone apps, built and tested in CI (`docs/MODULE-39-PHONE-APPS.md`).
+- Installable offline Android and iPhone apps, built and tested in CI (`docs/MODULE-40-PHONE-APPS.md`).
 - **MafiKO Mind**: check-in, decision journal with an optional pause, values, resilience scenarios, reflection space, and an AI companion that prepares text for manual sharing. Separate database, optional encryption, export, import and erase.
 - **Calm Mode** on every page. Debts, due dates and warnings are never softened.
 - **Theme engine**: ten themes with independent light and dark palettes, original artwork, preview before applying, decoration and motion switches, automatic dates including Tết by the Vietnamese lunar calendar.

@@ -1,6 +1,6 @@
 # Module 23 — Mobile application (PWA-first)
 
-> Installable APK/IPA wrappers were added later: see [Module 39](MODULE-39-PHONE-APPS.md).
+> Installable APK/IPA wrappers were added later: see [Module 40](MODULE-40-PHONE-APPS.md).
 
 ## Architecture decision
 Deliver a static installable PWA for Android and iPhone, not an APK/IPA. Keep the existing PC origin at http://127.0.0.1:8000. Publish only a verified app-shell package at the root of a **dedicated HTTPS origin**. This avoids exposing the PC, its local server, or the financial database. Each origin/browser profile/device has its own IndexedDB ledger. A mobile app installed from a website may also have storage separate from a browser tab; import into the app you actually use and verify the balance. No sync, login, native distribution fee, or API purchase is introduced. The host can see static file requests, and host compromise can change future app code; only use a trusted origin you control.
