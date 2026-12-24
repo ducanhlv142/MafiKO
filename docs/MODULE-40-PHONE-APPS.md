@@ -41,5 +41,7 @@ Android accepts an update only if it is signed with the same key as the installe
 
 The iPhone file is signed by a sideloading tool with the owner's Apple ID. With a free Apple ID the signature lasts 7 days and must then be renewed. Install over the old app; do not delete it.
 
+iOS keeps the sealed session only for an app signed with a keychain entitlement, which every Apple ID signature adds. An app installed without one asks to sign in and cannot open the account; the guest ledger still works.
+
 ## Not verified
 Live Google and Supabase sign-in (tests use a synthetic project), physical phones, sideloading on an iPhone, and iOS versions other than the simulator's.

@@ -39,7 +39,7 @@ export const steps=[
     // Phases 3 and 4 use a build with a synthetic sign-in project.
     {phase:"3",name:"first visit asks",page:"index.html",script:`await until(()=>location.pathname.endsWith("/welcome.html")&&$("#welcome-google")&&!$("#welcome-google").disabled,"No sign-in page");return "asked";`},
     {phase:"3",name:"sealed session storage",page:"welcome.html",script:vault+`return "works";`},
-    {phase:"3",name:"google sign-in",page:"welcome.html",script:`await until(()=>$("#welcome-google"),"No Google button");$("#welcome-google").click();
+    {phase:"3",name:"google sign-in",page:"welcome.html",settle:"12",script:`await until(()=>$("#welcome-google"),"No Google button");$("#welcome-google").click();
         await until(()=>$("#welcome-ack"),()=>"Did not return: "+$("#welcome-status")?.textContent+" / "+$("#welcome-stage h1")?.textContent);
         fill("#welcome-passphrase","synthetic ledger passphrase");fill("#welcome-repeat","synthetic ledger passphrase");$("#welcome-ack").checked=true;
         setTimeout(()=>$("#welcome-stage button[type=submit]").click(),100);return "returned to the app";`},

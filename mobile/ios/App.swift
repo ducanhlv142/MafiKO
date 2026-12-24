@@ -210,7 +210,8 @@ final class WebController: UIViewController, WKUIDelegate, WKNavigationDelegate,
                     results.append(["step": step["name"]!, "ok": true, "value": value ?? ""])
                 } catch { results.append(["step": step["name"]!, "ok": false, "value": "\((error as NSError).userInfo)"]) }
                 write(false)
-                try? await Task.sleep(nanoseconds: 2_500_000_000) // Time for the screenshot loop.
+                // Time for the screenshot loop, or for the app itself to open the next page.
+                try? await Task.sleep(nanoseconds: (UInt64(step["settle"] ?? "") ?? 2) * 1_000_000_000 + 500_000_000)
             }
             write(true)
         }
