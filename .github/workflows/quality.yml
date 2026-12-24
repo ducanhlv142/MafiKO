@@ -6,6 +6,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+env:
+  # Suites use synthetic providers and must not depend on the owner's project.
+  MAFIKO_CLOUD_CONFIG: none
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -59,6 +62,8 @@ jobs:
         run: node scripts/browser-smoke.mjs
       - name: Experience E2E (themes, dashboard layers, Mind, Calm Mode, offline, 320px-4K)
         run: npm run check:experience
+      - name: Google accounts E2E (two people, two devices, synthetic provider)
+        run: npm run check:google-accounts
       - name: Upload UI previews (synthetic test data)
         if: always()
         uses: actions/upload-artifact@v4

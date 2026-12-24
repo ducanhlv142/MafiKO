@@ -38,9 +38,11 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.json.JSONObject;
 
-/** Shows the MafiKO web release from the APK. Nothing is loaded from the network. */
+/** Shows the MafiKO web release from the APK. Only the configured sign-in project can be contacted. */
 public final class MainActivity extends Activity {
     /** Reserved by Google for in-app content. Changing it would orphan the user's ledger. */
     private static final String HOST = "appassets.androidplatform.net";
@@ -50,6 +52,9 @@ public final class MainActivity extends Activity {
     private final Map<String, String> headers = new HashMap<>();
     private FrameLayout frame;
     private WebView web;
+    /** Sign-in and sync host from the security policy of this build, or null when switched off. */
+    private String cloudHost;
+    private volatile String signInReturn = "";
     private byte[] pendingFile;
     private ValueCallback<Uri[]> pendingPick;
 
@@ -59,6 +64,9 @@ public final class MainActivity extends Activity {
             JSONObject json = new JSONObject(new String(read("headers.json"), StandardCharsets.UTF_8));
             for (Iterator<String> keys = json.keys(); keys.hasNext();) { String key = keys.next(); headers.put(key, json.getString(key)); }
         } catch (Exception error) { throw new IllegalStateException("Security headers missing", error); }
+        Matcher cloud = Pattern.compile("connect-src [^;]*https://([a-z0-9]{20}\\.supabase\\.co)(?=[ ;]|$)").matcher(String.valueOf(headers.get("Content-Security-Policy")));
+        if (cloud.find()) cloudHost = cloud.group(1);
+        boolean returning = receive(getIntent());
         if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) WebView.setWebContentsDebuggingEnabled(true);
         frame = new FrameLayout(this);
         setContentView(frame);
@@ -71,7 +79,21 @@ public final class MainActivity extends Activity {
             });
         }
         paint(getColor(R.color.page), (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES);
-        openWeb(state);
+        openWeb(returning ? null : state);
+        if (returning) web.loadUrl("https://" + HOST + "/welcome.html");
+    }
+
+    /** Keeps the address Google returned with. The page checks it against the sign-in it started. */
+    private boolean receive(Intent intent) {
+        Uri url = intent == null ? null : intent.getData();
+        if (url == null || !"vn.kuvko.mafiko".equals(url.getScheme()) || !"signin".equals(url.getHost())) return false;
+        signInReturn = url.toString();
+        intent.setData(null);
+        return true;
+    }
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (receive(intent)) web.evaluateJavascript("window.mafikoReturned&&window.mafikoReturned()", null);
     }
 
     private void openWeb(Bundle state) {
@@ -126,6 +148,8 @@ public final class MainActivity extends Activity {
     private final class LocalClient extends WebViewClient {
         @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
             Uri url = request.getUrl();
+            // Null lets the web view do the request itself; the page policy still applies.
+            if (cloudHost != null && "https".equals(url.getScheme()) && cloudHost.equals(url.getHost()) && !request.isForMainFrame()) return null;
             if (!"https".equals(url.getScheme()) || !HOST.equals(url.getHost())) return reply(403, "Blocked", "text/plain", new byte[0]);
             String path = url.getPath() == null || url.getPath().equals("/") ? "/index.html" : url.getPath();
             if (path.contains("..")) return reply(404, "Not Found", "text/plain", new byte[0]);
@@ -187,6 +211,14 @@ public final class MainActivity extends Activity {
                 catch (RuntimeException none) { pendingFile = null; toast("CHƯA LƯU FILE: máy không có trình quản lý file / NOT SAVED"); }
             });
         }
+        @JavascriptInterface public void signIn(String address) {
+            Uri url = Uri.parse(address);
+            if (cloudHost == null || !"https".equals(url.getScheme()) || !cloudHost.equals(url.getAuthority()) || !"/auth/v1/authorize".equals(url.getPath())) return;
+            runOnUiThread(() -> {
+                try { startActivity(new Intent(Intent.ACTION_VIEW, url)); } catch (RuntimeException none) { toast("Máy chưa có trình duyệt / No browser found"); }
+            });
+        }
+        @JavascriptInterface public synchronized String takeSignIn() { String url = signInReturn; signInReturn = ""; return url; }
         @JavascriptInterface public void theme(String color, boolean dark) {
             int parsed = Color.parseColor(color);
             runOnUiThread(() -> paint(parsed, dark));

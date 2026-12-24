@@ -20,10 +20,11 @@ export async function launchBrowser(){
     try{
         const port=await until(async()=>Number((await readFile(join(profile,"DevToolsActivePort"),"utf8")).split("\n")[0]),"Chrome did not start",30000);
         const target=await until(async()=>(await (await fetch("http://127.0.0.1:"+port+"/json/list")).json()).find(item=>item.type==="page"),"No Chrome page");
-        const socket=new WebSocket(target.webSocketDebuggerUrl),pending=new Map(),exceptions=[],requests=[],failures=[],urls=new Map(),retries=[];let sequence=0;
+        const socket=new WebSocket(target.webSocketDebuggerUrl),pending=new Map(),exceptions=[],requests=[],failures=[],urls=new Map(),retries=[],listeners=new Map();let sequence=0;
         await new Promise((resolve,reject)=>{socket.addEventListener("open",resolve,{once:true});socket.addEventListener("error",reject,{once:true});});
         socket.addEventListener("message",event=>{
             const message=JSON.parse(event.data);
+            listeners.get(message.method)?.(message.params);
             if(message.id){const call=pending.get(message.id);pending.delete(message.id);if(message.error)call?.reject(Error(message.error.message));else call?.resolve(message.result);}
             else if(message.method==="Runtime.exceptionThrown")exceptions.push(message.params.exceptionDetails.exception?.description??message.params.exceptionDetails.text);
             else if(message.method==="Network.requestWillBeSent"){requests.push(message.params.request.url);urls.set(message.params.requestId,message.params.request.url);}
@@ -44,7 +45,7 @@ export async function launchBrowser(){
         };
         await cdp("Page.enable");await cdp("Runtime.enable");await cdp("Network.enable");
         return {
-            cdp,js,exceptions,requests,retries,close:async()=>{socket.close();await close();},
+            cdp,js,exceptions,requests,retries,onEvent:(name,handler)=>listeners.set(name,handler),close:async()=>{socket.close();await close();},
             viewport:(width,height,mobile=false)=>cdp("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile}).then(()=>cdp("Emulation.setTouchEmulationEnabled",{enabled:mobile})),
             media:features=>cdp("Emulation.setEmulatedMedia",{features:Object.entries(features).map(([name,value])=>({name,value}))}),
             async go(url){

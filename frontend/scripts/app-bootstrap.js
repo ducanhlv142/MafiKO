@@ -36,6 +36,15 @@ try {
     if(callback.searchParams.has("account")){
         try{if(sessionStorage.getItem("mafiko.oauth.workspace")==="shared"){callback.searchParams.set("workspace","shared");history.replaceState(history.state,"",callback);}sessionStorage.removeItem("mafiko.oauth.workspace");}catch{}
     }
+    // With Google sign-in configured, the first visit chooses an account or guest use.
+    // Without it, everything starts as before.
+    if(!callback.searchParams.has("account")&&callback.searchParams.get("workspace")!=="shared"){
+        let chosen="guest";try{chosen=localStorage.getItem("mafiko.account.active");}catch{}
+        if(!chosen){
+            const config=await fetch("/mobile-cloud-config.html").then(response=>response.ok?response.text():"").catch(()=>"");
+            if(/name="mafiko-supabase-url" content="https:/.test(config)){location.replace("/welcome.html");await new Promise(()=>{});}
+        }
+    }
     if(!controller || !/^\.\/dist-web\/storage\/[a-z-]+-browser\.js$/.test(controller)) throw new Error("Missing page controller");
     await import("./dist-web/presentation/shared/app-shell.js");
     const mode=await import("./dist-web/presentation/shared/workspace-mode.js");

@@ -1,11 +1,11 @@
 // Drive the debuggable APK on an emulator through adb and the web view's DevTools socket. Synthetic data only.
-// Usage: node mobile/smoke/android.mjs <debug.apk> <release.apk> <screenshot directory>
+// Usage: node mobile/smoke/android.mjs <debug.apk> <release.apk> <sign-in debug.apk> <screenshot directory>
 import assert from "node:assert/strict";
 import {execFileSync} from "node:child_process";
-import {mkdirSync,writeFileSync} from "node:fs";
+import {mkdirSync,readFileSync,writeFileSync} from "node:fs";
 import {setTimeout as delay} from "node:timers/promises";
 import {steps} from "./steps.mjs";
-const [debug,release,shots]=process.argv.slice(2),app="vn.kuvko.mafiko",origin="https://appassets.androidplatform.net/";
+const [debug,release,signIn,shots]=process.argv.slice(2),app="vn.kuvko.mafiko",origin="https://appassets.androidplatform.net/";
 mkdirSync(shots,{recursive:true});
 const adb=(...args)=>execFileSync("adb",args,{maxBuffer:50*1024*1024}),shell=(...args)=>adb("shell",...args).toString().trim();
 const shot=name=>writeFileSync(shots+"/android-"+name+".png",adb("exec-out","screencap","-p"));
@@ -30,15 +30,16 @@ async function start(){
         if(answer.error||answer.result.exceptionDetails)throw Error(JSON.stringify(answer.error??answer.result.exceptionDetails.exception?.description));
         return answer.result.result.value;
     };
-    return {js,close:()=>socket.close()};
+    const cdp=(method,params)=>new Promise(done=>{const number=++id;waiting.set(number,done);socket.send(JSON.stringify({id:number,method,params}));});
+    return {js,cdp,close:()=>socket.close()};
 }
 async function open(web,page){
     const token=Math.random();await web.js("window.leaving="+token);
     await web.js("location.href="+JSON.stringify(origin+page)+";if(location.pathname==="+JSON.stringify("/"+page.split("#")[0])+")location.reload()",false);
     await until(()=>web.js("window.leaving!=="+token+"&&document.readyState==='complete'"),"No navigation to "+page);
 }
-async function run(web,phase){
-    for(const step of steps)if(step.phase===phase&&!step.ios){
+async function run(web,phase,only){
+    for(const step of steps)if(step.phase===phase&&!step.ios&&(!only||only.includes(step.name))){
         await open(web,step.page);
         try{console.log("PASS "+step.name+": "+await web.js("(async()=>{"+step.script+"})()"));}catch(error){shot("failure");throw Error(step.name+": "+error.message);}
         shot(step.name.replaceAll(" ","-"));
@@ -77,10 +78,25 @@ await until(()=>web.js("!document.querySelector('dialog[open]')"),"Back did not 
 console.log("PASS night mode and back key");
 web.close();shell("am","force-stop",app);
 
+// Sign-in: the system opens a browser, and the return address brings the app back.
+adb("uninstall",app);adb("install",signIn);shell("cmd","connectivity","airplane-mode","disable");await delay(3000);
+const provider=readFileSync(new URL("./provider.js",import.meta.url),"utf8"),step=name=>steps.find(item=>item.name===name),body=item=>"(async()=>{"+item.script+"})()";
+async function startSignIn(){const next=await start();await next.cdp("Page.enable",{});await next.cdp("Page.addScriptToEvaluateOnNewDocument",{source:provider});return next;}
+web=await startSignIn();await until(()=>web.js("location.pathname==='/welcome.html'&&document.readyState==='complete'"),"First visit did not ask");console.log("PASS first visit: "+await web.js(body(step("first visit asks"))));shot("welcome");
+await open(web,"welcome.html");const returning=web.js(body(step("google sign-in")));returning.catch(()=>{});
+const state=await until(()=>web.js("JSON.parse(localStorage.getItem('mafiko.mobile.oauth.pending.v1')).state"),"Sign-in was not started");
+await until(()=>!new RegExp("mCurrentFocus.*"+app.replaceAll(".","\\.")).test(shell("dumpsys","window")),"The system browser did not open");await delay(1500);shot("system-browser");
+shell("am","start","-a","android.intent.action.VIEW","-d","'vn.kuvko.mafiko://signin?state="+state+"&code=synthetic-code-1234567890'");
+console.log("PASS google sign-in: "+await returning);await until(()=>web.js("location.pathname==='/index.html'&&document.body?.dataset.boot==='ready'"),"Account did not open");
+await run(web,"3",["account synced"]);web.close();shell("am","force-stop",app);web=await startSignIn();await run(web,"4");
+// A stray return address must not sign anyone in or change the account.
+const account=await web.js("localStorage.getItem('mafiko.account.active')");shell("am","start","-a","android.intent.action.VIEW","-d","'vn.kuvko.mafiko://signin?state=forged&code=forged'");await delay(2500);
+assert.equal(await web.js("localStorage.getItem('mafiko.account.active')"),account);console.log("PASS forged return ignored");web.close();
+
 // The file people install: signed with a throwaway key here, started, and checked for crashes.
 adb("uninstall",app);adb("logcat","-c");adb("install",release);shell("am","start","-W","-n",app+"/.MainActivity");await delay(6000);shot("release-start");
 assert.ok(shell("pidof",app));let words="";
-try{await until(()=>{const now=screen();words=[...now.matchAll(/ (?:text|content-desc)="([^"]+)"/g)].map(match=>match[1]).join(" · ");return now.includes('package="'+app+'"')&&/Tổng quan tài chính|Financial dashboard/.test(words);},"Release build does not show the dashboard");}
+try{await until(()=>{const now=screen();words=[...now.matchAll(/ (?:text|content-desc)="([^"]+)"/g)].map(match=>match[1]).join(" · ");return now.includes('package="'+app+'"')&&/Tổng quan tài chính|Financial dashboard|Welcome to MafiKO|Chào mừng đến MafiKO/.test(words);},"Release build does not show the dashboard");}
 finally{console.log("Release screen: "+words.slice(0,600));}
 assert.doesNotMatch(adb("logcat","-d","-s","AndroidRuntime:E").toString(),/FATAL/);
 assert.throws(()=>shell("run-as",app,"id"),"Release build must not be debuggable");

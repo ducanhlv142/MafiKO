@@ -1,3 +1,4 @@
+import {isAccountActive} from "../../storage/active-account.js";
 import {mountAccountCaptcha,type CaptchaPolicy} from "./account-captcha.js";
 import {mountAutomation} from "./automation-panel.js";
 import {initAiPanel} from "./ai-panel.js";
@@ -302,7 +303,7 @@ export function initAccountPanel(language:"vi"|"en",options:{sharedWorkspace?:bo
     logout.onclick=()=>void run(async()=>{if(!current.active&&!current.mfaRequired){render((await api("status")).session);return;}render((await api("logout",{},current.csrf)).session);});
     panel.append(heading,notice,status,form,actions,cloudForm,cloudMfa,captcha.root,security);if(options.sharedWorkspace)main.prepend(panel);else (document.querySelector("#system-tools-body")??main).append(panel);
     const jump=document.querySelector<HTMLAnchorElement>("#dashboard-account-link");
-    if(jump)jump.hidden=false;
+    if(jump)jump.hidden=isAccountActive;
     if(location.protocol==="http:"&&location.hostname==="127.0.0.1"){
         status.textContent=say("Kiểm tra backend tài khoản local để bắt đầu.","Check the local account backend to begin.");
         const url=new URL(location.href),result=url.searchParams.get("account"),receipt=url.searchParams.get("receipt");

@@ -1,7 +1,8 @@
+import AuthenticationServices
 import UIKit
 import WebKit
 
-/// Shows the MafiKO web release from the app bundle. Nothing is loaded from the network.
+/// Shows the MafiKO web release from the app bundle. The page policy allows only the configured sign-in project.
 /// Changing the scheme or host would orphan the user's ledger.
 private let scheme = "mafiko", host = "app"
 
@@ -58,7 +59,8 @@ private final class WeakHandler: NSObject, WKScriptMessageHandler {
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) { target?.receive(message) }
 }
 
-final class WebController: UIViewController, WKUIDelegate, WKNavigationDelegate {
+final class WebController: UIViewController, WKUIDelegate, WKNavigationDelegate, ASWebAuthenticationPresentationContextProviding {
+    private var signInSession: ASWebAuthenticationSession?
     private var web: WKWebView!
     private var dark = false
     override var preferredStatusBarStyle: UIStatusBarStyle { dark ? .lightContent : .darkContent }
@@ -68,6 +70,11 @@ final class WebController: UIViewController, WKUIDelegate, WKNavigationDelegate 
         let config = WKWebViewConfiguration()
         config.setURLSchemeHandler(LocalFiles(), forURLScheme: scheme)
         config.userContentController.add(WeakHandler(self), name: "mafiko")
+        #if SMOKE
+        if let file = Bundle.main.url(forResource: "provider", withExtension: "js"), let source = try? String(contentsOf: file, encoding: .utf8) {
+            config.userContentController.addUserScript(WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
+        #endif
         web = WKWebView(frame: view.bounds, configuration: config)
         web.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         web.scrollView.contentInsetAdjustmentBehavior = .never // Pages use env(safe-area-inset-*).
@@ -97,7 +104,27 @@ final class WebController: UIViewController, WKUIDelegate, WKNavigationDelegate 
         if type == "theme", let text = body["color"] as? String, let value = UInt32(text.dropFirst(), radix: 16) {
             paint(UIColor(red: CGFloat(value >> 16 & 255) / 255, green: CGFloat(value >> 8 & 255) / 255, blue: CGFloat(value & 255) / 255, alpha: 1), dark: body["dark"] as? Bool ?? false)
         }
+        if type == "signIn", let text = body["url"] as? String, let url = URL(string: text) { signIn(url) }
         if type == "save", let name = body["name"] as? String, let text = body["data"] as? String { save(name, Data(base64Encoded: text)) }
+    }
+
+    func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor { view.window! }
+    /// The system sheet shows Google in Safari and returns only to this app.
+    private func signIn(_ url: URL) {
+        guard url.scheme == "https", url.host?.range(of: "^[a-z0-9]{20}\\.supabase\\.co$", options: .regularExpression) != nil, url.path == "/auth/v1/authorize" else { return }
+        #if SMOKE
+        returned(Smoke.answer(url))
+        #else
+        let session = ASWebAuthenticationSession(url: url, callbackURLScheme: "vn.kuvko.mafiko") { [weak self] answer, _ in
+            if let answer { self?.returned(answer) }
+        }
+        session.presentationContextProvider = self
+        signInSession = session
+        session.start()
+        #endif
+    }
+    private func returned(_ url: URL) {
+        web.callAsyncJavaScript("window.mafikoReturned(url)", arguments: ["url": url.absoluteString], in: nil, in: .page)
     }
 
     private func save(_ name: String, _ data: Data?) {
@@ -160,6 +187,12 @@ final class WebController: UIViewController, WKUIDelegate, WKNavigationDelegate 
         results.append(["step": "native save", "ok": (ledger?["accounts"] as? [Any])?.count == 1, "value": "\(name) \(data.count) bytes"])
         write(false)
     }
+    /// Stands in for the browser sheet: returns the state with a synthetic code.
+    static func answer(_ url: URL) -> URL {
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        let target = items.first { $0.name == "redirect_to" }?.value ?? ""
+        return URL(string: target + "&code=synthetic-code-1234567890")!
+    }
     private static func write(_ done: Bool) {
         let file = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("smoke-\(phase).json")
         try? JSONSerialization.data(withJSONObject: ["done": done, "results": results], options: [.prettyPrinted, .sortedKeys]).write(to: file)
@@ -171,6 +204,7 @@ final class WebController: UIViewController, WKUIDelegate, WKNavigationDelegate 
             for step in steps where step["phase"] == phase {
                 web.load(URLRequest(url: URL(string: "\(scheme)://\(host)/\(step["page"]!)")!))
                 repeat { try? await Task.sleep(nanoseconds: 200_000_000) } while web.isLoading
+                try? await Task.sleep(nanoseconds: 1_000_000_000) // A first visit may move on to the sign-in page.
                 do {
                     let value = try await web.callAsyncJavaScript(step["script"]!, arguments: [:], in: nil, contentWorld: .page)
                     results.append(["step": step["name"]!, "ok": true, "value": value ?? ""])

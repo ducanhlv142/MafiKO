@@ -37,6 +37,9 @@ const hasCallback=Boolean(incoming.search||incoming.hash);
 // Strip callback before loading configuration or making provider requests.
 if(hasCallback) history.replaceState(null,"",redirect);
 document.querySelector("#mobile-cloud-brand")?.append(mountAppearance(currentLanguage()));
+// Opened from the account menu: only sign-in and two-step verification. The older
+// separate ledger on this page must not be confused with the account ledger.
+const securityOnly=sessionStorage.getItem("mafiko.cloud.view")==="security";
 let controller: MobileAuthController | undefined;
 let ledgerPanel: ReturnType<typeof mountMobileLedgerPanel> | undefined;
 let syncPanel:ReturnType<typeof mountMobileSync>|undefined;
@@ -88,8 +91,8 @@ async function boot():Promise<void>{
         controller=new MobileAuthController(new MobileOAuthFlow(sessionStorage,redirect),new MobileSupabaseAuth({url,key}));
         const gate=new MobileWorkspaceGate();
         const vault=new MobileVaultSession();
-        ledgerPanel=mountMobileLedgerPanel(controller,gate,vault,()=>syncPanel?.clear());
-        syncPanel=mountMobileSync(controller,{url,key},gate,()=>ledgerPanel?.invalidate(),undefined,vault);
+        if(!securityOnly){ledgerPanel=mountMobileLedgerPanel(controller,gate,vault,()=>syncPanel?.clear());
+        syncPanel=mountMobileSync(controller,{url,key},gate,()=>ledgerPanel?.invalidate(),undefined,vault);}
         if(hasCallback){
             busy=true;render("Đang xác minh / Verifying…");
             const ok=await controller.finishGoogle(callback,()=>{});

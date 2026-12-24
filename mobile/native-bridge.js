@@ -25,6 +25,13 @@
         const link=event.target instanceof Element?event.target.closest("a[download]"):null;
         if(link&&save(link))event.preventDefault();
     },true);
+    // Google refuses to sign in inside an app's web view, so the system browser does it.
+    let returned="",deliver;
+    window.mafikoSignIn={
+        open:url=>{if(android)android.signIn(url);else ios.postMessage({type:"signIn",url});},
+        onReturn:done=>{deliver=done;const url=android?android.takeSignIn():returned;returned="";if(url)done(url);}
+    };
+    window.mafikoReturned=url=>{const value=android?android.takeSignIn():url;if(deliver&&value)deliver(value);else returned=value;};
     // Android back closes an open dialog before it leaves the page.
     window.mafikoBack=()=>{
         const dialog=[...document.querySelectorAll("dialog[open]")].at(-1);

@@ -29,6 +29,7 @@ const shapes:Record<string,readonly string[]>={
     layout:["M4 4h16v6H4z","M4 14h7v6H4z","M15 14h5v6h-5z"],
     grip:["M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"],
     trash:["M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"],edit:["M4 20l4-1L19 8l-3-3L5 16z"],
+    user:["M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0z","M4 21c0-4 3.5-7 8-7s8 3 8 7"],
     lock:["M6 11h12v10H6z","M8 11V7a4 4 0 1 1 8 0v4"],
 };
 export function uiIcon(name:string):SVGSVGElement {

@@ -22,13 +22,15 @@ jobs:
           echo "$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator" | tr ':' '\n' >> "$GITHUB_PATH"
           set +o pipefail
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-35" "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64" > /dev/null
-      - name: Build APK
-        run: mobile/android/build.sh "$(node -p "require('./package.json').version")" "$(($(date +%s) / 3600))"
-      - name: Sign test copies with a throwaway key
-        working-directory: dist/native/android
+      - name: Build the APK and two test copies
         run: |
+          name=$(node -p "require('./package.json').version"); code=$(($(date +%s) / 3600)); out=dist/native/android
           keytool -genkeypair -keystore "$RUNNER_TEMP/test.jks" -storepass testing -alias test -keyalg RSA -keysize 2048 -validity 2 -dname "CN=MafiKO CI test"
-          for kind in release debug; do java -jar apksigner.jar sign --ks "$RUNNER_TEMP/test.jks" --ks-pass pass:testing --out "$RUNNER_TEMP/$kind.apk" "mafiko-$kind-unsigned.apk"; done
+          sign() { java -jar $out/apksigner.jar sign --ks "$RUNNER_TEMP/test.jks" --ks-pass pass:testing --out "$RUNNER_TEMP/$2.apk" "$out/mafiko-$1-unsigned.apk"; }
+          MAFIKO_CLOUD_CONFIG=none npm run package:mobile; mobile/android/build.sh "$name" "$code"; sign debug debug
+          MAFIKO_MOBILE_SUPABASE_URL=https://abcdefghijklmnopqrst.supabase.co MAFIKO_MOBILE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_synthetic_mock npm run package:mobile; mobile/android/build.sh "$name" "$code"; sign debug signin
+          # Last, so that the uploaded file is the real one, with the owner's cloud.config.json.
+          npm run package:mobile; mobile/android/build.sh "$name" "$code"; sign release release
       - name: Test on an Android 15 emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -41,7 +43,7 @@ jobs:
           timeout 420 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -60 "$RUNNER_TEMP/emulator.log"; exit 1; }
           adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0
           sleep 15
-          timeout 900 node mobile/smoke/android.mjs "$RUNNER_TEMP/debug.apk" "$RUNNER_TEMP/release.apk" dist/native/screens
+          timeout 1200 node mobile/smoke/android.mjs "$RUNNER_TEMP/debug.apk" "$RUNNER_TEMP/release.apk" "$RUNNER_TEMP/signin.apk" dist/native/screens
       - uses: actions/upload-artifact@v4
         if: always()
         with: {name: android-screens, path: dist/native/screens, if-no-files-found: ignore}
@@ -70,7 +72,7 @@ jobs:
           cd mobile/android/build/outputs/apk
           tool=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt2.exe
           for apk in release/*.apk debug/*.apk; do ls -la "$apk"; "$tool" dump badging "$apk" | grep -E "^package|application-label:|permission" ; jar tf "$apk" | grep -E "assets/(headers.json|www/index.html|www/native-bridge.js)"; done
-          ! "$tool" dump permissions release/*.apk | grep -q "uses-permission"
+          test "$("$tool" dump permissions release/*.apk | grep -oE "android.permission.[A-Z_]+" | sort -u | tr '\n' ' ')" = "android.permission.ACCESS_NETWORK_STATE android.permission.INTERNET "
           test "$(jar tf release/*.apk | grep -cE 'assets/(headers.json|www/index.html|www/native-bridge.js)')" = 3
   ios:
     runs-on: macos-15-intel # The arm64 pool repeatedly refused jobs for lack of capacity.
@@ -83,7 +85,7 @@ jobs:
       - name: Build IPA
         run: mobile/ios/build.sh "$(node -p "require('./package.json').version.split('-')[0]")" "$(($(date +%s) / 3600))"
       - name: Test on an iPhone simulator
-        run: bash mobile/smoke/ios.sh dist/native/ios/simulator/MafiKO.app dist/native/screens
+        run: bash mobile/smoke/ios.sh dist/native/ios dist/native/screens
       - uses: actions/upload-artifact@v4
         if: always()
         with: {name: ios-screens, path: dist/native/screens, if-no-files-found: ignore}

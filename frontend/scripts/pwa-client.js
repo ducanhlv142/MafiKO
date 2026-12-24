@@ -28,7 +28,7 @@ export function initPwa(language){
         title.textContent=say("Ứng dụng trên điện thoại","Phone app");status.dataset.state="native";
         status.textContent=say("Toàn bộ ứng dụng nằm trên máy và chạy không cần mạng. Muốn cập nhật, cài đè file mới; đừng gỡ ứng dụng vì sẽ mất sổ.","The whole app is on this device and works without a network. To update, install the new file over it; removing the app deletes the ledger.");
         check.hidden=repair.hidden=persist.hidden=installHelp.hidden=true;
-        hint.textContent=say("Sổ ở đây độc lập với PC. Dùng bản sao mã hóa để chuyển sổ và sao lưu thường xuyên.","This ledger is separate from the PC. Use an encrypted backup to transfer it, and back up often.");
+        hint.textContent=say("Đăng nhập Google để dùng chung sổ với PC. Không đăng nhập thì sổ chỉ nằm trên máy này; hãy sao lưu thường xuyên.","Sign in with Google to share the ledger with your PC. Without it, the ledger is only on this device; back up often.");
         return;
     }
     const supported=isSecureContext&&"serviceWorker" in navigator;

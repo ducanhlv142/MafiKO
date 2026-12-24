@@ -7,15 +7,17 @@ Two small native wrappers (`mobile/android`, `mobile/ios`) that show the same ve
 |---|---|---|
 | Minimum version | Android 8.0 | iOS 16 |
 | Page origin (never change: the ledger is tied to it) | `https://appassets.androidplatform.net` | `mafiko://app` |
-| Network | No `INTERNET` permission; other hosts answered with 403 | Custom scheme; CSP blocks other hosts |
+| Network | Only the Supabase project named in the build; every other host is answered with 403 | Only that project, by content security policy |
 | Cloud backup of app data | Disabled | Follows the user's own iPhone backup settings |
 
 - Exports open the system save dialog. Android removes the file again if writing fails, so an empty "backup" is never left behind.
 - Links to other sites open in the phone's browser.
-- The ledger is separate from the PC. Move it with an encrypted backup.
+- Google sign-in opens the phone's browser and returns through `vn.kuvko.mafiko://signin`. The page accepts only the answer to a sign-in it started (state and PKCE), so another app that claims the address cannot use the code.
+- Signed in, the phone and PC share one ledger (Module 41). As a guest, the ledger stays on the phone.
+- With no key in `cloud.config.json`, sign-in is off and the app contacts nobody.
 
 ## Not available in the phone apps
-Google sign-in, Mobile Cloud sync, the SQLite account ledger and live AI. They need the PC backend or a hosted HTTPS site, so their dashboard links are hidden. Google also refuses sign-in inside embedded web views.
+The SQLite account ledger, live AI and setting up two-step verification. They need the PC backend or a hosted HTTPS site. Signing in with an existing second factor works.
 
 ## Build and test
 The workflow `MafiKO phone apps` runs on pull requests that touch `mobile/` and on demand. It builds both apps and drives them with synthetic data on an Android 15 emulator and an iPhone simulator: all 13 pages, ledger and journal kept after a restart, export, and on Android also restore, night mode and the back key.
@@ -40,4 +42,4 @@ Android accepts an update only if it is signed with the same key as the installe
 The iPhone file is signed by a sideloading tool with the owner's Apple ID. With a free Apple ID the signature lasts 7 days and must then be renewed. Install over the old app; do not delete it.
 
 ## Not verified
-Physical phones, sideloading on an iPhone, and iOS versions other than the simulator's.
+Live Google and Supabase sign-in (tests use a synthetic project), physical phones, sideloading on an iPhone, and iOS versions other than the simulator's.

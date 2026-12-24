@@ -19,5 +19,5 @@ for kind in release debug; do
   "$tools/zipalign" -f -p 4 "$out/$kind.zip" "$out/mafiko-$kind-unsigned.apk"
 done
 cp "$tools/lib/apksigner.jar" "$out/apksigner.jar"
-"$tools/aapt2" dump badging "$out/mafiko-release-unsigned.apk" | grep -E "^package|sdkVersion|targetSdk|permission|application-label:" 
+"$tools/aapt2" dump badging "$out/mafiko-release-unsigned.apk" | grep -E "^package|uses-permission|sdkVersion|targetSdk|permission|application-label:" 
 ls -la "$out"/*.apk

@@ -16,6 +16,7 @@ import { h, localDate, transition } from "../presentation/shared/dom.js";
 import { currentLanguage } from "../presentation/shared/localization.js";
 import { isMotionReduced } from "../presentation/shared/theme.js";
 import { isSharedWorkspace } from "../presentation/shared/workspace-mode.js";
+import { mindName } from "./active-account.js";
 import { openDatabase } from "./database.js";
 
 /**
@@ -35,7 +36,7 @@ const sections: Record<string, { label: string; view: SectionView }> = {
 const nav = document.getElementById("mind-nav")!, body = document.getElementById("mind-body")!, status = document.getElementById("mind-status")!;
 document.getElementById("mind-title")!.textContent = "MafiKO Mind";
 document.getElementById("mind-tagline")!.textContent = say("Tâm bất biến giữa dòng đời vạn biến.", "A steady mind amid ten thousand changes.");
-const shared = isSharedWorkspace(location.search), repository = new MindRepository();
+const shared = isSharedWorkspace(location.search), repository = new MindRepository(mindName());
 let snapshot: DashboardSnapshot | undefined, currency: SupportedCurrencyCode | undefined, active = "";
 
 function financeView(): FinanceView | undefined {
