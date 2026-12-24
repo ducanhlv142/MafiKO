@@ -20,7 +20,7 @@ export const steps=[
         fill("#account-form [name=name]","Smoke Wallet");fill("#account-form [name=currency]","VND");fill("#account-form [name=balance]","1000000");$("#save").click();
         await until(()=>$("#accounts").textContent.includes("Smoke Wallet"),"Account not saved");return "saved";`},
     {phase:"1",name:"create expense",page:"transactions.html",script:`await ready();await until(()=>!$("#save").disabled,"Form disabled");
-        fill("#entry-category","food");fill("#entry [name=amount]","100000");fill("#entry [name=note]","Smoke lunch");$("#save").click();
+        fill("#entry-category","food");fill("#entry [name=amount]","100k");fill("#entry [name=note]","Smoke lunch");$("#save").click();
         await until(()=>$("#history").textContent.includes("Smoke lunch"),"Expense not saved");return "saved";`},
     {phase:"1",name:"mind check-in",page:"mind.html#today",script:`await ready();await until(()=>$("#checkin-form input[value=calm]"),"No check-in");
         $("#checkin-form input[value=calm]").click();$("#checkin-form button[type=submit]").click();

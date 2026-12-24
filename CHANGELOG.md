@@ -25,6 +25,8 @@ No change to finance calculations, database versions, backup formats, sync, auth
 - Budgets can include sub-categories. This is an option on each budget: earlier budgets keep their results. Last month's budgets can be copied in one step.
 - A recurring bill can be posted with a different amount for that occurrence only. A posted record without a note carries the schedule's name.
 - Loans, savings, budgets, goals and schedules are shown as cards that fit any width. Goals can be topped up without working out the new total.
+- A wallet can be matched to its real balance: the difference becomes one ordinary record after a confirmation. A missing category can be created from the entry form.
+- Import, encrypted backup and restore are folded away on the Accounts page; links to them open the right one. An app left open overnight moves on to the new day.
 - The change log says what changed in plain words; raw data stays one click away.
 - Results written off screen appear briefly at the bottom of the page.
 - MafiKO Mind saves category links in place: the list stays open and in position, sub-categories sit under their main category, and confirmations fade out.

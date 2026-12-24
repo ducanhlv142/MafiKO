@@ -7,7 +7,8 @@ import type { ScenarioKind, ScenarioResult } from "../../domain/planning/scenari
 import { mountSeriesChart } from "../charts/series-chart.js";
 import { h, localDate } from "../shared/dom.js";
 import { formatDisplayMoney, localizedError } from "../shared/localization.js";
-import { parseMoneyInput } from "../shared/money-input.js";
+import { moneyText, readMoney } from "../shared/money-entry.js";
+import { moneyField } from "../shared/money-field.js";
 import type { SectionView } from "./context";
 import { pick, scenarioNames } from "./mind-words.js";
 
@@ -22,8 +23,9 @@ export const resilienceSection: SectionView = context => {
     const currency = h("select", { name: "currency", id: "scenario-currency" }, ...(finance?.currencies ?? supportedCurrencies).map(value => new Option(value, value)));
     currency.value = code;
     const money = (name: string, label: string, value: number | undefined) => {
-        const input = h("input", { name, inputmode: "decimal", autocomplete: "off", required: true, value: value === undefined ? "" : minorToDecimalString(Math.max(0, value), code) });
-        return { input, row: h("label", {}, label, input) };
+        const input = h("input", { name, inputmode: "decimal", autocomplete: "off", required: true, value: value === undefined ? "" : moneyText(Math.max(0, value), code, language) });
+        const row = h("label", {}, label, input); moneyField(input, () => code);
+        return { input, row };
     };
     const stability = finance?.stability, health = finance?.data.health;
     const income = money("income", say("Thu nhập mỗi tháng", "Monthly income"), stability?.averageIncomeMinor), expense = money("expense", say("Chi phí mỗi tháng", "Monthly expenses"), stability?.averageExpenseMinor);
@@ -45,7 +47,7 @@ export const resilienceSection: SectionView = context => {
         const format = (value: number) => formatDisplayMoney(value, code, language);
         const digits = new Intl.NumberFormat("en", { style: "currency", currency: code }).resolvedOptions().maximumFractionDigits ?? 0, short = new Intl.NumberFormat(language === "en" ? "en-US" : "vi-VN", { notation: "compact", maximumFractionDigits: 1 });
         let result: ScenarioResult;
-        const inputs = () => ({ monthlyIncomeMinor: parseMoneyInput(income.input.value, code, "nonNegative"), monthlyExpenseMinor: parseMoneyInput(expense.input.value, code, "nonNegative"), reserveMinor: parseMoneyInput(reserve.input.value, code, "nonNegative"), amountMinor: kind === "windfall" ? parseMoneyInput(amount.input.value, code, "positive") : 0 });
+        const inputs = () => ({ monthlyIncomeMinor: readMoney(income.input.value, code, "nonNegative"), monthlyExpenseMinor: readMoney(expense.input.value, code, "nonNegative"), reserveMinor: readMoney(reserve.input.value, code, "nonNegative"), amountMinor: kind === "windfall" ? readMoney(amount.input.value, code, "positive") : 0 });
         try { result = simulateScenario({ kind, ...inputs(), percent: Number(percent.value), months: Number(months.value), startMonth: localDate().slice(0, 7) }); }
         catch (error) { output.replaceChildren(); context.notify(localizedError(error, language), true); return; }
         const last = result.points[result.points.length - 1], question = scenarioReflections[kind];

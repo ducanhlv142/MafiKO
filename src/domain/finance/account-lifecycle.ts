@@ -2,11 +2,22 @@ import type { FinanceSnapshot } from "../../application/queries/finance-snapshot
 import type { Account } from "./account";
 import type { FinancialGoal } from "./goal";
 import type { RecurringRule } from "./recurring";
+import { safeSubtractMinor } from "./money.js";
 import { createLedgerView } from "./ledger-view.js";
 
 type Ledger = FinanceSnapshot & { recurringRules: readonly RecurringRule[]; goals: readonly FinancialGoal[] };
 /** Frozen and closed wallets keep their history and balance but take no new records. */
 export const isUsable = (account: Account): boolean => account.status === undefined;
+
+/**
+ * The record that brings a wallet to its real balance; undefined when it already matches.
+ * For a credit card both numbers are debt, so owing more means more was spent.
+ */
+export function balanceCorrection(account: Account, recordedMinor: number, actualMinor: number): { kind: "income" | "expense"; amountMinor: number } | undefined {
+    const difference = safeSubtractMinor(actualMinor, recordedMinor);
+    if (difference === 0) return undefined;
+    return { kind: (difference > 0) === (account.kind === "credit_card") ? "expense" : "income", amountMinor: Math.abs(difference) };
+}
 
 export interface WalletUse {
     balanceMinor: number;

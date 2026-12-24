@@ -152,6 +152,7 @@ legend{padding:0 8px;color:var(--ink);font-weight:700;font-size:var(--fs-md)}
 .stat strong{display:block;font-size:26px;letter-spacing:-.03em;font-family:var(--font-num)}
 #category-controls{background:none;border:0;padding:0}
 .category-stats{margin-bottom:var(--sp-3)}
+.tool-panel{flex-basis:100%;margin:8px 0 0}.tool-panel>summary{font-weight:600;cursor:pointer}.tool-panel label{display:block;max-width:420px;margin-top:10px}.tool-panel button{margin-top:12px}.form-panel{scroll-margin-top:calc(var(--topbar) + 12px)}
 .category-panel{margin:12px 0}
 .category-path{display:block;color:var(--muted);font-size:var(--fs-xs);margin-top:4px}
 .archived{color:var(--muted)}
@@ -515,7 +516,7 @@ details.pwa-panel>summary{color:var(--muted);font-size:14px}
   .theme-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .theme-sample .scene{height:66px}
 }
-@media(max-width:600px){.often{min-height:44px}.shell-ready main :is(.often,.money-offers) button{min-height:44px}.toast button{min-height:44px}.toast{bottom:calc(var(--mobile-tabs-height) + env(safe-area-inset-bottom,0px) + 12px)}}
+@media(max-width:600px){.category-stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.category-stats>*{padding:10px 12px;font-size:var(--fs-sm)}.often{min-height:44px}.shell-ready main :is(.often,.money-offers) button{min-height:44px}.toast button{min-height:44px}.toast{bottom:calc(var(--mobile-tabs-height) + env(safe-area-inset-bottom,0px) + 12px)}}
 @media(max-width:420px){.shell-ready .breadcrumb{visibility:hidden;flex:1 1 0}.shell-ready .app-header{gap:0}}
 @media(max-width:360px){.shell-ready .breadcrumb{display:none}.shell-ready .app-header{justify-content:space-between;padding-inline:4px}.mobile-tab{font-size:10px}}
 @media(max-height:450px) and (orientation:landscape){
@@ -572,6 +573,7 @@ label>.category-pick{display:grid;margin-top:5px}
 .category-row:not([aria-expanded]){padding-left:calc(38px + var(--level,0)*26px)}
 [aria-expanded]>svg:first-child{transition:transform .16s ease}
 [aria-expanded="true"]:is(.category-row,.category-toggle)>svg:first-child{transform:rotate(90deg)}
+.category-add{flex:none;margin:6px 0 0;width:100%;min-height:44px;text-align:left}
 .category-none{margin:0;padding:14px 12px;color:var(--muted)}
 .category-line{display:flex;align-items:center;min-height:36px;padding-left:calc(28px + var(--level,0)*26px);overflow-wrap:anywhere}
 .category-line:has(>.category-toggle){padding-left:calc(var(--level,0)*26px)}

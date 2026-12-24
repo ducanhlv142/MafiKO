@@ -11,7 +11,7 @@ import { createTransfer } from "../domain/finance/transfer.js";
 import type { Transfer } from "../domain/finance/transfer";
 import { IndexedDbFinanceRepository } from "../infrastructure/indexeddb/finance-repository.js";
 import { arrangeChoices } from "../presentation/categories/category-choices.js";
-import { asCategoryTree } from "../presentation/categories/category-picker.js";
+import { allowNewCategory, asCategoryTree } from "../presentation/categories/category-picker.js";
 import { filterHistory, historyRows, historyTotals, oftenUsed, recentNotes, searchable } from "../presentation/ledger/history-rows.js";
 import type { HistoryFilter, HistoryRow } from "../presentation/ledger/history-rows";
 import { drawHistory, rowSearchText, rowText, totalsText } from "../presentation/ledger/history-view.js";
@@ -20,6 +20,7 @@ import { ask } from "../presentation/shared/ask.js";
 import { populateCategorySelect } from "../presentation/shared/category-select.js";
 import { h, localDate as today } from "../presentation/shared/dom.js";
 import { currentLanguage, formatBusinessDate, formatDisplayMoney as formatMoney, localizedError } from "../presentation/shared/localization.js";
+import { onNewDay } from "../presentation/shared/new-day.js";
 import { moneyText, readMoney } from "../presentation/shared/money-entry.js";
 import { moneyField } from "../presentation/shared/money-field.js";
 import { hideToast, onScreen, toast } from "../presentation/shared/toast.js";
@@ -72,6 +73,15 @@ async function start() {
     }
     kindSelect.onchange = () => { modes[2].checked = false; updateCategories(); fillNotes(); showMode(); };
     updateCategories(); showMode();
+    allowNewCategory(categorySelect, async name => {
+        const kind = readKind(kindSelect), known = new Set((await finance.listCategories()).map(item => item.id));
+        await finance.createCategory(kind, name);
+        const records = await finance.listCategories(), record = records.find(item => !known.has(item.id) && item.kind === kind);
+        if (!record) throw new DomainError("CATEGORY_NOT_FOUND");
+        catalog = createCategoryCatalog(records); updateCategories(); fillCategoryFilter();
+        say(uiText(`Đã tạo danh mục ${name}. Muốn đưa vào nhóm nào thì sửa ở trang Danh mục.`, `Created category ${name}. To put it in a group, edit it on the Categories page.`));
+        return record.id;
+    });
 
     for (const account of [...usable, ...accounts.filter(account => !isUsable(account))]) accountSelect.add(walletOption(account));
     if (!accounts.length) {
@@ -101,6 +111,11 @@ async function start() {
     find("#date-shortcuts").append(...shortcuts.map(item => item.button));
     function showDate(): void { for (const { button, day } of shortcuts) button.setAttribute("aria-pressed", String(dateInput.value === day())); }
     dateInput.onchange = showDate; showDate();
+    onNewDay((now, before) => {
+        // "Today" moves on with the calendar; a day chosen on purpose stays.
+        for (const input of [dateInput, transferDate]) { input.max = now; if (input.value === before) input.value = now; }
+        showDate(); if (snapshot) renderHistory();
+    });
 
     let savingTransfer = false;
     function updateDestinations(): void {
@@ -241,9 +256,12 @@ async function start() {
         for (let size = 0; size !== chosen.size;) { size = chosen.size; for (const record of records) if (record.parentId !== undefined && chosen.has(record.parentId)) chosen.add(record.id); }
         return chosen;
     }
+    // Formatting money and dates is slow, so each record's text is prepared once per refresh.
+    let texts = new WeakMap<HistoryRow, string>();
+    const textOf = (row: HistoryRow) => { let text = texts.get(row); if (text === undefined) { text = rowSearchText(row, names()); texts.set(row, text); } return text; };
     function renderHistory(): void {
         const categories = chosenCategories(), filter: HistoryFilter = { wallet: walletFilter.value, type: typeFilter.value as HistoryFilter["type"], month: monthFilter.value, query: search.value, categories };
-        const active = Boolean(filter.wallet || filter.type || filter.month || filter.query.trim() || categories), found = filterHistory(rows, filter, row => rowSearchText(row, names()));
+        const active = Boolean(filter.wallet || filter.type || filter.month || filter.query.trim() || categories), found = filterHistory(rows, filter, textOf);
         drawHistory(list, found, { names: names(), wallet: filter.wallet, today: today(), limit, categories, open, extra: quickCategory });
         const rest = Math.max(0, found.length - limit); more.hidden = rest === 0;
         more.textContent = uiText(`Xem thêm (còn ${rest})`, `Show more (${rest} left)`);

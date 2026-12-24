@@ -11,6 +11,8 @@ import { emotionLine, emotionNames, pick } from "./mind-words.js";
 const phases: Record<CheckIn["phase"], [string, string]> = { before: ["Trước một quyết định", "Before a decision"], after: ["Sau một quyết định", "After a decision"], general: ["Lúc này, nói chung", "Right now, in general"] };
 
 /** Recent expenses offered for linking. Only the id is saved in the journal. */
+/** A note is optional, so the category stands in for a missing one. */
+const nameOf = (entry: { note: string; categoryId?: string }, categories: readonly { id: string; name: string }[]) => entry.note || (categories.find(category => category.id === entry.categoryId)?.name ?? "—");
 function transactionField(context: MindContext) {
     const { finance, say, language } = context;
     if (!finance) return undefined;
@@ -18,7 +20,7 @@ function transactionField(context: MindContext) {
     const recent = finance.snapshot.transactions.filter(entry => entry.kind === "expense" && !entry.refundOfId).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 40);
     if (!recent.length) return undefined;
     const select = h("select", { name: "transaction" }, new Option(say("Không liên kết", "Not linked"), ""));
-    for (const entry of recent) select.add(new Option(formatBusinessDate(entry.date, language) + " · " + entry.note + " · " + formatDisplayMoney(entry.amountMinor, accounts.get(entry.accountId)!.currency, language), entry.id));
+    for (const entry of recent) select.add(new Option(formatBusinessDate(entry.date, language) + " · " + nameOf(entry, finance.snapshot.categories) + " · " + formatDisplayMoney(entry.amountMinor, accounts.get(entry.accountId)!.currency, language), entry.id));
     return { select, row: h("label", {}, say("Giao dịch liên quan (không bắt buộc)", "Related transaction (optional)"), select) };
 }
 
@@ -51,7 +53,7 @@ export const todaySection: SectionView = context => {
     const listener = () => { if (!calm.isConnected) { window.removeEventListener(CALM_EVENT, listener); return; } paintCalm(); };
     window.addEventListener(CALM_EVENT, listener); paintCalm();
 
-    const notes = new Map(finance?.snapshot.transactions.map(entry => [entry.id, entry.note]));
+    const notes = new Map(finance?.snapshot.transactions.map(entry => [entry.id, nameOf(entry, finance.snapshot.categories)]));
     const recent = [...journal.checkIns].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 12);
     const list = h("ul", { class: "entry-list" }, ...recent.map(entry => {
         const remove = h("button", { type: "button", class: "quiet", text: say("Xóa", "Delete"), "aria-label": say("Xóa lần ghi lúc ", "Delete check-in from ") + dateTime(entry.at, language) });

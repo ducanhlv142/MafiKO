@@ -1,4 +1,4 @@
-.entry-parts{margin:4px 0 0;padding:0;border:0;background:none;font-size:var(--fs-sm)}.entry-parts summary{color:var(--muted);min-height:28px}.entry-parts>div{display:flex;justify-content:space-between;gap:12px;padding:4px 0 4px 16px;color:var(--muted)}
+.entry .entry-parts{margin:4px 0 0;padding:0;border:0;background:none;font-size:var(--fs-sm)}.entry .entry-parts summary{color:var(--muted);min-height:28px;padding:4px 0;font-weight:500}.entry-parts>div{display:flex;justify-content:space-between;gap:12px;padding:4px 0 4px 16px;color:var(--muted)}
 .entry a{color:inherit;text-decoration:none}.entry a:hover{text-decoration:underline}
 /* Dashboard: one cinematic opening, then quiet reading. Layers show one topic at a time. */
 #dashboard{display:flex;flex-direction:column;gap:var(--sp-4)}
