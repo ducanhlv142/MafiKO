@@ -6,14 +6,15 @@ import { walletState } from "../presentation/wallets/wallet-option.js";
 import {compareLedgers,createRestoreCheckpoint,verifyCheckpointFile} from "./data-portability.js";
 import type {PortabilityPreview} from "./data-portability";
 import { protectBackup, unlockBackup, isProtectedBackup, assertFileSize, BackupProtectionError, MAX_BACKUP_BYTES, MAX_PROTECTED_BYTES, MAX_CSV_BYTES, MAX_EXCEL_BYTES } from "./protected-backup.js";
-import { localizedError, localizedDiagnostic } from "../presentation/shared/localization.js";
+import { displayDate, localizedError, localizedDiagnostic } from "../presentation/shared/localization.js";
 import { uiText } from "../presentation/shared/workspace-localization.js";
 import { createLedgerView } from "../domain/finance/ledger-view.js";
 import { uiIcon } from "../presentation/shared/ui-icons.js";
 import { currentLanguage } from "../presentation/shared/localization.js";
 import { minorToDecimalString } from "../domain/finance/money.js";
 import { formatDisplayMoney as formatMoney } from "../presentation/shared/localization.js";
-import { parseMoneyInput } from "../presentation/shared/money-input.js";
+import { readMoney } from "../presentation/shared/money-entry.js";
+import { moneyField } from "../presentation/shared/money-field.js";
 import type { Account } from "../domain/finance/account";
 import { openDatabase } from "./database.js";
 import { createBackup } from "./backup.js";
@@ -107,13 +108,15 @@ async function showAccounts(
       name.textContent=account.name;kind.textContent=labels[account.kind]+" · "+account.currency;title.append(name,kind);header.append(symbol,title);
       const label=document.createElement("small");label.textContent=account.kind==="credit_card"?(english?"Recorded debt":"Dư nợ theo sổ"):(english?"Recorded balance":"Số dư theo sổ");
       const amount=document.createElement("strong");amount.className="wallet-value";amount.textContent=formatMoney(view.getAccountBalance(account.id),account.currency);
-      const opening=document.createElement("small");opening.textContent=(english?"Opening: ":"Đầu kỳ: ")+formatMoney(account.openingBalanceMinor,account.currency)+" · "+account.openingBalanceDate;
+      const opening=document.createElement("small");opening.textContent=(english?"Opening: ":"Đầu kỳ: ")+formatMoney(account.openingBalanceMinor,account.currency)+" · "+displayDate(account.openingBalanceDate);
       item.append(header,label,amount,opening);
+      const actions=document.createElement("div");actions.className="wallet-actions";
+      const records=document.createElement("a");records.className="button-link";records.href="./transactions.html?wallet="+encodeURIComponent(account.id);records.textContent=uiText("Giao dịch","Transactions");records.setAttribute("aria-label",uiText("Xem giao dịch của ví ","Show transactions of wallet ")+account.name);
       const state=walletState(account);
       if(state){item.dataset.state=account.status;const badge=document.createElement("span");badge.className="wallet-badge";badge.textContent=state;header.append(badge);}
       const manage=document.createElement("button");manage.type="button";manage.className="wallet-manage";manage.textContent=uiText("Quản lý","Manage");manage.setAttribute("aria-label",uiText("Quản lý ví ","Manage wallet ")+account.name);
       manage.onclick=()=>manageWallet(account,walletUse(snapshot,account.id),command=>finance.changeAccount(command),message=>{status.textContent=message;void showAccounts(finance,db);});
-      item.append(manage);(account.status==="closed"?closedList:list).append(item);
+      actions.append(records,manage);item.append(actions);(account.status==="closed"?closedList:list).append(item);
     }
     if(!accounts.length){
       const empty=document.createElement("li");empty.className="workspace-empty";empty.append(uiIcon("wallet"),document.createTextNode(english?"No accounts yet. Create your first account.":"Chưa có tài khoản. Hãy thêm tài khoản đầu tiên."));list.append(empty);
@@ -141,6 +144,7 @@ async function start() {
     )!;
 
   populateCurrencySelect(currencySelect);
+  moneyField(form.querySelector<HTMLInputElement>('input[name="balance"]')!, () => isValidCurrency(currencySelect.value) ? currencySelect.value : undefined);
 
   currencySelect.onchange = () => {
     form.querySelector<HTMLInputElement>('[name="balance"]')!.value = "0";
@@ -835,7 +839,7 @@ async function start() {
 
     let balance: number;
     try {
-      balance = parseMoneyInput(data.get("balance"), currency, "signed");
+      balance = readMoney(data.get("balance"), currency, "signed");
     } catch (error) {
       status.textContent = error instanceof Error ? localizedError(error) : uiText("Số dư không hợp lệ.","Invalid balance.");
       return;

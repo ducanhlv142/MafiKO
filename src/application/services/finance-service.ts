@@ -259,8 +259,8 @@ export class FinanceService {
     deleteRecurring(expected: RecurringRule): Promise<void> {
         return this.repository.mutate({ type: "recurring.delete", expected });
     }
-    resolveRecurring(expected: RecurringRule, date: string, action: "post" | "skip", maxDate: string): Promise<void> {
-        return this.repository.mutate({ type: "recurring.resolve", expected, date, action, maxDate });
+    resolveRecurring(expected: RecurringRule, date: string, action: "post" | "skip", maxDate: string, amountMinor?: number): Promise<void> {
+        return this.repository.mutate({ type: "recurring.resolve", expected, date, action, maxDate, ...(amountMinor === undefined ? {} : { amountMinor }) });
     }
 
     splitTransaction(expected: Transaction, allocations: TransactionAllocation[], categoryId?: string): Promise<void> {

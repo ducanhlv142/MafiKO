@@ -115,7 +115,7 @@ export function buildDashboard(snapshot: DashboardSnapshot, options: DashboardOp
         return {month:key,through:cutoff,...totals(key),netWorthMinor:value.currencyTotals.find(t=>t.currency===currency)?.netWorthMinor??0};
     });
     const budgets = snapshot.budgets.filter(b=>b.currency===currency&&b.month===month)
-        .map(b=>({...summarizeBudget(b,snapshot.accounts,report),label:catalog.getLabel(b.categoryId)}))
+        .map(b=>({...summarizeBudget(b,snapshot.accounts,report,snapshot.categories),label:catalog.getLabel(b.categoryId)}))
         .sort((a,b)=>b.usagePercent-a.usagePercent || a.budget.id.localeCompare(b.budget.id));
     // Linked sources not yet opened as of today have no current position.
     const goals = snapshot.goals.filter(g=>g.currency===currency).map(goal=>{

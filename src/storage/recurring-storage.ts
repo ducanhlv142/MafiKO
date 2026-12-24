@@ -53,7 +53,7 @@ export function mutateRecurring(db: IDBDatabase, command: RecurringMutationComma
                 if (input.action !== "post" && input.action !== "skip") throw new DomainError("INVALID_TRANSACTION");
                 if (input.action === "post") {
                     const entry: Transaction = { id: occurrenceId(current.id, date), accountId: current.accountId,
-                        kind: current.kind, amountMinor: current.amountMinor, date, note: current.note, categoryId: current.categoryId };
+                        kind: current.kind, amountMinor: input.amountMinor ?? current.amountMinor, date, note: current.note || current.name, categoryId: current.categoryId };
                     if (snapshot.transactions.some(t => t.id === entry.id) || history.has(JSON.stringify(["transactions", entry.id])))
                         throw new DomainError("RECORD_CONFLICT", "Kỳ đã có giao dịch hoặc lịch sử giao dịch. Có thể bỏ qua kỳ này.");
                     validateFinanceCommand({ type: "transaction.create", entry, expectedCurrency: current.currency, maxDate: input.maxDate },

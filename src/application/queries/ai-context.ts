@@ -17,7 +17,7 @@ export function createAssistantPrompt(snapshot:FinanceBackup,topic:AssistantTopi
     if(!isISOMonth(period))throw Error("Invalid analysis period");
     const monthly=topic==="overview"?[]:overview.currencyTotals.map(t=>{
         const summaries=snapshot.accounts.filter(a=>a.currency===t.currency).map(a=>summarizeMonth(overview.reportTransactions,a.id,period));
-        const budgets=snapshot.budgets.filter(b=>b.currency===t.currency&&b.month===period).map(b=>summarizeBudget(b,snapshot.accounts,overview.reportTransactions));
+        const budgets=snapshot.budgets.filter(b=>b.currency===t.currency&&b.month===period).map(b=>summarizeBudget(b,snapshot.accounts,overview.reportTransactions,snapshot.categories));
         const money=(n:number)=>minorToDecimalString(n,t.currency);
         return {currency:t.currency,income:money(sumMinor(summaries.map(s=>s.income))),expense:money(sumMinor(summaries.map(s=>s.expense))),net:money(sumMinor(summaries.map(s=>s.net))),budgetCount:budgets.length,budgetsAtOrAboveLimit:budgets.filter(b=>b.status==="reached"||b.status==="exceeded").length,budgetsWarning:budgets.filter(b=>b.status==="warning").length};
     });

@@ -20,153 +20,85 @@
 
 
     <h1>Sổ thu chi</h1><p class="workspace-intro">Ghi lại giao dịch và theo dõi dòng tiền theo từng tài khoản.</p>
-    <section class="workspace-panel balance-panel">
-
-    <label>Tài khoản <select id="account"></select></label>
-    <p><strong id="balance"></strong></p>
-    <p id="wallet-locked" class="wallet-locked" hidden>Ví đang tạm khóa hoặc đã đóng nên chỉ xem được. <a href="/account-demo.html">Quản lý ví</a></p></section>
-    <div class="workspace-columns"><section class="workspace-panel"><h2>Ghi giao dịch</h2>
-
-    <form id="entry" class="legacy-form">
-        <p><label>Loại
-                <select name="kind">
-                    <option value="expense">Chi</option>
-                    <option value="income">Thu</option>
-                </select>
-            </label>
-        </p>
-        <p>
-            <label>Danh mục
-                <select id="entry-category" name="categoryId" required></select>
-            </label>
-        </p>
-        <p><label>Số tiền <input name="amount" type="text" inputmode="decimal" autocomplete="off" required></label></p>
-        <p><label>Ngày <input id="date" name="date" type="date" required></label></p>
-        <p><label>Nội dung <input name="note" maxlength="120" placeholder="Tiền cơm trưa" required></label></p>
-        <button id="save" disabled>Lưu giao dịch</button>
-    </form>
-    </section><section class="workspace-panel"><h2>Chuyển giữa tài khoản</h2>
-
-    <form id="transfer-form" class="legacy-form">
-        <p><label>Đến tài khoản
-                <select id="transfer-to" required></select>
-            </label></p>
-        <p><label>Số tiền
-                <input name="amount" type="text" inputmode="decimal" autocomplete="off" required>
-            </label></p>
-        <p><label>Ngày chuyển
-                <input id="transfer-date" name="date" type="date" required>
-            </label></p>
-        <p><label>Nội dung
-                <input name="note" maxlength="120" placeholder="Ví dụ: Rút ATM">
-            </label></p>
-        <button id="transfer-save" disabled>Chuyển tiền</button>
-    </form>
-    </section></div><p id="status" role="status"></p>
-    <section>
-        <h2>Báo cáo tháng</h2>
+    <div class="ledger-layout">
+    <section class="workspace-panel ledger-entry" id="entry-panel" aria-labelledby="entry-title">
+        <h2 id="entry-title">Ghi giao dịch</h2>
+        <div id="entry-mode" class="segmented ledger-mode"></div>
+        <label>Tài khoản <select id="account"></select></label>
+        <p class="ledger-balance"><strong id="balance"></strong></p>
+        <form id="entry" class="legacy-form">
+            <select name="kind" hidden aria-label="Loại"><option value="expense">Chi</option><option value="income">Thu</option></select>
+            <label>Số tiền <input name="amount" type="text" inputmode="decimal" autocomplete="off" placeholder="45k, 1tr5…" required></label>
+            <label>Nội dung <input name="note" maxlength="120" placeholder="Tiền cơm trưa" list="entry-notes" autocomplete="off"></label>
+            <datalist id="entry-notes"></datalist>
+            <label>Danh mục <select id="entry-category" name="categoryId" required></select></label>
+            <div id="entry-often" class="often" role="group" aria-label="Danh mục hay dùng"></div>
+            <div class="ledger-date"><label>Ngày <input id="date" name="date" type="date" required></label><span id="date-shortcuts" class="date-shortcuts"></span></div>
+            <button id="save" disabled>Lưu giao dịch</button>
+        </form>
+        <form id="transfer-form" class="legacy-form" hidden>
+            <label>Đến tài khoản <select id="transfer-to" required></select></label>
+            <label>Số tiền <input name="amount" type="text" inputmode="decimal" autocomplete="off" required></label>
+            <label>Ngày chuyển <input id="transfer-date" name="date" type="date" required></label>
+            <label>Nội dung <input name="note" maxlength="120" placeholder="Ví dụ: Rút ATM"></label>
+            <button id="transfer-save" disabled>Chuyển tiền</button>
+        </form>
+        <div class="ledger-status"><p id="status" role="status" data-quiet></p><button id="undo" type="button" class="quiet" hidden>Hoàn tác</button></div>
+    </section>
+    <section class="workspace-panel ledger-history" aria-labelledby="history-title">
+        <h2 id="history-title">Lịch sử giao dịch</h2>
+        <div class="ledger-filters">
+            <label class="history-search">Tìm giao dịch<input id="history-search" type="search" placeholder="Ngày, nội dung, danh mục..." autocomplete="off"></label>
+            <label>Ví <select id="history-wallet"></select></label>
+            <label>Loại <select id="history-type"></select></label>
+            <label>Danh mục <select id="history-category"></select></label>
+            <label>Tháng <input id="history-month" type="month"></label>
+        </div>
+        <div class="ledger-summary"><p id="history-filter-status" class="muted" aria-live="polite"></p><p id="history-totals" class="num private-amount"></p><button id="history-clear" type="button" class="quiet" hidden>Xóa bộ lọc</button></div>
+        <div id="history"></div>
+        <button id="history-more" type="button" hidden></button>
+    </section>
+    </div>
+    <details class="workspace-panel" id="month-report">
+        <summary>Báo cáo tháng <small id="report-wallet"></small></summary>
         <label>Tháng <input id="report-month" type="month"></label>
         <p id="report-totals"></p>
-
         <table>
-            <thead>
-                <tr>
-                    <th>Danh mục chi</th>
-                    <th>Số tiền</th>
-                </tr>
-            </thead>
+            <thead><tr><th>Danh mục chi</th><th>Số tiền</th></tr></thead>
             <tbody id="report-categories"></tbody>
         </table>
-    </section>
-    <section class="workspace-panel"><div class="workspace-heading"><h2>Lịch sử của tài khoản</h2><label class="history-search">Tìm giao dịch<input id="history-search" type="search" placeholder="Ngày, nội dung, danh mục..." autocomplete="off"></label></div><p id="history-filter-status" class="muted" aria-live="polite"></p><ul id="history"></ul></section>
-    <dialog id="edit-dialog">
-        <h2>Chỉnh sửa giao dịch</h2>
-
+    </details>
+    <dialog id="edit-dialog" aria-labelledby="edit-title">
+        <h2 id="edit-title">Chỉnh sửa giao dịch</h2>
+        <p id="edit-locked" class="wallet-locked" hidden></p>
         <form id="edit-form">
-
-            <p>
-                <label>Loại giao dịch
-                    <select id="edit-kind" name="kind">
-                        <option value="expense">Chi</option>
-                        <option value="income">Thu</option>
-                    </select>
-                </label>
-            </p>
-
-            <p>
-                <label>Danh mục
-                    <select id="edit-category" name="categoryId"></select>
-                </label>
-            </p>
-
-            <p>
-                <label>Số tiền
-                    <input name="amount" type="text" inputmode="decimal" autocomplete="off" required>
-                </label>
-            </p>
-
-            <p>
-                <label>Ngày
-                    <input id="edit-date" name="date" type="date" required>
-                </label>
-            </p>
-
-            <p>
-                <label>Nội dung
-                    <input name="note">
-                </label>
-            </p>
-
+            <fieldset id="edit-fields" class="plain-fields">
+            <label>Loại giao dịch <select id="edit-kind" name="kind"><option value="expense">Chi</option><option value="income">Thu</option></select></label>
+            <label>Tài khoản <select id="edit-account" name="accountId"></select></label>
+            <label>Danh mục <select id="edit-category" name="categoryId"></select></label>
+            <label>Số tiền <input name="amount" type="text" inputmode="decimal" autocomplete="off" required></label>
+            <label>Ngày <input id="edit-date" name="date" type="date" required></label>
+            <label>Nội dung <input name="note"></label>
+            </fieldset>
             <p id="edit-status" role="status"></p>
-
-            <button id="edit-save" type="submit">
-                Lưu thay đổi
-            </button>
-
-            <button id="edit-cancel" type="button">
-                Hủy
-            </button>
-
+            <div class="dialog-actions"><button id="edit-save" type="submit">Lưu thay đổi</button><button id="edit-cancel" type="button">Đóng</button></div>
+            <div class="dialog-more"><button id="edit-copy" type="button" class="quiet">Ghi lại khoản này</button><a id="edit-adjust" href="./adjustments.html">Hoàn tiền, chia danh mục</a><button id="edit-delete" type="button" class="quiet danger">Xóa</button></div>
         </form>
     </dialog>
-    <dialog id="edit-transfer-dialog">
-        <h2>Chỉnh sửa khoản chuyển tiền</h2>
-
+    <dialog id="edit-transfer-dialog" aria-labelledby="edit-transfer-title">
+        <h2 id="edit-transfer-title">Chỉnh sửa khoản chuyển tiền</h2>
         <p id="edit-transfer-route"></p>
-
         <form id="edit-transfer-form">
-
-            <p>
-                <label>Số tiền
-                    <input name="amount" type="text" inputmode="decimal" autocomplete="off" required>
-                </label>
-            </p>
-
-            <p>
-                <label>Ngày chuyển
-                    <input id="edit-transfer-date" name="date" type="date" required>
-                </label>
-            </p>
-
-            <p>
-                <label>Nội dung
-                    <input name="note">
-                </label>
-            </p>
-
+            <fieldset class="plain-fields">
+            <label>Số tiền <input name="amount" type="text" inputmode="decimal" autocomplete="off" required></label>
+            <label>Ngày chuyển <input id="edit-transfer-date" name="date" type="date" required></label>
+            <label>Nội dung <input name="note"></label>
+            </fieldset>
             <p id="edit-transfer-status" role="status"></p>
-
-            <button id="edit-transfer-save" type="submit">
-                Lưu thay đổi
-            </button>
-
-            <button id="edit-transfer-cancel" type="button">
-                Hủy
-            </button>
-
+            <div class="dialog-actions"><button id="edit-transfer-save" type="submit">Lưu thay đổi</button><button id="edit-transfer-cancel" type="button">Đóng</button></div>
+            <div class="dialog-more"><button id="edit-transfer-delete" type="button" class="quiet danger">Xóa</button></div>
         </form>
     </dialog>
-    
 </main>
 <footer class="kuvko-footer" aria-label="by KUVKO">
   <img class="kuvko-symbol kuvko-symbol-light" src="/assets/brand/svg/kuvko-symbol-small-color.svg" width="24" height="21" alt="">

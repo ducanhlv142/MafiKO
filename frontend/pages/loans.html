@@ -21,10 +21,38 @@
 
     
 
-    <h1>Quản lý vay và cho vay</h1><p class="workspace-intro">Theo dõi gốc, lãi và ngày đến hạn, phân biệt khoản phải trả với khoản phải thu.</p><div class="workspace-columns"><section class="workspace-panel">
+    <h1>Quản lý vay và cho vay</h1><p class="workspace-intro">Theo dõi gốc, lãi và ngày đến hạn, phân biệt khoản phải trả với khoản phải thu.</p><section class="workspace-panel"><h2>Tổng quan dư nợ</h2>
 
-    <h2>Tạo khoản vay</h2>
+    <label>Tiền tệ
+        <select id="loan-currency" required></select>
+    </label>
 
+    <p id="loan-totals"></p>
+
+    <h3>Cảnh báo khoản vay</h3>
+
+    <ul id="loan-alerts"></ul>
+
+    <p>
+        <label>Ước tính lãi đến ngày
+            <input id="loan-interest-date" type="date" required>
+        </label>
+    </p>
+
+    <p>
+        <small>
+            Lãi ước tính theo dư nợ giảm dần,
+            không phải số tiền phải trả chính thức.
+        </small>
+    </p>
+
+    </section>
+<section class="workspace-panel"><h2>Danh sách khoản vay</h2>
+
+    <div id="loan-list" class="record-cards"></div>
+
+    <p id="loan-status" role="status"></p></section>
+<details id="loan-new" class="workspace-panel form-panel"><summary>Thêm khoản vay</summary>
     <form id="loan-form" class="legacy-form">
 
         <p>
@@ -87,59 +115,7 @@
         </button>
 
     </form>
-
-    </section><section class="workspace-panel"><h2>Tổng quan dư nợ</h2>
-
-    <label>Tiền tệ
-        <select id="loan-currency" required></select>
-    </label>
-
-    <p id="loan-totals"></p>
-
-    <h3>Cảnh báo khoản vay</h3>
-
-    <ul id="loan-alerts"></ul>
-
-    <p>
-        <label>Ước tính lãi đến ngày
-            <input id="loan-interest-date" type="date" required>
-        </label>
-    </p>
-
-    <p>
-        <small>
-            Lãi ước tính theo dư nợ giảm dần,
-            không phải số tiền phải trả chính thức.
-        </small>
-    </p>
-
-    </section></div><section class="workspace-panel"><h2>Danh sách khoản vay</h2>
-
-    <table>
-        <thead>
-            <tr>
-                <th>Loại</th>
-                <th>Đối tác</th>
-                <th>Tài khoản</th>
-                <th>Tiền gốc</th>
-                <th>Đã trả / Thu hồi gốc</th>
-                <th>Gốc còn lại</th>
-                <th>Lãi suất năm</th>
-                <th>Ngày bắt đầu</th>
-                <th>Đáo hạn</th>
-                <th>Tiến độ trả gốc</th>
-                <th>Lãi ước tính</th>
-                <th>Lãi đã thanh toán</th>
-                <th>Lãi còn lại ước tính</th>
-                <th>Trạng thái</th>
-                <th>Thao tác</th>
-            </tr>
-        </thead>
-
-        <tbody id="loan-list"></tbody>
-    </table>
-
-    <p id="loan-status" role="status"></p></section>
+</details>
 
     <dialog id="payment-dialog">
 
@@ -159,6 +135,7 @@
                 <label>Tiền gốc
                     <input id="payment-principal" type="text" inputmode="decimal" autocomplete="off" value="0" required>
                 </label>
+                <button id="payment-all" type="button" class="quiet">Trả hết gốc còn lại</button>
             </p>
 
             <p>

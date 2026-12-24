@@ -1,14 +1,19 @@
 import { ask } from "../presentation/shared/ask.js";
-import { localizedError } from "../presentation/shared/localization.js";
+import { currentLanguage, localizedError } from "../presentation/shared/localization.js";
 import { uiText } from "../presentation/shared/workspace-localization.js";
-import { minorToDecimalString } from "../domain/finance/money.js";
 import { formatDisplayMoney as formatMoney } from "../presentation/shared/localization.js";
-import { parseMoneyInput } from "../presentation/shared/money-input.js";
+import { moneyText, readMoney } from "../presentation/shared/money-entry.js";
+import { moneyField } from "../presentation/shared/money-field.js";
+import { cardButton, recordCard } from "../presentation/shared/record-card.js";
+import { h } from "../presentation/shared/dom.js";
+import type { CategoryRecord } from "../domain/finance/category-catalog";
 import { isValidCurrency } from "../domain/finance/currency.js";
 import type { Account } from "../domain/finance/account";
 import { createLedgerView } from
     "../domain/finance/ledger-view.js";
 import {
+    budgetCategories,
+    nestedBudgets,
     summarizeBudget,
     createBudget,
 } from "../domain/finance/budget.js";
@@ -60,12 +65,6 @@ const alerts =
         "#budget-alerts"
     )!;
 
-const statusColors = {
-    normal: "var(--positive)",
-    warning: "#d97706",
-    reached: "var(--negative)",
-    exceeded: "var(--negative)",
-};
 
 function currentMonth(): string {
     const now = new Date();
@@ -121,6 +120,27 @@ async function start() {
 
     let writing = false;
     let ready = false;
+
+    const budgetChildren = document.querySelector<HTMLInputElement>("#budget-children")!, childrenLabel = document.querySelector<HTMLElement>("#budget-children-label")!, budgetCopy = document.querySelector<HTMLButtonElement>("#budget-copy")!;
+    let records: readonly CategoryRecord[] = [], shownFor: string | undefined;
+    const previousMonth = (month: string) => { const [year, number] = month.split("-").map(Number); return number === 1 ? `${String(year - 1).padStart(4, "0")}-12` : `${String(year).padStart(4, "0")}-${String(number - 1).padStart(2, "0")}`; };
+
+    /** Only a category with something below it needs the choice. New budgets start with everything included. */
+    function showChildrenOption() {
+        const id = budgetCategory.value, existing = [...visibleBudgets.values()].find(budget => budget.categoryId === id);
+        childrenLabel.hidden = !records.some(record => record.parentId === id && !record.archived);
+        // Re-reading the page must not undo a choice made for the same category.
+        if (shownFor !== id) budgetChildren.checked = existing ? existing.includeChildren === true : true;
+        shownFor = id;
+    }
+    budgetCategory.addEventListener("change", showChildrenOption);
+    moneyField(budgetLimit, () => isValidCurrency(currencySelect.value) ? currencySelect.value : undefined);
+
+    function editBudget(budget: Budget) {
+        budgetCategory.value = budget.categoryId; budgetCategory.dispatchEvent(new Event("change"));
+        budgetLimit.value = moneyText(budget.limitMinor, budget.currency, currentLanguage());
+        budgetForm.scrollIntoView({ block: "center" }); budgetLimit.focus({ preventScroll: true }); budgetLimit.select();
+    }
 
     async function refresh() {
         const version = ++refreshVersion;
@@ -188,149 +208,51 @@ async function start() {
             formatMoney(value, currency);
 
         let totalLimit = 0;
-        let totalSpent = 0;
+        const nested = nestedBudgets(budgets, backup.categories), budgeted = new Set<string>();
 
         for (const budget of budgets) {
-            const summary = summarizeBudget(
-                budget,
-                backup.accounts,
-                reportTransactions
-            );
+            const summary = summarizeBudget(budget, backup.accounts, reportTransactions, backup.categories);
+            const inside = nested.has(budget.id), name = catalog.getLabel(budget.categoryId);
+            if (!inside) totalLimit = safeAddMinor(totalLimit, budget.limitMinor);
+            for (const id of budgetCategories(budget, backup.categories)) budgeted.add(id);
 
-            totalLimit = safeAddMinor(
-                totalLimit,
-                budget.limitMinor
-            );
+            // What the sub-categories spent is shown even when the budget leaves it out.
+            const below = budget.includeChildren ? 0 : summarizeBudget({ ...budget, includeChildren: true }, backup.accounts, reportTransactions, backup.categories).spentMinor - summary.spentMinor;
+            const facts: [string, string][] = [[uiText("Hạn mức","Limit"), money(budget.limitMinor)], [uiText("Đã chi","Spent"), `${money(summary.spentMinor)} (${summary.usagePercent.toFixed(1)}%)`]];
+            if (below !== 0) facts.push([uiText("Danh mục con (chưa tính)","Sub-categories (not counted)"), money(below)]);
 
-            totalSpent = safeAddMinor(
-                totalSpent,
-                summary.spentMinor
-            );
+            const remove = async () => {
+                if (writing || !await ask({title:uiText("Xóa ngân sách này?","Delete this budget?"),action:uiText("Xóa ngân sách","Delete budget"),text:uiText("Các giao dịch thu chi vẫn được giữ nguyên.","Your transactions are kept."),details:[[uiText("Danh mục","Category"),name],[uiText("Hạn mức","Limit"),money(budget.limitMinor)]],danger:true})) return;
+                await runBudgetWrite(() => finance.deleteBudget(budget), uiText("Đã xóa ngân sách.","Budget deleted."));
+            };
+            const over = summary.remainingMinor < 0;
+            list.append(recordCard({
+                title: name,
+                about: [budget.includeChildren ? uiText("Gồm danh mục con","Includes sub-categories") : "", inside ? uiText("Nằm trong ngân sách của danh mục lớn","Inside the main category's budget") : ""].filter(Boolean).join(" · ") || undefined,
+                badge: { text: statusLabels[summary.status], tone: summary.status === "normal" ? "good" : summary.status === "warning" ? "warn" : "bad" },
+                main: { label: over ? uiText("Vượt","Over by") : uiText("Còn lại","Left"), value: money(Math.abs(summary.remainingMinor)) },
+                progress: { percent: summary.usagePercent, label: uiText("Mức sử dụng ngân sách","Budget usage"), tone: summary.status === "normal" ? "good" : summary.status === "warning" ? "warn" : "bad" },
+                facts,
+                actions: [
+                    ...(below !== 0 ? [cardButton(uiText("Tính cả danh mục con","Count sub-categories"), () => { if (!writing) void runBudgetWrite(() => finance.saveBudget({ ...budget, includeChildren: true }, budget), uiText("Đã tính cả danh mục con.","Sub-categories are now counted.")); })] : []),
+                    cardButton(uiText("Xem khoản chi","Show spending"), () => { location.href = "./transactions.html?month=" + month + "&category=" + encodeURIComponent(budget.categoryId); }),
+                    cardButton(uiText("Sửa","Edit"), () => { if (!writing) editBudget(budget); }),
+                    cardButton(uiText("Xóa","Delete"), () => void remove(), { tone: "danger" }),
+                ],
+            }));
 
-            const row = list.insertRow();
-
-            const values = [
-                catalog.getLabel(budget.categoryId),
-                money(budget.limitMinor),
-                money(summary.spentMinor),
-                money(summary.remainingMinor),
-                `${summary.usagePercent.toFixed(1)}%`,
-                statusLabels[summary.status],
-            ];
-
-            for (const value of values) {
-                row.insertCell().textContent = value;
-            }
-
-            const progressCell = row.cells[4];
-
-            const progress = document.createElement("div");
-
-            progress.className = "budget-progress";
-
-            progress.setAttribute("role", "progressbar");
-            progress.setAttribute("aria-label", uiText("Mức sử dụng ngân sách","Budget usage"));
-            progress.setAttribute("aria-valuemin", "0");
-            progress.setAttribute("aria-valuemax", "100");
-
-            progress.setAttribute(
-                "aria-valuenow",
-                String(Math.max(0, Math.min(100, summary.usagePercent)))
-            );
-
-            progress.setAttribute(
-                "aria-valuetext",
-                `${summary.usagePercent.toFixed(1)}%`
-            );
-
-            const fill = document.createElement("div");
-
-            fill.className = "budget-progress-fill";
-
-            fill.style.width =
-                `${Math.max(0, Math.min(100, summary.usagePercent))}%`;
-
-            fill.style.backgroundColor =
-                statusColors[summary.status];
-
-            progress.append(fill);
-
-            progressCell.append(progress);
-
-            row.cells[5].className =
-                `budget-${summary.status}`;
-
-            if (summary.remainingMinor < 0) {
-                row.cells[3].classList.add("budget-negative");
-            }
-
-            if (summary.status !== "normal") {
-                const item = document.createElement("li");
-
-                const name =
-                    catalog.getLabel(budget.categoryId);
-
-                item.className = `budget-${summary.status}`;
-
-                switch (summary.status) {
-                    case "warning":
-                        item.textContent =
-                            uiText(`${name}: Đã sử dụng ${summary.usagePercent.toFixed(1)}%. Còn ${money(summary.remainingMinor)}.`, `${name}: ${summary.usagePercent.toFixed(1)}% used. ${money(summary.remainingMinor)} remaining.`);
-                        break;
-
-                    case "reached":
-                        item.textContent =
-                            uiText(`${name}: Đã sử dụng hết ngân sách.`, `${name}: Budget fully used.`);
-                        break;
-
-                    case "exceeded":
-                        item.textContent =
-                            uiText(`${name}: Vượt ngân sách ${money(-summary.remainingMinor)}.`, `${name}: Over budget by ${money(-summary.remainingMinor)}.`);
-                        break;
-                }
-
+            if (summary.status !== "normal" && !inside) {
+                const item = document.createElement("li"); item.className = `budget-${summary.status}`;
+                item.textContent = summary.status === "warning" ? uiText(`${name}: Đã sử dụng ${summary.usagePercent.toFixed(1)}%. Còn ${money(summary.remainingMinor)}.`, `${name}: ${summary.usagePercent.toFixed(1)}% used. ${money(summary.remainingMinor)} remaining.`)
+                    : summary.status === "reached" ? uiText(`${name}: Đã sử dụng hết ngân sách.`, `${name}: Budget fully used.`) : uiText(`${name}: Vượt ngân sách ${money(-summary.remainingMinor)}.`, `${name}: Over budget by ${money(-summary.remainingMinor)}.`);
                 alerts.append(item);
             }
-
-            const actions = row.insertCell();
-
-            const editButton = document.createElement("button");
-
-            editButton.type = "button";
-            editButton.textContent = uiText("Sửa","Edit");
-            editButton.style.color = "var(--accent)";
-
-            editButton.onclick = () => {
-                if (writing) return;
-
-                budgetCategory.value = budget.categoryId;
-                budgetLimit.value = minorToDecimalString(budget.limitMinor, budget.currency);
-
-                budgetLimit.focus();
-            };
-
-            const deleteButton = document.createElement("button");
-
-            deleteButton.type = "button";
-            deleteButton.textContent = uiText("Xóa","Delete");
-            deleteButton.style.color = "var(--negative)";
-            deleteButton.style.marginLeft = "8px";
-
-            deleteButton.onclick = async () => {
-                if (writing) return;
-
-                const confirmed = await ask({title:uiText("Xóa ngân sách này?","Delete this budget?"),action:uiText("Xóa ngân sách","Delete budget"),text:uiText("Các giao dịch thu chi vẫn được giữ nguyên.","Your transactions are kept."),details:[[uiText("Danh mục","Category"),catalog.getLabel(budget.categoryId)],[uiText("Hạn mức","Limit"),money(budget.limitMinor)]],danger:true});
-
-                if (!confirmed) return;
-
-                await runBudgetWrite(
-                    () => finance.deleteBudget(budget),
-                    uiText("Đã xóa ngân sách.","Budget deleted.")
-                );
-            };
-
-            actions.append(editButton, deleteButton);
         }
+
+        const accountIds = new Set(backup.accounts.filter(a => a.currency === currency).map(a => a.id));
+        const expenses = reportTransactions.filter(t => t.kind === "expense" && t.date.slice(0, 7) === month && accountIds.has(t.accountId));
+        // Each expense counts once, however many budgets watch it.
+        const totalSpent = sumMinor(expenses.filter(t => t.categoryId !== undefined && budgeted.has(t.categoryId)).map(t => t.amountMinor));
 
         totals.textContent =
             uiText(`Hạn mức: ${money(totalLimit)} · `, `Limit: ${money(totalLimit)} · `) +
@@ -342,25 +264,7 @@ async function start() {
                 )
             )}`;
 
-        const accountIds = new Set(
-            backup.accounts
-                .filter(a => a.currency === currency)
-                .map(a => a.id)
-        );
-
-        const allExpenses = sumMinor(
-
-            reportTransactions
-                .filter(t =>
-
-                    t.kind === "expense" &&
-
-                    t.date.slice(0, 7) === month &&
-
-                    accountIds.has(t.accountId)
-                )
-                .map(t => t.amountMinor)
-        );
+        const allExpenses = sumMinor(expenses.map(t => t.amountMinor));
 
         const unbudgetedSpent =
             safeSubtractMinor(
@@ -397,19 +301,21 @@ async function start() {
         }
 
         if (budgets.length === 0) {
-            const cell = list.insertRow().insertCell();
-
-            cell.colSpan = 7;
-            cell.textContent = uiText("Chưa thiết lập ngân sách.","No budgets yet.");
+list.append(h("p", { class: "muted", text: uiText("Chưa thiết lập ngân sách.","No budgets yet.") }));
         }
 
-        status.textContent =
-            uiText(`Có ${budgets.length} ngân sách.`, `${budgets.length} budget${budgets.length===1?"":"s"}.`);
+        status.textContent = "";
 
         visibleBudgets = new Map(
             budgets.map(b => [b.id, b])
         );
+        showChildrenOption();
 
+        records = backup.categories; showChildrenOption();
+        const earlier = previousMonth(month), missing = backup.budgets.filter(b => b.month === earlier && b.currency === currency && !budgets.some(item => item.categoryId === b.categoryId) && !catalog.get(b.categoryId, "expense")?.archived);
+        budgetCopy.hidden = missing.length === 0;
+        budgetCopy.textContent = uiText(`Chép ${missing.length} ngân sách từ tháng trước`, `Copy ${missing.length} budget${missing.length === 1 ? "" : "s"} from last month`);
+        budgetCopy.onclick = () => void runBudgetWrite(async () => { for (const b of missing) await finance.saveBudget(createBudget(month, b.currency, b.categoryId, b.limitMinor, b.includeChildren)); }, uiText(`Đã chép ${missing.length} ngân sách. Sửa từng khoản nếu tháng này khác.`, `Copied ${missing.length} budgets. Adjust any that differ this month.`));
         ready = true;
         budgetSave.disabled = writing;
     }
@@ -435,6 +341,7 @@ async function start() {
 
         try {
             await action();
+            shownFor = undefined;
 
             budgetLimit.value = "";
 
@@ -471,7 +378,8 @@ async function start() {
                 monthInput.value,
                 currency,
                 budgetCategory.value,
-                parseMoneyInput(budgetLimit.value, currency)
+                readMoney(budgetLimit.value, currency),
+                !childrenLabel.hidden && budgetChildren.checked
             );
 
             const existing = visibleBudgets.get(budget.id);

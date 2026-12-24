@@ -86,7 +86,8 @@
 .ranked li span{flex:1}
 .assign-groups{display:grid;gap:18px;margin-top:14px}
 .assign-group{display:grid;gap:12px;padding:14px 16px 16px;border:1px solid var(--border);border-radius:var(--radius)}
-.assign-group>label .assign-label{color:var(--ink);font-size:var(--fs-md)}
+.assign-main{display:grid;gap:4px}.assign-all{justify-self:start;margin:0;padding:6px 8px;font-size:var(--fs-sm)}
+.assign-main .assign-label{color:var(--ink);font-size:var(--fs-md)}
 .assign-group .assign-list{margin-top:0;padding-left:14px;border-left:2px solid var(--border)}
 .assign-groups>.assign-list{margin-top:0}
 .assign-label{display:flex;justify-content:space-between;align-items:baseline;gap:10px;overflow-wrap:anywhere}

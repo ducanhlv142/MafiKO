@@ -56,28 +56,39 @@ export const valuesSection: SectionView = context => {
         const linked = (id: string) => repository.journal.values.find(item => item.categoryIds.includes(id))?.value ?? "";
         const progress = h("small", { id: "assign-progress" });
         const count = () => { const done = categories.filter(category => linked(category.id)).length; progress.textContent = say(`Đã gắn ${done}/${categories.length}`, `${done} of ${categories.length} linked`); };
-        const assign = (id: string, label: string) => {
+        const selects = new Map<string, HTMLSelectElement>();
+        /** Links several categories to one value in a single change. */
+        const link = (ids: readonly string[], chosen: string, note: HTMLElement) => {
+            note.textContent = "";
+            queue = queue.then(async () => {
+                const saved = await context.keep(current => setValues(current, current.values.map(item => ({ value: item.value, categoryIds: [...item.categoryIds.filter(other => !ids.includes(other)), ...(item.value === chosen ? ids : [])] }))));
+                for (const id of ids) { const select = selects.get(id); if (select) select.value = linked(id); }
+                if (!saved) return;
+                note.textContent = say("Đã lưu", "Saved"); setTimeout(() => { note.textContent = ""; }, 2500);
+                const next = drawShares(); shares.replaceWith(next); shares = next; count();
+            });
+        };
+        const assign = (id: string, label: string, below: readonly string[] = []) => {
             const select = h("select", { "data-category": id }, new Option(say("Chưa gắn", "Not linked"), ""), ...journal.values.map(item => new Option(name(item.value), item.value)));
-            const note = h("small", { class: "assign-note", role: "status" });
-            select.value = linked(id);
+            const note = h("small", { class: "assign-note", role: "status", "data-quiet": true });
+            select.value = linked(id); selects.set(id, select);
             // Saved in place: the list stays open, in position, ready for the next category.
-            select.onchange = () => {
-                const chosen = select.value; note.textContent = "";
-                queue = queue.then(async () => {
-                    const saved = await context.keep(current => setValues(current, current.values.map(item => ({ value: item.value, categoryIds: [...item.categoryIds.filter(other => other !== id), ...(item.value === chosen ? [id] : [])] }))));
-                    if (!saved) { select.value = linked(id); return; }
-                    note.textContent = say("Đã lưu", "Saved"); setTimeout(() => { note.textContent = ""; }, 2500);
-                    const next = drawShares(); shares.replaceWith(next); shares = next; count();
-                });
+            select.onchange = () => { link([id], select.value, note); showAll(); };
+            const all = h("button", { type: "button", class: "quiet assign-all" });
+            const showAll = () => {
+                const chosen = select.selectedOptions[0]; all.hidden = !below.length || !select.value;
+                all.textContent = say(`Dùng “${chosen?.text}” cho cả ${below.length} danh mục con`, `Use “${chosen?.text}” for all ${below.length} sub-categories`);
             };
-            return h("label", {}, h("span", { class: "assign-label" }, label, note), select);
+            all.onclick = () => link([id, ...below], select.value, note); showAll();
+            const field = h("label", {}, h("span", { class: "assign-label" }, label, note), select);
+            return below.length ? h("div", { class: "assign-main" }, field, all) : field;
         };
         // Sub-categories sit under their main category; those without any follow.
         const arranged = arrangeChoices(categories, new Set(categories.map(category => category.id))), roots = arranged.filter(choice => choice.parentId === undefined);
         const under = (root: string) => { const from = arranged.findIndex(choice => choice.id === root); const rest = arranged.slice(from + 1), end = rest.findIndex(choice => choice.depth === 0); return end < 0 ? rest : rest.slice(0, end); };
         const groups = roots.filter(root => under(root.id).length), single = roots.filter(root => !under(root.id).length);
         const list = h("div", { class: "assign-groups" },
-            ...groups.map(root => h("div", { class: "assign-group", role: "group", "aria-label": root.name }, assign(root.id, root.name), h("div", { class: "assign-list" }, ...under(root.id).map(choice => assign(choice.id, choice.path.slice(root.path.length + 3)))))),
+            ...groups.map(root => h("div", { class: "assign-group", role: "group", "aria-label": root.name }, assign(root.id, root.name, under(root.id).map(choice => choice.id)), h("div", { class: "assign-list" }, ...under(root.id).map(choice => assign(choice.id, choice.path.slice(root.path.length + 3)))))),
             single.length > 0 && h("div", { class: "assign-list" }, ...single.map(root => assign(root.id, root.name))));
         count();
         blocks.push(h("details", { class: "mind-block", id: "value-assign" }, h("summary", {}, say("Gắn danh mục chi với giá trị", "Link expense categories to values"), progress), h("p", { class: "muted", text: say("Mỗi danh mục gắn với một giá trị để không cộng trùng.", "Each category links to one value so nothing is counted twice.") }), list));
