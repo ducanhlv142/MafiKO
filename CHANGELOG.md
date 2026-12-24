@@ -20,6 +20,13 @@ No change to finance calculations, database versions, backup formats, sync, auth
 
 ### Changed
 
+- Transactions: one entry card for expense, income and transfer; history of all wallets grouped by day, in pages, with filters and totals; editing in one dialog, including moving a record to another wallet; undo after saving or deleting; links open the list already filtered.
+- Amount fields group digits while typing and understand `45k`, `1tr5`, `1.500.000`. Input that could mean two amounts is still refused.
+- Budgets can include sub-categories. This is an option on each budget: earlier budgets keep their results. Last month's budgets can be copied in one step.
+- A recurring bill can be posted with a different amount for that occurrence only. A posted record without a note carries the schedule's name.
+- Loans, savings, budgets, goals and schedules are shown as cards that fit any width. Goals can be topped up without working out the new total.
+- The change log says what changed in plain words; raw data stays one click away.
+- Results written off screen appear briefly at the bottom of the page.
 - MafiKO Mind saves category links in place: the list stays open and in position, sub-categories sit under their main category, and confirmations fade out.
 - Category pickers show main categories first and open sub-categories on demand, with search that ignores accents. The category list folds the same way and its buttons are no longer cut off.
 - Every yes/no question uses MafiKO's own dialog: it names the record and amount, says what can be undone, and gives focus to the safe choice before anything destructive.

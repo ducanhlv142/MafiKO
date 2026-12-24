@@ -118,6 +118,8 @@ try{
     await js("document.querySelector('#value-assign').open=true");
     await js("(()=>{const label=[...document.querySelectorAll('.assign-list label')].find(l=>l.textContent.startsWith('Ăn uống'));const s=label.querySelector('select');s.value='family';s.dispatchEvent(new Event('change'));})()");await until(()=>js("!!document.querySelector('[data-category=food]').closest('label').querySelector('.assign-note').textContent"),"Link was not saved");
     assert.match(await text("#value-shares"),/Gia đình.*%/);
+    // A main category can hand its value to everything below it in one step.
+    if(await js("!!document.querySelector('.assign-all:not([hidden])')")){await js("document.querySelector('.assign-all:not([hidden])').click()");await until(()=>js("(()=>{const g=document.querySelector('.assign-group');const v=[...g.querySelectorAll('select')].map(s=>s.value);return v.every(x=>x&&x===v[0]);})()"),"The whole group was not linked");}
     // Linking many categories in a row: the list stays open and in place, and nothing already linked is lost.
     const linkValue=(id,value)=>js(`(()=>{const s=document.querySelector('[data-category="${id}"]');s.focus({preventScroll:true});s.value=${JSON.stringify(value)};s.dispatchEvent(new Event('change'));})()`);
     await fill("#independence-form [name=meaning]","Bản nháp chưa lưu");await js("document.querySelector('[data-category=housing]').scrollIntoView({block:'center'})");await delay(100);
@@ -199,9 +201,11 @@ try{
     await until(()=>js("!document.querySelector('#closed-wallets').hidden&&document.querySelector('#closed-wallets').textContent.includes('Ví bị khóa thử')"),"Wallet not closed");
     await manage("Ví tạo nhầm");await js("document.querySelector('#wallet-delete').click()");await until(()=>js("document.querySelector('#ask-dialog')?.open"),"No delete question");await js("document.querySelector('#ask-dialog .ask-yes').click()");
     await until(()=>js("!document.body.textContent.includes('Ví tạo nhầm')"),"Wallet not deleted");await js("document.querySelector('#closed-wallets').open=true");await delay(200);await shot("wallets-closed",true);
-    await go(origin+"/transactions.html");await until(()=>js("!document.querySelector('#save').disabled&&[...document.querySelector('#account').options].some(o=>o.value==='locked')"),"Wallet list not loaded");await js("(()=>{window.askManually=true;const s=document.querySelector('#account');s.value='locked';s.dispatchEvent(new Event('change'));})()");
-    await until(()=>js("!document.querySelector('#wallet-locked').hidden&&document.querySelector('#save').disabled&&document.querySelector('#history').textContent.includes('Ví bị khóa thử')"),"Closed wallet is not view only");
-    await js("document.querySelector('#history button.danger, #history [data-action=delete]')?.click()??[...document.querySelectorAll('#history button')].find(b=>/Xóa|Delete/.test(b.textContent)).click()");await until(()=>js("document.querySelector('#ask-dialog')?.open"),"No transaction question");await delay(350);await shot("ask-transaction");
+    // A closed wallet takes no new records, but its history stays readable.
+    await go(origin+"/transactions.html?wallet=locked");await js("window.askManually=true");await until(()=>js("document.querySelector('#history-wallet').value==='locked'&&document.querySelectorAll('#history li').length===1"),"Closed wallet history missing");
+    assert.equal(await js("[...document.querySelector('#account').options].find(o=>o.value==='locked').disabled&&document.querySelector('#account').value!=='locked'"),true);
+    await js("document.querySelector('#history .ledger-open').click()");await until(()=>js("document.querySelector('#edit-dialog').open"),"Record did not open");
+    await js("document.querySelector('#edit-delete').click()");await until(()=>js("document.querySelector('#ask-dialog')?.open"),"No transaction question");await delay(350);await shot("ask-transaction");
     for(const width of [320,390]){await viewport(width,844,true);await delay(400);assert.ok(await js("(()=>{const b=document.querySelector('#ask-dialog').getBoundingClientRect();return b.left>=0&&b.right<=innerWidth&&b.bottom<=innerHeight+1&&[...document.querySelectorAll('.ask-actions button')].every(x=>x.getBoundingClientRect().height>=44&&x.scrollWidth<=x.clientWidth);})()"),"Question does not fit "+width);await shot("ask-mobile-"+width);}
     await js("document.querySelector('.ask-no').click()");await go(origin+"/account-demo.html");await js("window.askManually=true");await manage("Ví bị khóa thử").catch(()=>{});await shot("wallet-manage-mobile");await js("document.querySelector('#wallet-dialog')?.close()");await viewport(1440,1000);
     console.log("Dialog and wallet PASS: safe default, Escape means no, freeze, loss, close, delete, view-only history.");
@@ -234,12 +238,51 @@ try{
     assert.ok(await js("(()=>{const b=document.querySelector('#category-dialog').getBoundingClientRect();return b.left>=0&&b.right<=innerWidth&&b.bottom<=innerHeight+1&&[...document.querySelectorAll('.category-row')].every(r=>r.getBoundingClientRect().height>=44);})()"),"Tree does not fit a phone");
     await js(row("Ăn uống")+".click()");await js(row("Chọn “Ăn uống”")+".click()");assert.equal(await js("document.querySelector('#entry-category').value"),"food");await viewport(1440,1000);
     // The destructive button stays readable while the pointer is on it.
-    await js("[...document.querySelectorAll('#history button')].find(b=>/Xóa|Delete/.test(b.textContent)).click()");await until(()=>js("document.querySelector('#ask-dialog')?.open"),"No question");await delay(300);
+    await js("document.querySelector('#history .ledger-open[data-id]').click();document.querySelector('#edit-delete').click()");await until(()=>js("document.querySelector('#ask-dialog')?.open"),"No question");await delay(300);
     const normal=await js("getComputedStyle(document.querySelector('.ask-yes')).color");await mouse("document.querySelector('.ask-yes')",false);await delay(300);
     assert.equal(await js("getComputedStyle(document.querySelector('.ask-yes')).color"),normal);assert.notEqual(await js("getComputedStyle(document.querySelector('.ask-yes')).backgroundColor"),await js("getComputedStyle(document.querySelector('.ask-no')).backgroundColor"));
     assert.ok(await js("(()=>{const c=document.createElement('canvas').getContext('2d'),l=v=>{c.fillStyle=v;c.fillRect(0,0,1,1);const [r,g,b]=[...c.getImageData(0,0,1,1).data].map(x=>(x/=255)<=.03928?x/12.92:((x+.055)/1.055)**2.4);return .2126*r+.7152*g+.0722*b;},s=getComputedStyle(document.querySelector('.ask-yes')),a=l(s.color),b=l(s.backgroundColor);return (Math.max(a,b)+.05)/(Math.min(a,b)+.05)>=4.5;})()"),"Hovered delete button is hard to read");
-    await js("document.querySelector('.ask-no').click()");
+    await js("document.querySelector('.ask-no').click()");await until(()=>js("!document.querySelector('#ask-dialog')"),"Question stayed");await js("document.querySelector('#edit-dialog').close()");
     console.log("Category tree PASS: closed first, opens on click, keyboard, search without accents, phone sheet, actions never cut off.");
+
+    // ---- Everyday entry: short amounts, suggestions, undo, filters, one-step fixes ----
+    const entry=(name)=>`document.querySelector('#entry [name=${name}]')`,status=()=>js("document.querySelector('#status').textContent"),ready=()=>until(()=>js("!document.querySelector('#save').disabled&&document.querySelectorAll('#history li').length>0"),"Ledger not ready");
+    const type=async(expression,value)=>js(`(()=>{const e=${expression};e.focus();e.value=${JSON.stringify(value)};e.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertText'}));})()`);
+    await go(origin+"/transactions.html#entry");await ready();await js("window.askManually=true");
+    assert.equal(await js("document.activeElement.name"),"amount","The add button must land in the amount");
+    const balance=()=>js("Number(document.querySelector('#balance').textContent.replace(/[^\\d-]/g,''))"),before=await balance(),count=()=>js("Number(/\\d+/.exec(document.querySelector('#history-filter-status').textContent)[0])"),records=await count(),settles=(read,expected,message)=>until(async()=>(await read())===expected,message);
+    await cdp("Input.insertText",{text:"1234567"});assert.equal(await js(entry("amount")+".value"),"1.234.567","Digits are grouped while typing");
+    await type(entry("amount"),"45");assert.deepEqual(await js("[...document.querySelectorAll('#entry .money-offers button')].map(b=>b.textContent.replace(/\\D/g,''))"),["45000","450000","4500000"]);
+    await mouse("document.querySelector('#entry .money-offers button')");assert.equal(await js(entry("amount")+".value"),"45.000");
+    await type(entry("note"),"tien nha");await js(entry("note")+".dispatchEvent(new Event('change'))");assert.equal(await js("document.querySelector('#entry-category').value"),"housing","A known note brings its category");
+    await js("document.querySelector('#entry-often button').click()");assert.notEqual(await js("document.querySelector('#entry-category').value"),"");
+    await js("document.querySelector('#date-shortcuts button:last-child').click();document.querySelector('#save').click()");await until(async()=>(await status()).includes("45.000"),"Record not saved");
+    await settles(balance,before-45000,"Balance did not follow the record");assert.equal(await js("document.querySelector('#date-shortcuts button:last-child').getAttribute('aria-pressed')"),"true","The chosen day stays for the next record");
+    await js("document.querySelector('#undo').click()");await until(async()=>(await status()).includes("Đã bỏ"),"Undo failed");await settles(balance,before,"Undo left the balance changed");await settles(count,records,"Undo left the record");
+    // No note is needed; the category names the record.
+    await type(entry("amount"),"1tr567");await js("(()=>{const c=document.querySelector('#entry-category');c.value='transport';c.dispatchEvent(new Event('change'));document.querySelector('#save').click();})()");await until(async()=>(await status()).includes("1.567.000"),"Shorthand not saved");
+    await js("document.querySelector('#history-search').value='1.567.000';document.querySelector('#history-search').dispatchEvent(new Event('input'))");await settles(count,1,"Saved record not found by amount");
+    // Fix it in one dialog: other wallet, other amount; then delete and take that back.
+    await js("document.querySelector('#history .ledger-open').click()");await js("(()=>{const f=document.querySelector('#edit-form');f.elements.amount.value='1.678.000';f.elements.accountId.value='cash';document.querySelector('#edit-save').click();})()");await until(async()=>(await status()).includes("Đã cập nhật"),"Edit failed");
+    await settles(balance,before,"The money must move to the other wallet");
+    await js("document.querySelector('#history-clear').click();document.querySelector('#history-search').value='1.678.000';document.querySelector('#history-search').dispatchEvent(new Event('input'))");await until(async()=>/Tiền mặt/.test(await text("#history li")),"Wallet not changed");
+    await js("document.querySelector('#history .ledger-open').click();document.querySelector('#edit-delete').click()");await until(()=>js("!!document.querySelector('.ask-yes')"),"No question");await js("document.querySelector('.ask-yes').click()");await until(async()=>(await status()).includes("Đã xóa"),"Delete failed");await settles(count,0,"Deleted record still listed");
+    await viewport(390,844,true);await js("scrollTo(0,document.body.scrollHeight)");await js("document.querySelector('#undo').click()");await until(async()=>(await status()).includes("khôi phục"),"Restore failed");await until(()=>js("document.querySelector('#toast')?.textContent.includes('khôi phục')"),"Result off screen must float");await settles(count,1,"Record not restored");
+    await shot("ledger-mobile");await viewport(1440,1000);
+    // Long ledgers arrive in pages and a filter covers a whole main category.
+    await js("document.querySelector('#history-clear').click()");await until(()=>js("document.querySelector('#history-clear').hidden"),"Filters stayed");assert.ok(await js("document.querySelectorAll('#history li').length<=60"));
+    await js("(()=>{const c=document.querySelector('#history-category');c.value='food';c.dispatchEvent(new Event('change'));})()");assert.match(await text("#history-totals"),/Chi/);await shot("ledger-desktop");
+    // Budgets: sub-categories on request, last month's limits in one step.
+    await go(origin+"/budgets.html");await until(()=>js("document.querySelectorAll('#budget-list .record-card').length>0"),"No budgets");const shown=await js("document.querySelectorAll('#budget-list .record-card').length");
+    await js("(()=>{const m=document.querySelector('#budget-month'),d=new Date(m.value+'-15T00:00:00Z');d.setUTCMonth(d.getUTCMonth()+1);m.value=d.toISOString().slice(0,7);m.dispatchEvent(new Event('change'));})()");await until(()=>js("!document.querySelector('#budget-copy').hidden"),"Copy not offered");await js("document.querySelector('#budget-copy').click()");
+    await until(()=>js("document.querySelectorAll('#budget-list .record-card').length==="+shown),"Budgets not copied");assert.equal(await js("document.querySelector('#budget-copy').hidden"),true);
+    // A bill that costs something else this time.
+    await go(origin+"/recurring.html");await js("window.askManually=true");await until(()=>js("!!document.querySelector('#due .card-primary')"),"Nothing due");await js("document.querySelector('#due .card-primary').click()");await until(()=>js("!!document.querySelector('.ask-field input')"),"No amount asked");
+    await js("document.querySelector('.ask-field input').value='x';document.querySelector('.ask-yes').click()");assert.ok((await text(".ask-wrong")).length>0,"A wrong amount must be explained");await js("document.querySelector('.ask-field input').value='301k';document.querySelector('.ask-yes').click()");await until(async()=>(await status()).includes("301.000"),"Occurrence not posted");
+    await go(origin+"/goals.html");await js("window.askManually=true");await until(()=>js("!!document.querySelector('#goals .card-primary')"),"No goal to add to");await js("document.querySelector('#goals .card-primary').click()");await until(()=>js("!!document.querySelector('.ask-field input')"),"No amount asked");await js("document.querySelector('.ask-field input').value='250k';document.querySelector('.ask-yes').click()");await until(async()=>(await status()).includes("250.000"),"Goal not updated");
+    // The change log reads like sentences, never like raw data.
+    await go(origin+"/history.html");await until(()=>js("document.querySelectorAll('#history-audit .history-list>li').length>0"),"No history");const log=await js("document.querySelector('#history-audit').innerText");assert.match(log,/Tài khoản lương → Tiền mặt|Tài khoản lương\s*→\s*Tiền mặt/);assert.ok(!/undefined|NaN|categoryId|amountMinor/.test(log));await shot("history-readable");
+    console.log("Everyday PASS: short amounts, suggestions, undo, wallet change, filters, budget copy, varying bill, goal top-up, readable history.");
 
     // ---- One lost module request recovers by itself; a persistent one is reported ----
     await cdp("Network.setCacheDisabled",{cacheDisabled:true});await cdp("Network.setBypassServiceWorker",{bypass:true});

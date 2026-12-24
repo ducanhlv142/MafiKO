@@ -81,6 +81,11 @@ export function formatBusinessDate(date: string, language: Language = currentLan
         dateStyle: "medium", timeZone: "UTC",
     }).format(new Date(date + "T00:00:00.000Z"));
 }
+/** Short calendar date for lists: 24/12/2026, or 24 Dec 2026 in English where day and month could be swapped. */
+export function displayDate(date: string, language: Language = currentLanguage()): string {
+    if (!isISODate(date)) return date;
+    return new Intl.DateTimeFormat(language === "en" ? "en-GB" : "vi-VN", { day: "2-digit", month: language === "en" ? "short" : "2-digit", year: "numeric", timeZone: "UTC" }).format(new Date(date + "T00:00:00.000Z"));
+}
 export function formatSystemTime(timestamp: string, timeZone: string, language: Language = currentLanguage()): string {
     const date = new Date(timestamp);
     if (!Number.isFinite(date.getTime())) throw new DomainError("INVALID_DATE");

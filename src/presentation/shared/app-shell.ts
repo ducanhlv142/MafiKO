@@ -7,6 +7,7 @@ import type { NavEntry } from "./navigation";
 import { mountAppearance } from "./appearance.js";
 import { mountAccountMenu } from "../account/account-menu.js";
 import { mountCalmMode } from "./calm-mode.js";
+import { mountToast } from "./toast.js";
 import { uiIcon } from "./ui-icons.js";
 
 const lang=currentLanguage(),english=lang==="en";
@@ -131,6 +132,7 @@ if(nav&&header&&page){
     page.querySelectorAll<HTMLFormElement>(".legacy-form").forEach(form=>form.classList.add("form-surface"));
     const skip=document.querySelector<HTMLElement>(".skip-link");if(skip)skip.textContent=say("Đến nội dung chính","Skip to content");
     page.tabIndex=-1;
+    mountToast(page);
 }
 document.documentElement.lang=lang;
 for(const node of document.querySelectorAll<HTMLElement>("[data-i18n]")){

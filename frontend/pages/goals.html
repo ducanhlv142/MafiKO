@@ -8,7 +8,7 @@
 
 <main id="page-content">
 <section id="boot-status" class="boot-notice" role="status"><strong>Đang khởi động MafiKO…</strong><p>Nếu thông báo này không biến mất, hãy chạy <code>npm run build</code> hoặc <code>npm start</code> trong thư mục dự án rồi tải lại trang. Không cần xóa dữ liệu trình duyệt.</p></section><h1>Mục tiêu tài chính</h1><p class="workspace-intro">Quỹ khẩn cấp, mua nhà, xe, du lịch hoặc bất kỳ mục tiêu nào. Theo dõi riêng, không làm tăng tổng tài sản.</p><p id="status" role="status"></p><button type="button" id="refresh">Tải lại</button>
-<div class="workspace-columns planning-workspace"><section class="workspace-panel"><form id="goal-form"><fieldset id="fields" disabled><legend id="form-title">Tạo mục tiêu</legend><div class="fields">
+<div class="workspace-columns planning-workspace"><section class="workspace-panel"><h2>Danh sách mục tiêu</h2><label>Trạng thái <select id="filter"><option value="all">Tất cả</option><option value="active">Đang thực hiện</option><option value="completed">Đạt mục tiêu</option><option value="overdue">Quá hạn</option></select></label><p id="summary"></p><div id="goals" class="record-cards"></div></section><section class="workspace-panel"><form id="goal-form"><fieldset id="fields" disabled><legend id="form-title">Tạo mục tiêu</legend><div class="fields">
 <label>Tên mục tiêu<input name="name" required maxlength="100" placeholder="Quỹ khẩn cấp"></label>
 <label>Nguồn tích lũy<select name="sourceKind"><option value="manual">Theo dõi thủ công</option><option value="account">Số dư tài khoản</option><option value="savings">Số dư sổ tiết kiệm</option></select></label>
 <label id="source-label" hidden>Nguồn liên kết<select name="sourceId"></select></label>
@@ -17,7 +17,7 @@
 <label id="manual-label">Đã tích lũy<input name="saved" inputmode="decimal" value="0" required autocomplete="off"></label>
 <label>Hạn hoàn thành<input name="deadline" type="date"></label><label>Ghi chú<input name="note" maxlength="300"></label></div>
 <p><small>Mục tiêu thủ công không chuyển tiền. Mục tiêu liên kết phản ánh toàn bộ số dư dương hiện tại; một nguồn chỉ liên kết một mục tiêu.</small></p><div class="actions"><button type="submit">Lưu mục tiêu</button><button type="button" id="cancel">Hủy chỉnh sửa</button></div></fieldset></form>
-</section><section class="workspace-panel"><h2>Danh sách mục tiêu</h2><label>Trạng thái <select id="filter"><option value="all">Tất cả</option><option value="active">Đang thực hiện</option><option value="completed">Đạt mục tiêu</option><option value="overdue">Quá hạn</option></select></label><p id="summary"></p><div id="goals" class="cards"></div></section></div></main>
+</section></div></main>
 <footer class="kuvko-footer" aria-label="by KUVKO">
   <img class="kuvko-symbol kuvko-symbol-light" src="/assets/brand/svg/kuvko-symbol-small-color.svg" width="24" height="21" alt="">
   <img class="kuvko-symbol kuvko-symbol-dark" src="/assets/brand/svg/kuvko-symbol-small-on-dark.svg" width="24" height="21" alt="">

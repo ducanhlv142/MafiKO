@@ -14,6 +14,23 @@ Khung **Cần bạn để ý** gồm khoản quá hạn, sắp đến hạn tron
 
 Bấm **Tùy chỉnh** để kéo thả, đổi vị trí hoặc ẩn từng mục. Trên biểu đồ, rê chuột, chạm, hoặc dùng phím mũi tên để đọc từng tháng.
 
+## Ghi thu chi
+
+- Bấm **+ Giao dịch** ở bất kỳ trang nào, con trỏ nằm sẵn ở ô số tiền.
+- Số tiền gõ kiểu nào cũng được: `45000`, `45.000`, `45k`, `1tr5`, `2 triệu`. Gõ `45` thì có sẵn nút 45.000, 450.000, 4.500.000.
+- Nội dung không bắt buộc. Gõ lại nội dung cũ thì danh mục tự điền theo lần ghi trước. Danh mục hay dùng nằm ngay dưới ô chọn.
+- Lưu xong, ví, loại và ngày vẫn giữ nguyên để ghi tiếp. Bấm nhầm thì có **Hoàn tác**.
+- Bấm vào một dòng trong lịch sử để sửa, đổi sang ví khác, ghi lại cho hôm nay, hoàn tiền, chia danh mục hoặc xóa.
+- Lịch sử gộp theo ngày, lọc được theo ví, loại, danh mục (gồm cả danh mục con), tháng và từ khóa. Khi lọc có tổng thu, tổng chi.
+
+## Ngân sách
+
+Ngân sách của danh mục lớn có thể **tính cả danh mục con**. Ngân sách tạo mới bật sẵn; ngân sách cũ giữ nguyên cách tính, thẻ sẽ cho biết danh mục con đã chi bao nhiêu và có nút bật. Sang tháng mới, bấm **Chép ngân sách từ tháng trước**.
+
+## Thu chi định kỳ
+
+Khi ghi một kỳ, có thể sửa số tiền của riêng kỳ đó, ví dụ tiền điện. Các kỳ sau không đổi.
+
 ## Ví và tài khoản
 
 Mở **Tài khoản**, bấm **Quản lý** trên ví cần sửa.

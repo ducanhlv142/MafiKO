@@ -1,4 +1,5 @@
 import type { CategoryRecord } from "../../domain/finance/category-catalog";
+import { safeAddMinor } from "../../domain/finance/money.js";
 
 export interface CategoryChoice { id: string; name: string; path: string; depth: number; archived: boolean; parentId?: string }
 /** One line of the picker. A group opens its children; "whole" chooses the group itself. */
@@ -40,6 +41,21 @@ export function visibleChoices(choices: readonly CategoryChoice[], expanded: Rea
         if (group && expanded.has(choice.id)) rows.push({ choice, level: choice.depth + 1, whole: true });
     }
     return rows;
+}
+export interface CategoryGroup { id: string | undefined; name: string | undefined; totalMinor: number; parts: { id: string; name: string; amountMinor: number }[] }
+/** Adds amounts up under their main category. "parts" stays empty when the main category is all there is. */
+export function categoryGroups(amounts: readonly { categoryId?: string; amountMinor: number }[], records: readonly CategoryRecord[]): CategoryGroup[] {
+    const byId = new Map(records.map(record => [record.id, record])), groups = new Map<string | undefined, CategoryGroup>();
+    for (const { categoryId, amountMinor } of amounts) {
+        let root = categoryId; const path: string[] = [];
+        for (let step = 0; root !== undefined && step < records.length; step++) { const record = byId.get(root); path.unshift(record?.name ?? root); if (record?.parentId === undefined) break; root = record.parentId; }
+        const group = groups.get(root) ?? { id: root, name: root === undefined ? undefined : byId.get(root)?.name ?? root, totalMinor: 0, parts: [] };
+        group.totalMinor = safeAddMinor(group.totalMinor, amountMinor);
+        if (categoryId !== undefined) group.parts.push({ id: categoryId, name: categoryId === root ? path[0] : path.slice(1).join(" / "), amountMinor });
+        groups.set(root, group);
+    }
+    for (const group of groups.values()) { group.parts.sort((a, b) => b.amountMinor - a.amountMinor); if (group.parts.every(part => part.id === group.id)) group.parts = []; }
+    return [...groups.values()].sort((a, b) => b.totalMinor - a.totalMinor || (a.name ?? "").localeCompare(b.name ?? "", "vi"));
 }
 const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/gi, "d").toLowerCase();
 /** Matches with or without Vietnamese accents. Names that match come before parents that match. */

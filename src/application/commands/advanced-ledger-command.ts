@@ -9,7 +9,7 @@ import type {FinancialGoal} from "../../domain/finance/goal";
 import type {RecurringRule} from "../../domain/finance/recurring";
 import type {CategoryRecord} from "../../domain/finance/category-catalog";
 import {stampCreatedRecord,stampUpdatedRecord} from "../../domain/finance/record-metadata.js";
-import {createBudget} from "../../domain/finance/budget.js";
+import {budgetId,createBudget} from "../../domain/finance/budget.js";
 import {isValidCurrency} from "../../domain/finance/currency.js";
 import {isISODate} from "../../domain/finance/validation.js";
 import {createCategoryCatalog,assertCategoryReference,assertValidCategoryCatalog,isProtectedCategory} from "../../domain/finance/category-catalog.js";
@@ -156,7 +156,7 @@ export function applyAdvancedCommand(next:FinanceBackup,input:unknown,clock:Cloc
         }
         case "transfer.delete":remove("transfers",next.transfers,str("id"));break;
         case "budget.save":{
-            const record=createBudget(str("month"),currency(),str("categoryId"),num("limitMinor"));
+            const record=createBudget(str("month"),currency(),str("categoryId"),num("limitMinor"),next.budgets.some(b=>b.id===budgetId(str("month"),currency(),str("categoryId"))&&b.includeChildren));
             const before=next.budgets.find(b=>b.id===record.id);
             assertCategoryReference(catalog(),record.categoryId,"expense",!!before);
             save("budgets",next.budgets,record,before);break;

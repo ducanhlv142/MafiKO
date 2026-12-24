@@ -27,7 +27,10 @@ export type TransactionChanges = Pick<
     "date" |
     "note" |
     "categoryId"
->;
+> & {
+    /** Moves the record to another wallet of the same currency. */
+    accountId?: string;
+};
 
 export type TransferChanges = Pick<
     Transfer,

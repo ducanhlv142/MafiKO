@@ -23,18 +23,31 @@
 
     
 
-    <h1>Quản lý ngân sách</h1><p class="workspace-intro">Đặt giới hạn chi tiêu và theo dõi mức sử dụng từng danh mục.</p><div class="workspace-columns"><section class="workspace-panel">
-
-    <p>
-        <label>Tháng
+    <h1>Quản lý ngân sách</h1><p class="workspace-intro">Đặt giới hạn chi tiêu và theo dõi mức sử dụng từng danh mục.</p><section class="workspace-panel budget-scope"><label>Tháng
             <input id="budget-month" type="month" required>
         </label>
 
         <label>Tiền tệ
             <select id="budget-currency" required></select>
-        </label>
-    </p>
-    <h2>Thiết lập ngân sách</h2>
+        </label></section>
+<section class="workspace-panel"><div class="workspace-heading"><h2>Ngân sách theo danh mục</h2><button id="budget-copy" type="button" hidden></button></div>
+
+    <div id="budget-list" class="record-cards"></div>
+
+    <p id="budget-status" role="status"></p></section>
+<div class="workspace-columns"><section class="workspace-panel"><h2>Tổng quan ngân sách</h2>
+
+    <p id="budget-totals"></p>
+
+    <p id="budget-spending"></p>
+
+    <h3>Cảnh báo ngân sách</h3>
+
+    <ul id="budget-alerts"></ul>
+
+    </section><section class="workspace-panel">
+
+<h2>Thiết lập ngân sách</h2>
 
     <form id="budget-form" class="legacy-form">
         <p>
@@ -49,42 +62,14 @@
             </label>
         </p>
 
+        <label id="budget-children-label" class="check-line" hidden><input id="budget-children" type="checkbox" checked> <span>Tính cả danh mục con</span></label>
+
         <button id="budget-save" type="submit" disabled>
             Lưu ngân sách
         </button>
     </form>
 
-    </section><section class="workspace-panel"><h2>Tổng quan ngân sách</h2>
-
-    <p id="budget-totals"></p>
-
-    <p id="budget-spending"></p>
-
-    <h3>Cảnh báo ngân sách</h3>
-
-    <ul id="budget-alerts"></ul>
-
-    </section></div><section class="workspace-panel"><h2>Ngân sách theo danh mục</h2>
-
-    <table>
-        <thead>
-            <tr>
-                <th>Danh mục</th>
-                <th>Hạn mức</th>
-                <th>Đã chi</th>
-                <th>Còn lại</th>
-                <th>Sử dụng</th>
-                <th>Trạng thái</th>
-                <th>Thao tác</th>
-            </tr>
-        </thead>
-
-        <tbody id="budget-list"></tbody>
-    </table>
-
-    <p id="budget-status" role="status"></p></section>
-
-    
+    </section></div>
 </main>
 <footer class="kuvko-footer" aria-label="by KUVKO">
   <img class="kuvko-symbol kuvko-symbol-light" src="/assets/brand/svg/kuvko-symbol-small-color.svg" width="24" height="21" alt="">

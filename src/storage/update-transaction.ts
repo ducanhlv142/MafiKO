@@ -1,3 +1,4 @@
+import { isUsable } from "../domain/finance/account-lifecycle.js";
 import { HISTORY_STORE, addWithHistory, updateWithHistory, deleteWithHistory } from "./record-history.js";
 import { stampUpdatedRecord, sameRecordState } from "../domain/finance/record-metadata.js";
 import type { Transaction } from
@@ -59,7 +60,9 @@ export function updateTransaction(
 
         const accountRequest =
             tx.objectStore("accounts")
-                .get(expected.accountId);
+                .get(changes.accountId ?? expected.accountId);
+
+        const originalRequest = tx.objectStore("accounts").get(expected.accountId);
 
         let failure: unknown;
 
@@ -76,7 +79,7 @@ export function updateTransaction(
             );
         };
 
-        accountRequest.onsuccess = () => {
+        originalRequest.onsuccess = () => {
 
             try {
 
@@ -115,9 +118,22 @@ export function updateTransaction(
                     (allEntries.result as Transaction[]).some(t => t.refundOfId === entry.id))
                     throw new DomainError("INVALID_TRANSACTION", "Giao dịch có hoàn tiền/chia danh mục. Hãy xử lý ở trang Điều chỉnh.");
 
+                if (account.id !== entry.accountId) {
+
+                    const original: Account | undefined = originalRequest.result;
+
+                    if (!original) throw new DomainError("ACCOUNT_NOT_FOUND");
+
+                    if (account.currency !== original.currency) throw new DomainError("CURRENCY_MISMATCH");
+
+                    if (!isUsable(account)) throw new DomainError("ACCOUNT_LOCKED");
+                }
+
                 const next: Transaction = {
 
                     ...entry,
+
+                    accountId: account.id,
 
                     kind: changes.kind,
 

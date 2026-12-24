@@ -54,7 +54,7 @@ export function inspectFinanceIntegrity(backup: FinanceBackup): IntegrityReport 
         overview = buildFinanceOverview(validated);
     } catch (error) { fail("ledger", error); return report; }
     try {
-        for (const budget of validated.budgets) summarizeBudget(budget, validated.accounts, overview.reportTransactions);
+        for (const budget of validated.budgets) summarizeBudget(budget, validated.accounts, overview.reportTransactions, validated.categories);
         const periods = new Set(overview.reportTransactions.map(t => JSON.stringify([t.accountId, t.date.slice(0, 7)])));
         for (const period of periods) {
             const [accountId, month] = JSON.parse(period) as [string, string];

@@ -12,7 +12,9 @@
 <section id="boot-status" class="boot-notice" role="status"><strong>Đang khởi động MafiKO…</strong><p>Nếu thông báo này không biến mất, hãy chạy <code>npm run build</code> hoặc <code>npm start</code> trong thư mục dự án rồi tải lại trang. Không cần xóa dữ liệu trình duyệt.</p></section>
 <h1>Quản lý tiết kiệm</h1><p class="workspace-intro">Ghi nhận số tiền thực tế. Lãi dự báo chỉ để tham khảo, không tự hạch toán.</p>
 <p id="status" role="status"></p><button id="refresh" type="button">Tải lại</button>
-<form id="plan-form"><fieldset id="plan-fields" disabled><legend id="plan-title">Mở sổ tiết kiệm</legend>
+
+<section class="workspace-panel"><h2>Danh sách sổ</h2><div id="totals"></div><div id="plans" class="record-cards"></div>
+</section><details id="plan-new" class="workspace-panel form-panel"><summary id="plan-summary">Mở sổ tiết kiệm mới</summary><form id="plan-form"><fieldset id="plan-fields" disabled><legend id="plan-title">Mở sổ tiết kiệm</legend>
 <div class="grid">
 <label>Tên sổ<input name="name" required maxlength="100"></label>
 <label>Tài khoản nguồn<select name="account" required></select></label>
@@ -24,15 +26,14 @@
 <label>Phương thức<select name="method"><option value="simple">Lãi đơn</option><option value="monthlyCompound">Lãi kép theo tháng</option></select></label>
 <label>Ghi chú<input name="note" maxlength="200"></label></div>
 <div class="actions"><button type="submit">Lưu sổ</button><button type="button" id="cancel-plan">Hủy chỉnh sửa</button></div>
-</fieldset></form>
-<section class="workspace-panel"><h2>Danh sách sổ</h2><div id="totals"></div><div class="scroll"><table><thead><tr><th>Tên sổ</th><th>Loại</th><th>Số dư</th><th>Lãi đã nhận / nhập gốc</th><th>Đáo hạn</th><th>Thao tác</th></tr></thead><tbody id="plans"></tbody></table></div>
-</section><section id="detail" class="workspace-panel savings-detail" hidden><h2 id="detail-title"></h2><p id="saving-summary"></p>
+</fieldset></form></details>
+<section id="detail" class="workspace-panel savings-detail" hidden><h2 id="detail-title" tabindex="-1"></h2><p id="saving-summary"></p>
 <form id="movement-form"><fieldset id="movement-fields"><legend id="movement-title">Ghi nhận biến động</legend><div class="grid">
 <label>Loại<select name="kind"><option value="deposit">Gửi thêm</option><option value="withdrawal">Rút / tất toán</option><option value="interestCash">Lãi nhận vào tài khoản</option><option value="interestCapitalized">Lãi nhập gốc</option></select></label>
 <label>Tài khoản<select name="account" required></select></label><label>Số tiền<input name="amount" inputmode="decimal" required autocomplete="off"></label>
 <label>Ngày<input name="date" type="date" required></label><label>Ghi chú<input name="note" maxlength="200"></label></div>
 <div class="actions"><button type="submit">Lưu biến động</button><button type="button" id="cancel-movement">Hủy chỉnh sửa</button></div></fieldset></form>
-<h3>Lịch sử biến động</h3><div class="scroll"><table><thead><tr><th>Ngày</th><th>Loại</th><th>Tài khoản</th><th>Số tiền</th><th>Ghi chú</th><th>Thao tác</th></tr></thead><tbody id="movements"></tbody></table></div>
+<h3>Lịch sử biến động</h3><p id="movements-empty" class="muted" hidden>Chưa có biến động.</p><div id="movements-table" class="scroll"><table><thead><tr><th>Ngày</th><th>Loại</th><th>Tài khoản</th><th>Số tiền</th><th>Ghi chú</th><th>Thao tác</th></tr></thead><tbody id="movements"></tbody></table></div>
 <form id="forecast-form"><fieldset><legend>Dự báo lãi từ hôm nay</legend><label>Đến ngày<input name="target" type="date" required></label><button type="submit">Tính dự báo</button><p id="forecast-result" role="status"></p><small>Giả định không nạp/rút thêm, lãi đơn Actual/365 hoặc nhập lãi giả định mỗi tháng. Sổ kỳ hạn dừng dự báo tại ngày đáo hạn.</small></fieldset></form>
 <form id="renew-form" hidden><fieldset id="renew-fields"><legend>Tái tục toàn bộ số dư</legend><p>Ghi lãi thực tế trước khi tái tục. Tất toán và mở sổ mới cùng ngày, không tự cộng lãi.</p><div class="grid">
 <label>Tên sổ mới<input name="name" required maxlength="100"></label><label>Ngày tái tục<input name="start" type="date" required></label>

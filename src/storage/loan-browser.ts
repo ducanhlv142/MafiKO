@@ -1,10 +1,15 @@
 import { walletOption } from "../presentation/wallets/wallet-option.js";
+import { h } from "../presentation/shared/dom.js";
+import { recordCard } from "../presentation/shared/record-card.js";
+import { moneyText, plainMoneyText, readMoney } from "../presentation/shared/money-entry.js";
+import { moneyField } from "../presentation/shared/money-field.js";
+import { isMotionReduced } from "../presentation/shared/theme.js";
 import { ask } from "../presentation/shared/ask.js";
-import { localizedError, localizeLoanMaturity } from "../presentation/shared/localization.js";
+import { currentLanguage, displayDate, localizedError, localizeLoanMaturity } from "../presentation/shared/localization.js";
 import { uiText } from "../presentation/shared/workspace-localization.js";
-import { minorToDecimalString, safeAddMinor, safeSubtractMinor } from "../domain/finance/money.js";
+import { safeAddMinor, safeSubtractMinor } from "../domain/finance/money.js";
 import { formatDisplayMoney as formatMoney } from "../presentation/shared/localization.js";
-import { parseMoneyInput, parsePaymentMoneyInput, assertPaymentLimit } from "../presentation/shared/money-input.js";
+import { parsePaymentMoneyInput, assertPaymentLimit } from "../presentation/shared/money-input.js";
 import type { Account } from "../domain/finance/account";
 import type {
     Loan,
@@ -68,7 +73,7 @@ const totals =
     document.querySelector<HTMLElement>("#loan-totals")!;
 
 const list =
-    document.querySelector<HTMLTableSectionElement>("#loan-list")!;
+    document.querySelector<HTMLElement>("#loan-list")!;
 
 const status =
     document.querySelector<HTMLElement>("#loan-status")!;
@@ -285,7 +290,7 @@ async function start() {
         principalInputCurrency = loan.currency;
 
         principalInput.value =
-            minorToDecimalString(loan.principalMinor, loan.currency);
+            moneyText(loan.principalMinor, loan.currency, currentLanguage());
 
         rateInput.value =
             String(loan.annualRateBps / 100);
@@ -310,7 +315,7 @@ async function start() {
         updateDateLimits();
 
         form.scrollIntoView({
-            behavior: "smooth",
+            behavior: isMotionReduced() ? "instant" : "smooth",
             block: "center",
         });
 
@@ -331,9 +336,9 @@ async function start() {
 
     function readPaymentMoney(loan: Loan) {
         return parsePaymentMoneyInput({
-            principal: paymentPrincipal.value,
-            interest: paymentInterest.value,
-            fee: paymentFee.value,
+            principal: plainMoneyText(paymentPrincipal.value, loan.currency),
+            interest: plainMoneyText(paymentInterest.value, loan.currency),
+            fee: plainMoneyText(paymentFee.value, loan.currency),
         }, loan.currency);
     }
 
@@ -440,7 +445,7 @@ async function start() {
             const item = document.createElement("li");
 
             item.textContent =
-                `${payment.date} · ` +
+                `${displayDate(payment.date)} · ` +
                 uiText(`Gốc: ${money(payment.principalMinor)} · `, `Principal: ${money(payment.principalMinor)} · `) +
                 uiText(`Lãi: ${money(payment.interestMinor)} · `, `Interest: ${money(payment.interestMinor)} · `) +
                 uiText(`Phí: ${money(payment.feeMinor)} · `, `Fees: ${money(payment.feeMinor)} · `) +
@@ -452,8 +457,6 @@ async function start() {
 
             editButton.type = "button";
             editButton.textContent = uiText("Sửa","Edit");
-            editButton.style.color = "var(--accent)";
-            editButton.style.marginLeft = "8px";
 
             editButton.onclick = () => {
                 if (writing) return;
@@ -464,13 +467,13 @@ async function start() {
                     payment.accountId;
 
                 paymentPrincipal.value =
-                    minorToDecimalString(payment.principalMinor, loan.currency);
+                    moneyText(payment.principalMinor, loan.currency, currentLanguage());
 
                 paymentInterest.value =
-                    minorToDecimalString(payment.interestMinor, loan.currency);
+                    moneyText(payment.interestMinor, loan.currency, currentLanguage());
 
                 paymentFee.value =
-                    minorToDecimalString(payment.feeMinor, loan.currency);
+                    moneyText(payment.feeMinor, loan.currency, currentLanguage());
 
                 paymentDate.value =
                     payment.date;
@@ -503,8 +506,6 @@ async function start() {
 
             deleteButton.type = "button";
             deleteButton.textContent = uiText("Xóa","Delete");
-            deleteButton.style.color = "var(--negative)";
-            deleteButton.style.marginLeft = "8px";
 
             deleteButton.onclick = async () => {
                 if (writing) return;
@@ -573,6 +574,15 @@ async function start() {
         paymentDialog.showModal();
     }
 
+    moneyField(principalInput, () => accounts.find(account => account.id === accountSelect.value)?.currency);
+    for (const input of [paymentPrincipal, paymentInterest, paymentFee]) moneyField(input, () => selectedLoan?.currency);
+
+    document.querySelector<HTMLButtonElement>("#payment-all")!.onclick = () => {
+        if (!selectedLoan || writing) return;
+        paymentPrincipal.value = moneyText(maxPaymentPrincipalMinor, selectedLoan.currency, currentLanguage());
+        updatePaymentTotal();
+    };
+
     paymentPrincipal.oninput = updatePaymentTotal;
     paymentInterest.oninput = updatePaymentTotal;
     paymentFee.oninput = updatePaymentTotal;
@@ -595,6 +605,10 @@ async function start() {
         selectedLoan = null;
         editingPayment = null;
     });
+
+    // The form steps back once there are loans to look at.
+    const newLoan = document.querySelector<HTMLDetailsElement>("#loan-new")!;
+    let opened = false;
 
     async function refresh() {
         const version = ++refreshVersion;
@@ -690,90 +704,6 @@ async function start() {
                 receivable = safeAddMinor(receivable, summary.remainingPrincipalMinor);
             }
 
-            const row = list.insertRow();
-
-            const values = [
-                loan.direction === "borrowed"
-                    ? uiText("Vay","Borrowed")
-                    : uiText("Cho vay","Loan issued"),
-
-                loan.counterparty,
-
-                accountMap.get(loan.accountId)?.name
-                ?? loan.accountId,
-
-                money(loan.principalMinor),
-
-                money(summary.principalPaidMinor),
-
-                money(summary.remainingPrincipalMinor),
-
-                `${loan.annualRateBps / 100}%`,
-
-                loan.startDate,
-
-                loan.dueDate ?? uiText("Không kỳ hạn","Flexible"),
-
-                `${progressPercent.toFixed(1)}%`,
-
-                money(interest.estimatedInterestMinor),
-
-                money(interest.interestPaidMinor),
-
-                money(interest.estimatedUnpaidInterestMinor),
-
-                localizeLoanMaturity(maturity),
-            ];
-
-            for (const value of values) {
-                row.insertCell().textContent = value;
-            }
-
-            const progress =
-                document.createElement("progress");
-
-            progress.max = 100;
-
-            progress.value = progressPercent;
-
-            progress.style.width = "120px";
-
-            progress.style.display = "block";
-
-            progress.style.marginTop = "6px";
-
-            progress.style.accentColor = "var(--positive)";
-
-            progress.setAttribute(
-                "aria-label",
-                uiText("Tiến độ hoàn trả gốc","Principal repayment progress")
-            );
-
-            row.cells[9].append(progress);
-
-            const maturityCell = row.cells[13];
-
-            switch (maturity.status) {
-                case "overdue":
-                case "dueToday":
-                    maturityCell.style.color = "var(--negative)";
-                    maturityCell.style.fontWeight = "bold";
-                    break;
-
-                case "dueSoon":
-                    maturityCell.style.color = "var(--warning)";
-                    maturityCell.style.fontWeight = "bold";
-                    break;
-
-                case "active":
-                case "settled":
-                    maturityCell.style.color = "var(--positive)";
-                    break;
-
-                default:
-                    maturityCell.style.color = "var(--muted)";
-            }
-
             if (
                 maturity.status === "overdue" ||
                 maturity.status === "dueToday" ||
@@ -803,19 +733,17 @@ async function start() {
                 loanAlerts.append(item);
             }
 
-            const actions = row.insertCell();
+
 
             const paymentButton =
                 document.createElement("button");
 
-            paymentButton.type = "button";
+            paymentButton.type = "button"; paymentButton.className = "card-primary";
 
             paymentButton.textContent =
                 loan.direction === "borrowed"
                     ? uiText("Trả nợ","Repay loan")
                     : uiText("Thu hồi nợ","Recover loan");
-
-            paymentButton.style.color = "var(--accent)";
 
             paymentButton.onclick = () => {
                 openPayment(
@@ -824,15 +752,12 @@ async function start() {
                 );
             };
 
-            actions.append(paymentButton);
 
             const editButton =
                 document.createElement("button");
 
             editButton.type = "button";
             editButton.textContent = uiText("Sửa","Edit");
-            editButton.style.color = "var(--accent)";
-            editButton.style.marginLeft = "8px";
 
             editButton.onclick = () => {
                 openLoanEdit(loan);
@@ -843,8 +768,6 @@ async function start() {
 
             deleteButton.type = "button";
             deleteButton.textContent = uiText("Xóa","Delete");
-            deleteButton.style.color = "var(--negative)";
-            deleteButton.style.marginLeft = "8px";
 
             deleteButton.onclick = async () => {
                 if (writing || !ready || editingLoan) return;
@@ -898,7 +821,38 @@ async function start() {
                 }
             };
 
-            actions.append(editButton, deleteButton);
+            const late = maturity.status === "overdue" || maturity.status === "dueToday";
+
+            for (const button of [editButton, deleteButton]) button.classList.add("quiet");
+
+            deleteButton.classList.add("danger");
+
+            // Nothing is left to pay, so the payment list is what remains of interest.
+            if (summary.remainingPrincipalMinor === 0) {
+                paymentButton.textContent = uiText("Xem thanh toán","View payments"); paymentButton.className = "quiet";
+            }
+
+            list.append(recordCard({
+                title: loan.counterparty,
+                about: [loan.direction === "borrowed" ? uiText("Mình vay","Borrowed") : uiText("Mình cho vay","Lent"), accountMap.get(loan.accountId)?.name ?? loan.accountId].join(" · "),
+                badge: { text: localizeLoanMaturity(maturity), tone: late ? "bad" : maturity.status === "dueSoon" ? "warn" : maturity.status === "settled" ? "good" : undefined },
+                main: { label: loan.direction === "borrowed" ? uiText("Còn phải trả","Still to pay") : uiText("Còn phải thu","Still to collect"), value: money(summary.remainingPrincipalMinor) },
+                progress: { percent: progressPercent, label: uiText("Tiến độ hoàn trả gốc","Principal repayment progress"), tone: "good" },
+                facts: [
+                    [uiText("Tiền gốc","Principal"), money(loan.principalMinor)],
+                    [loan.direction === "borrowed" ? uiText("Gốc đã trả","Principal paid") : uiText("Gốc đã thu","Principal collected"), `${money(summary.principalPaidMinor)} (${progressPercent.toFixed(1)}%)`],
+                    [uiText("Bắt đầu","Started"), displayDate(loan.startDate)],
+                    [uiText("Đáo hạn","Due"), loan.dueDate ? displayDate(loan.dueDate) : uiText("Không kỳ hạn","Flexible")],
+                    ...(loan.annualRateBps || interest.interestPaidMinor ? [
+                        [uiText("Lãi suất năm","Annual rate"), `${loan.annualRateBps / 100}%`],
+                        [uiText("Lãi đã thanh toán","Interest paid"), money(interest.interestPaidMinor)],
+                        [uiText("Lãi ước tính đến ","Estimated interest to ") + displayDate(estimateDate), money(interest.estimatedInterestMinor)],
+                        [uiText("Lãi còn lại ước tính","Estimated interest left"), money(interest.estimatedUnpaidInterestMinor)],
+                    ] as [string, string][] : []),
+                ],
+                note: loan.note || undefined,
+                actions: [paymentButton, editButton, deleteButton],
+            }));
         }
 
         totals.textContent =
@@ -918,17 +872,14 @@ async function start() {
         }
 
         if (loans.length === 0) {
-            const cell = list.insertRow().insertCell();
-
-            cell.colSpan = 15;
-
-            cell.textContent = uiText("Chưa có khoản vay.","No loans yet.");
+            list.append(h("p", { class: "muted", text: uiText("Chưa có khoản vay.","No loans yet.") }));
         }
 
         status.textContent = accounts.length === 0
             ? uiText("Hãy tạo tài khoản trước.", "Create an account first.")
-            : uiText(`Có ${loans.length} khoản vay.`, `${loans.length} loan${loans.length===1?"":"s"}.`);
+            : "";
 
+        if (!opened) { opened = true; newLoan.open = !backup.loans.length; }
         ready = accounts.length > 0;
 
         saveButton.disabled = writing || !ready;
@@ -1080,7 +1031,7 @@ async function start() {
                 currency: account.currency,
 
                 principalMinor:
-                    parseMoneyInput(principalInput.value, account.currency),
+                    readMoney(principalInput.value, account.currency),
 
                 annualRateBps:
                     parseRateBps(rateInput.value),

@@ -25,7 +25,7 @@ export function deriveFinancialAlerts(b:FinanceBackup,asOf:string):AlertReport{
     const month=asOf.slice(0,7),reported=overview.reportTransactions.filter(t=>t.date<=asOf);
     for(const budget of b.budgets){
         if(budget.month!==month)continue;
-        const s=summarizeBudget(budget,b.accounts,reported);
+        const s=summarizeBudget(budget,b.accounts,reported,b.categories);
         if(s.status==="normal")continue;
         alerts.push({key:key("budget",budget.id,s.status,s.spentMinor,budget.limitMinor),kind:"budget",level:s.status==="exceeded"?"critical":"warning",name:b.categories.find(c=>c.id===budget.categoryId)?.name??"",page:"budgets.html",currency:budget.currency,amountMinor:s.spentMinor,targetMinor:budget.limitMinor,percent:s.usagePercent});
     }

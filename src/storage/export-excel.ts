@@ -497,7 +497,8 @@ export async function createExcelWorkbook(
         const summary = summarizeBudget(
             budget,
             backup.accounts,
-            reportTransactions
+            reportTransactions,
+            backup.categories
         );
 
         const row = budgetsSheet.addRow({

@@ -1,3 +1,4 @@
+import { categoryGroups } from "../presentation/categories/category-choices.js";
 import { buildDashboard, dashboardCurrencies } from "../application/queries/dashboard.js";
 import type { DashboardDue, DashboardSnapshot } from "../application/queries/dashboard";
 import { planningBasis } from "../application/queries/planning.js";
@@ -161,8 +162,11 @@ function renderIntelligence(data: Data, money: (value: number) => string, compac
     }
 
     const categories = el("categories"); categories.replaceChildren();
-    const largest = Math.max(1, ...data.categories.map(category => Math.abs(category.amountMinor)));
-    for (const category of data.categories) categories.append(h("div", { class: "entry" }, h("div", {}, h("span", { text: category.label ?? tr("uncategorized") }), h("strong", { class: "num private-amount", text: money(category.amountMinor) })), bar(Math.abs(category.amountMinor) / largest * 100, category.amountMinor < 0 ? "is-refund" : "")));
+    // Main categories first; what sits below them opens on demand. Every line leads to its records.
+    const groups = categoryGroups(data.categories, snapshot!.categories), largest = Math.max(1, ...groups.map(group => Math.abs(group.totalMinor)));
+    const line = (label: string, id: string | undefined, amount: number) => h("div", {}, h("a", { href: `./transactions.html?month=${data.month}&category=${encodeURIComponent(id ?? "uncategorized")}`, text: label }), h("strong", { class: "num private-amount", text: money(amount) }));
+    for (const group of groups) categories.append(h("div", { class: "entry" }, line(group.name ?? tr("uncategorized"), group.id, group.totalMinor), bar(Math.abs(group.totalMinor) / largest * 100, group.totalMinor < 0 ? "is-refund" : ""),
+        group.parts.length > 0 && h("details", { class: "entry-parts" }, h("summary", { text: group.parts.length + " " + tr("subcategories") }), ...group.parts.map(part => line(part.id === group.id ? tr("directly") + " " + part.name : part.name, part.id, part.amountMinor)))));
     if (!data.categories.length) empty(categories, tr("emptySpending"));
     renderAllocation(data, money);
     table("positions", [tr("name"), tr("type"), tr("amount")], data.positions.map(position => [position.kind === "loan" ? position.record.counterparty : position.record.name, tr(position.kind === "savings" ? "saving" : position.kind), money(position.netMinor)]), [2]);
