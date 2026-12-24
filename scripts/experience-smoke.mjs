@@ -193,6 +193,41 @@ try{
     await js("document.querySelector('.ask-no').click()");await go(origin+"/account-demo.html");await js("window.askManually=true");await manage("Ví bị khóa thử").catch(()=>{});await shot("wallet-manage-mobile");await js("document.querySelector('#wallet-dialog')?.close()");await viewport(1440,1000);
     console.log("Dialog and wallet PASS: safe default, Escape means no, freeze, loss, close, delete, view-only history.");
 
+    // ---- Category tree ----
+    const press=async(name,code=name,vk=0)=>{await cdp("Input.dispatchKeyEvent",{type:"keyDown",key:name,code,windowsVirtualKeyCode:vk,...(name==="Enter"?{text:"\r"}:{})});await cdp("Input.dispatchKeyEvent",{type:"keyUp",key:name,code,windowsVirtualKeyCode:vk});await delay(60);};
+    const mouse=async(expression,click=true)=>{const at=await js(`(()=>{const e=${expression};e.scrollIntoView({block:"center"});const r=e.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2};})()`);await cdp("Input.dispatchMouseEvent",{type:"mouseMoved",...at});if(click){await cdp("Input.dispatchMouseEvent",{type:"mousePressed",button:"left",clickCount:1,...at});await cdp("Input.dispatchMouseEvent",{type:"mouseReleased",button:"left",clickCount:1,...at});}await delay(150);};
+    const rows=()=>js("[...document.querySelectorAll('.category-row')].map(r=>r.querySelector('.category-name').firstChild.textContent)"),row=text=>`[...document.querySelectorAll('.category-row')].find(r=>r.querySelector('.category-name').firstChild.textContent===${JSON.stringify(text)})`;
+    const parentOpen="document.querySelector('#category-parent').parentElement.querySelector('.category-open')";
+    await go(origin+"/categories.html");await until(()=>js("!document.querySelector('#category-controls').disabled"),"Categories not ready");
+    for(const [name,parent] of [["Bữa sáng thử","food"],["Bữa trưa thử","food"]]){
+        await js(`document.querySelector('#category-name').value=${JSON.stringify(name)};document.querySelector('#category-parent').value=${JSON.stringify(parent)};document.querySelector('#category-save').click()`);
+        await until(()=>js(`document.querySelector('#category-list').textContent.includes(${JSON.stringify(name)})&&!document.querySelector('#category-controls').disabled`),"A new sub-category must be visible: "+name);
+    }
+    await go(origin+"/categories.html");await until(()=>js("!document.querySelector('#category-controls').disabled"),"Categories not ready");
+    assert.equal(await js("document.querySelector('#category-list').textContent.includes('Bữa sáng thử')"),false,"Sub-categories start closed");
+    await mouse("document.querySelector('.category-toggle[data-group=food]')");assert.equal(await js("document.querySelector('#category-list').textContent.includes('Bữa sáng thử')&&document.activeElement.dataset.group==='food'"),true);
+    await mouse(parentOpen);await until(()=>js("document.querySelector('#category-dialog')?.open"),"A real click must open the tree");
+    assert.ok(!(await rows()).includes("Bữa sáng thử"));await mouse(row("Ăn uống"));assert.ok((await rows()).includes("Bữa sáng thử")&&(await rows()).includes("Chọn “Ăn uống”"));await delay(250);await shot("category-tree");
+    await mouse(row("Bữa trưa thử"));assert.equal(await js("document.querySelector('#category-parent').selectedOptions[0].text"),"Ăn uống / Bữa trưa thử");
+    // Keyboard: search without accents, open and close a group, Escape changes nothing.
+    await press("Enter","Enter",13);await until(()=>js("document.querySelector('#category-dialog')?.open"),"Enter must open the tree");
+    assert.equal(await js("document.activeElement.querySelector('.category-name').textContent"),"Bữa trưa thử","Opens at the current choice");
+    await press("ArrowLeft","ArrowLeft",37);await press("ArrowLeft","ArrowLeft",37);assert.ok(!(await rows()).includes("Bữa trưa thử"));await press("ArrowRight","ArrowRight",39);assert.ok((await rows()).includes("Bữa trưa thử"));
+    await js("(()=>{const s=document.querySelector('.category-search');s.focus();s.value='bua sang';s.dispatchEvent(new Event('input'));})()");assert.deepEqual(await rows(),["Bữa sáng thử"]);
+    await press("Escape","Escape",27);await press("Escape","Escape",27);await until(()=>js("!document.querySelector('#category-dialog')"),"Escape must close the tree");assert.equal(await js("document.querySelector('#category-parent').selectedOptions[0].text"),"Ăn uống / Bữa trưa thử");
+    for(const width of [1000,768,390,320]){await viewport(width,844,width<600);await delay(200);assert.ok(await js("(()=>{const f=document.querySelector('.category-table'),r=f.getBoundingClientRect();return f.scrollWidth<=f.clientWidth+1&&[...f.querySelectorAll('.category-actions button')].every(b=>b.getBoundingClientRect().right<=r.right+1);})()"),"Category actions are cut off at "+width);}
+    await go(origin+"/transactions.html");await until(()=>js("!!document.querySelector('#entry-category')?.parentElement.matches('.category-pick')&&!document.querySelector('#save').disabled"),"Transaction form not ready");await js("window.askManually=true");
+    await js("document.querySelector('#entry-category').parentElement.querySelector('.category-open').click()");await until(()=>js("document.querySelector('#category-dialog')?.open"),"No tree on phone");await delay(300);
+    assert.ok(await js("(()=>{const b=document.querySelector('#category-dialog').getBoundingClientRect();return b.left>=0&&b.right<=innerWidth&&b.bottom<=innerHeight+1&&[...document.querySelectorAll('.category-row')].every(r=>r.getBoundingClientRect().height>=44);})()"),"Tree does not fit a phone");
+    await js(row("Ăn uống")+".click()");await js(row("Chọn “Ăn uống”")+".click()");assert.equal(await js("document.querySelector('#entry-category').value"),"food");await viewport(1440,1000);
+    // The destructive button stays readable while the pointer is on it.
+    await js("[...document.querySelectorAll('#history button')].find(b=>/Xóa|Delete/.test(b.textContent)).click()");await until(()=>js("document.querySelector('#ask-dialog')?.open"),"No question");await delay(300);
+    const normal=await js("getComputedStyle(document.querySelector('.ask-yes')).color");await mouse("document.querySelector('.ask-yes')",false);await delay(300);
+    assert.equal(await js("getComputedStyle(document.querySelector('.ask-yes')).color"),normal);assert.notEqual(await js("getComputedStyle(document.querySelector('.ask-yes')).backgroundColor"),await js("getComputedStyle(document.querySelector('.ask-no')).backgroundColor"));
+    assert.ok(await js("(()=>{const c=document.createElement('canvas').getContext('2d'),l=v=>{c.fillStyle=v;c.fillRect(0,0,1,1);const [r,g,b]=[...c.getImageData(0,0,1,1).data].map(x=>(x/=255)<=.03928?x/12.92:((x+.055)/1.055)**2.4);return .2126*r+.7152*g+.0722*b;},s=getComputedStyle(document.querySelector('.ask-yes')),a=l(s.color),b=l(s.backgroundColor);return (Math.max(a,b)+.05)/(Math.min(a,b)+.05)>=4.5;})()"),"Hovered delete button is hard to read");
+    await js("document.querySelector('.ask-no').click()");
+    console.log("Category tree PASS: closed first, opens on click, keyboard, search without accents, phone sheet, actions never cut off.");
+
     // ---- One lost module request recovers by itself; a persistent one is reported ----
     await cdp("Network.setCacheDisabled",{cacheDisabled:true});await cdp("Network.setBypassServiceWorker",{bypass:true});
     await cdp("Network.setBlockedURLs",{urls:["*dist-web/presentation/shared/app-shell.js*"]});await cdp("Page.navigate",{url:origin+"/transactions.html"});

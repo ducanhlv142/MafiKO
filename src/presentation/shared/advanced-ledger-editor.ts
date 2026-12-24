@@ -1,3 +1,4 @@
+import { asCategoryTree } from "../categories/category-picker.js";
 import { ask } from "./ask.js";
 import type {FinanceBackup} from "../../storage/backup";
 import {advancedFields} from "../../application/commands/advanced-ledger-command.js";
@@ -115,7 +116,10 @@ export function mountAdvancedEditor(parent:HTMLElement,language:"vi"|"en",page:s
     }
     function updateOptions(key:string,preferred=value(key)){
         const el=controls.get(key),items=rowOptions(key);
-        if(el instanceof HTMLSelectElement&&items)choices(el,items,preferred);
+        if(el instanceof HTMLSelectElement&&items){
+            choices(el,items,preferred);
+            if(["categoryId","secondCategoryId","parentId"].includes(key))asCategoryTree(el,backup?.categories??[]);
+        }
     }
     function set(key:string,v:string){const el=controls.get(key);if(el)el.value=v;}
     function prefill(){

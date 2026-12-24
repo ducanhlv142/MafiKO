@@ -20,8 +20,8 @@ No change to finance calculations, database versions, backup formats, sync, auth
 
 ### Changed
 
+- Category pickers show main categories first and open sub-categories on demand, with search that ignores accents. The category list folds the same way and its buttons are no longer cut off.
 - Every yes/no question uses MafiKO's own dialog: it names the record and amount, says what can be undone, and gives focus to the safe choice before anything destructive.
-
 - Stylesheets consolidated into tokens, themes, shell, dashboard, Mind and motion.
 - Mobile tab bar shows Mind in place of Budgets; Budgets is under More.
 - System, account, reminder and AI panels on the dashboard are grouped in one section. The offline panel opens by itself only for an update or an error.

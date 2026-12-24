@@ -24,6 +24,9 @@ import {
     getParentOptions,
 } from "../presentation/categories/category-tree.js";
 
+import { asCategoryTree } from "../presentation/categories/category-picker.js";
+import { uiIcon } from "../presentation/shared/ui-icons.js";
+
 import type {
     CategoryTreeRow,
     CategoryKindFilter,
@@ -157,6 +160,14 @@ async function start() {
 
     let tree: CategoryTreeRow[] = [];
 
+    /** Main categories whose children are showing. */
+    const open = new Set<string>();
+
+    const expandAll =
+        document.querySelector<HTMLButtonElement>(
+            "#category-expand"
+        )!;
+
     let editing: CategoryRecord | null = null;
 
     let ready = false;
@@ -236,6 +247,8 @@ async function start() {
         } else {
             parentSelect.value = "";
         }
+
+        asCategoryTree(parentSelect, records, true);
     }
 
     // ====================================
@@ -329,9 +342,45 @@ async function start() {
             searchInput.value
         );
 
+        const matched = new Set(visible.map(row => row.record.id));
+
+        const children = new Map<string, number>();
+
+        for (const { record } of visible) if (record.parentId !== undefined)
+            children.set(record.parentId, (children.get(record.parentId) ?? 0) + 1);
+
+        // Search results are never hidden inside a closed group.
+
+        const searching = searchInput.value.trim() !== "";
+
+        const shown = new Set<string>();
+
+        const groups = visible.filter(row => children.has(row.record.id));
+
+        expandAll.hidden = searching || groups.length === 0;
+
+        const allOpen = groups.every(row => open.has(row.record.id));
+
+        expandAll.textContent = allOpen ? uiText("Thu gọn hết","Collapse all") : uiText("Mở hết","Expand all");
+
+        expandAll.onclick = () => {
+
+            for (const row of groups) if (allOpen) open.delete(row.record.id); else open.add(row.record.id);
+
+            renderList();
+        };
+
         for (const item of visible) {
 
             const record = item.record;
+
+            // A child sits under its parent only when the parent is listed too.
+
+            const nested = record.parentId !== undefined && matched.has(record.parentId);
+
+            if (nested && !searching && !(shown.has(record.parentId!) && open.has(record.parentId!))) continue;
+
+            shown.add(record.id);
 
             const row = list.insertRow();
 
@@ -344,22 +393,58 @@ async function start() {
 
             const nameCell = row.insertCell();
 
-            nameCell.style.paddingLeft =
-                `${12 + Math.min(item.depth, 8) * 18}px`;
+            const line = document.createElement("div");
+
+            line.className = "category-line";
+
+            line.style.setProperty("--level", String(nested ? Math.min(item.depth, 8) : 0));
 
             const name = document.createElement("strong");
 
-            name.textContent =
+            name.textContent = record.name;
 
-                item.depth > 0
+            const count = children.get(record.id);
 
-                    ? `↳ ${record.name}`
+            if (count && !searching) {
 
-                    : record.name;
+                const expanded = open.has(record.id);
 
-            nameCell.append(name);
+                const toggle = document.createElement("button");
 
-            if (item.depth > 0) {
+                toggle.type = "button";
+
+                toggle.className = "category-toggle";
+
+                toggle.dataset.group = record.id;
+
+                toggle.setAttribute("aria-expanded", String(expanded));
+
+                const badge = document.createElement("span");
+
+                badge.className = "category-children";
+
+                badge.textContent = String(count);
+
+                badge.title = uiText(`${count} danh mục con`, `${count} sub-categories`);
+
+                toggle.append(uiIcon("chevron"), name, badge);
+
+                toggle.onclick = () => {
+
+                    if (expanded) open.delete(record.id); else open.add(record.id);
+
+                    renderList();
+
+                    list.querySelector<HTMLElement>(`[data-group="${CSS.escape(record.id)}"]`)?.focus();
+                };
+
+                line.append(toggle);
+
+            } else line.append(name);
+
+            nameCell.append(line);
+
+            if (record.parentId !== undefined && !nested) {
 
                 const path =
                     document.createElement("small");
@@ -371,9 +456,26 @@ async function start() {
                 nameCell.append(path);
             }
 
+            if (record.archived || isProtectedCategory(record.id)) {
+
+                // Stands in for the status column on narrow screens.
+
+                const note = document.createElement("small");
+
+                note.className = "category-note";
+
+                note.textContent = record.archived ? uiText("Đã lưu trữ","Archived") : uiText("Hệ thống","System");
+
+                nameCell.append(note);
+            }
+
             // Category kind.
 
-            row.insertCell().textContent =
+            const kindCell = row.insertCell();
+
+            kindCell.className = "category-kind-cell";
+
+            kindCell.textContent =
 
                 record.kind === "income"
 
@@ -385,6 +487,8 @@ async function start() {
 
             const stateCell = row.insertCell();
 
+            stateCell.classList.add("category-state-cell");
+
             stateCell.textContent =
 
                 record.archived
@@ -395,7 +499,7 @@ async function start() {
 
             if (!record.archived) {
 
-                stateCell.className = "active-label";
+                stateCell.classList.add("active-label");
             }
 
             if (isProtectedCategory(record.id)) {
@@ -608,6 +712,10 @@ async function start() {
         const original = editing;
 
         const kind = readKind();
+
+        // Show where the category went.
+
+        for (let id = parentId; id !== undefined; id = records.find(record => record.id === id)?.parentId) open.add(id);
 
         if (original) {
 
