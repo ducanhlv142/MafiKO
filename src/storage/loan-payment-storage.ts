@@ -1,3 +1,5 @@
+import { isUsable } from "../domain/finance/account-lifecycle.js";
+import { DomainError } from "../domain/finance/errors.js";
 import { HISTORY_STORE, addWithHistory, updateWithHistory, deleteWithHistory } from "./record-history.js";
 import { stampCreatedRecord, sameRecordState } from "../domain/finance/record-metadata.js";
 import type { Account } from "../domain/finance/account";
@@ -88,6 +90,8 @@ export function saveLoanPayment(
                         "Tài khoản không tồn tại."
                     );
                 }
+
+                if (!isUsable(account)) throw new DomainError("ACCOUNT_LOCKED");
 
                 if (account.currency !== loan.currency) {
                     throw new Error(

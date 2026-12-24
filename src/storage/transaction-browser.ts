@@ -1,3 +1,6 @@
+import { walletOption } from "../presentation/wallets/wallet-option.js";
+import { isUsable } from "../domain/finance/account-lifecycle.js";
+import { ask } from "../presentation/shared/ask.js";
 import { localizedError } from "../presentation/shared/localization.js";
 import { uiText } from "../presentation/shared/workspace-localization.js";
 import { minorToDecimalString } from "../domain/finance/money.js";
@@ -81,10 +84,11 @@ async function start() {
     kindSelect.onchange = updateCategories;
 
     updateCategories();
-    const accounts = await finance.listAccounts();
+    // Wallets in use first; frozen and closed ones stay selectable to read their history.
+    const accounts = (await finance.listAccounts()).sort((a, b) => Number(!isUsable(a)) - Number(!isUsable(b)));
 
     for (const account of accounts) {
-        accountSelect.add(new Option(`${account.name} · ${account.currency}`, account.id));
+        accountSelect.add(walletOption(account, true));
     }
 
     if (!accounts.length) {
@@ -112,12 +116,15 @@ async function start() {
         destination.replaceChildren();
 
         for (const account of accounts) {
-            if (account.id !== source.id && account.currency === source.currency) {
-                destination.add(new Option(`${account.name} · ${account.currency}`, account.id));
+            if (isUsable(account) && account.id !== source.id && account.currency === source.currency) {
+                destination.add(walletOption(account));
             }
         }
 
-        transferSave.disabled = savingTransfer || destination.length === 0;
+        const usable = isUsable(source);
+        save.disabled = !usable;
+        document.querySelector<HTMLElement>("#wallet-locked")!.hidden = usable;
+        transferSave.disabled = savingTransfer || destination.length === 0 || !usable;
 
         if (destination.length === 0) {
             destination.add(new Option(uiText("Cần thêm tài khoản cùng loại tiền","Another account in the same currency is required"), ""));
@@ -833,11 +840,7 @@ async function start() {
                 deleteButton.style.marginLeft = "8px";
 
                 deleteButton.onclick = async () => {
-                    const confirmed = window.confirm(
-                        uiText(`Xóa giao dịch "${entry.note}"?\n`, `Delete transaction "${entry.note}"?\n`) +
-                        uiText(`Số tiền: ${money(entry.amountMinor)}\n\n`, `Amount: ${money(entry.amountMinor)}\n\n`) +
-                        uiText("Có thể khôi phục tại trang Lịch sử nếu dữ liệu liên quan vẫn hợp lệ.","Recover from History if related data remain valid.")
-                    );
+                    const confirmed = await ask({title:uiText("Xóa giao dịch này?","Delete this transaction?"),action:uiText("Xóa giao dịch","Delete transaction"),text:uiText("Có thể khôi phục tại trang Lịch sử nếu dữ liệu liên quan vẫn hợp lệ.","It can be recovered from History if related data remain valid."),details:[[uiText("Nội dung","Note"),entry.note||"—"],[uiText("Số tiền","Amount"),money(entry.amountMinor)],[uiText("Ngày","Date"),entry.date]],danger:true});
 
                     if (!confirmed) return;
 
@@ -894,14 +897,7 @@ async function start() {
                 deleteButton.style.marginLeft = "8px";
 
                 deleteButton.onclick = async () => {
-                    const confirmed = window.confirm(
-                        uiText("Xóa khoản chuyển tiền?\n\n", "Delete transfer?\n\n") +
-                        uiText(`Nguồn: ${fromName}\n`, `Source: ${fromName}\n`) +
-                        uiText(`Đích: ${toName}\n`, `Destination: ${toName}\n`) +
-                        uiText(`Số tiền: ${money(transfer.amountMinor)}\n\n`, `Amount: ${money(transfer.amountMinor)}\n\n`) +
-                        uiText("Số dư cả hai tài khoản sẽ thay đổi.\n", "Both account balances will change.\n") +
-                        uiText("Có thể khôi phục tại trang Lịch sử nếu dữ liệu liên quan vẫn hợp lệ.","Recover from History if related data remain valid.")
-                    );
+                    const confirmed = await ask({title:uiText("Xóa lần chuyển tiền này?","Delete this transfer?"),action:uiText("Xóa lần chuyển","Delete transfer"),text:[uiText("Số dư cả hai tài khoản sẽ thay đổi.","Both account balances will change."),uiText("Có thể khôi phục tại trang Lịch sử nếu dữ liệu liên quan vẫn hợp lệ.","It can be recovered from History if related data remain valid.")],details:[[uiText("Từ","From"),fromName],[uiText("Đến","To"),toName],[uiText("Số tiền","Amount"),money(transfer.amountMinor)]],danger:true});
 
                     if (!confirmed) return;
 
@@ -1008,12 +1004,12 @@ async function start() {
             status.textContent =
                 error instanceof Error ? localizedError(error) : uiText("Chưa lưu được giao dịch.","Transaction save failed.");
         } finally {
-            save.disabled = false;
+            save.disabled = !isUsable(selectedAccount());
         }
     };
 
     await refresh();
-    save.disabled = false;
+    save.disabled = !isUsable(selectedAccount());
 }
 
 start().catch(() => {

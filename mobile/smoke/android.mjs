@@ -53,7 +53,8 @@ web.close();shell("am","force-stop",app);web=await start();await run(web,"2");
 // Real export through the system dialogs, then check the saved bytes.
 await open(web,"account-demo.html");await until(()=>web.js("!document.querySelector('#export-backup').disabled"),"Export disabled");
 await web.js("setTimeout(()=>document.querySelector('#export-backup').click(),50)",false);
-await tap(/resource-id="android:id\/button1"/,"confirm");
+await until(()=>web.js("document.querySelector('#ask-dialog')?.open===true"),"Export question not shown");
+await web.js("setTimeout(()=>document.querySelector('#ask-dialog .ask-yes').click(),50)",false);
 await until(()=>/documentsui/.test(screen()),"System file picker not shown");shot("save-dialog");
 await tap(/resource-id="android:id\/button1"/,"Save");
 const saved=await until(()=>shell("find","/sdcard/Download","/sdcard/Documents","-name","mafiko-*.json").split("\n").find(Boolean),"No file saved");

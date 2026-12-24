@@ -1,3 +1,4 @@
+import { ask } from "../presentation/shared/ask.js";
 import { uiText } from "../presentation/shared/workspace-localization.js";
 import type { FinancialGoal } from "../domain/finance/goal";
 import type { FinanceBackup } from "./backup";
@@ -86,7 +87,7 @@ function render() {
         append(card,"p",uiText("Nguồn: ","Source: ")+source+uiText(" · Hạn: "," · Deadline: ")+(g.deadline ?? uiText("Không đặt","Not set")));
         if(g.note)append(card,"p",g.note);
         button(card,uiText("Sửa / cập nhật","Edit / update"),()=>edit(g));
-        button(card,uiText("Xóa","Delete"),()=>{if(window.confirm(uiText("Xóa mục tiêu? Không thay đổi số dư tài khoản.","Delete goal? Account balances will not change.")))void write(()=>finance.deleteGoal(g));});
+        button(card,uiText("Xóa","Delete"),async ()=>{if(await ask({title:uiText("Xóa mục tiêu này?","Delete this goal?"),action:uiText("Xóa mục tiêu","Delete goal"),text:uiText("Số dư tài khoản không thay đổi.","Account balances do not change."),danger:true}))void write(()=>finance.deleteGoal(g));});
     }
     el("summary").textContent = completed+"/"+snapshot.goals.length+uiText(" mục tiêu đạt · "," goals reached · ")+count+uiText(" đang hiển thị"," shown");
     if(!count)append(cards,"p",uiText("Không có mục tiêu.","No goals."));

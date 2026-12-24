@@ -1,3 +1,4 @@
+import { ask } from "../shared/ask.js";
 import { addDecision, lifeValues, LIMITS, removeEntry, reviewDecision, settleDecision, updateDecision } from "../../domain/mind/journal.js";
 import type { Decision, DecisionDraft, LifeValue } from "../../domain/mind/journal";
 import { needsReview, pauseState } from "../../domain/mind/insights.js";
@@ -83,7 +84,7 @@ function decisionCard(context: MindContext, decision: Decision): HTMLElement {
         after = h("div", { class: "decision-after" }, decision.reviewedAt ? h("dl", { class: "decision-facts" }, line(say("Kết quả thực tế", "Actual result"), decision.outcome), line(say("Bài học", "Lesson"), decision.lesson), line(say("Nhìn lại lúc", "Looked back on"), dateTime(decision.reviewedAt, language))) : undefined, editor);
         actions.append(button(say("Mở lại", "Reopen"), () => void context.save(journal => settleDecision(journal, decision.id, "considering", at()), say("Đã mở lại.", "Reopened.")), "quiet"));
     }
-    actions.append(button(say("Xóa", "Delete"), () => { if (confirm(say("Xóa quyết định này khỏi nhật ký?", "Delete this decision from the journal?"))) void context.save(journal => removeEntry(journal, decision.id), say("Đã xóa.", "Deleted.")); }, "quiet"));
+    actions.append(button(say("Xóa", "Delete"), async () => { if (await ask({title:say("Xóa quyết định này?","Delete this decision?"),action:say("Xóa quyết định","Delete decision"),text:say("Quyết định và phần nhìn lại sẽ rời khỏi nhật ký. Không thể hoàn tác.","The decision and its review leave the journal. This cannot be undone."),danger:true})) void context.save(journal => removeEntry(journal, decision.id), say("Đã xóa.", "Deleted.")); }, "quiet"));
     // Side by side: what was believed then, and what is known now.
     return h("article", { class: "decision", "data-status": decision.status, "data-id": decision.id },
         h("header", {}, h("h3", { text: decision.title }), h("p", { class: "decision-status", text: status }), h("small", { text: say("Viết lúc ", "Written ") + dateTime(decision.at, language) + (decision.reviewOn ? " · " + say("nhìn lại ngày ", "look back on ") + formatBusinessDate(decision.reviewOn, language) : "") })),

@@ -170,6 +170,29 @@ try{
     assert.equal(await js("document.querySelector('#app-nav a[data-nav=home]').search"),"?workspace=shared");
     console.log("MafiKO Mind PASS: check-ins, decisions, pause, values, scenarios, reflection, AI consent, Calm Mode, encryption, export/import/erase, unchanged ledger.");
 
+    // ---- Confirmation dialog and wallets ----
+    await js("window.askManually=true");await go(origin+"/account-demo.html");await js("window.askManually=true");
+    const button=(name,text)=>`[...document.querySelectorAll(".wallet-card")].find(c=>c.textContent.includes(${JSON.stringify(name)}))?.querySelector(${JSON.stringify(text)})`;
+    const wallet=async (id,name)=>js(`(async()=>{const {openDatabase}=await import('/dist-web/storage/database.js'),{IndexedDbFinanceRepository}=await import('/dist-web/infrastructure/indexeddb/finance-repository.js');const db=await openDatabase();try{await new IndexedDbFinanceRepository(db).execute({type:"account.create",account:{id:${JSON.stringify(id)},name:${JSON.stringify(name)},kind:"e_wallet",currency:"VND",openingBalanceMinor:${id==="spare"?0:1250000},openingBalanceDate:"2026-01-01"},maxDate:new Date().toISOString().slice(0,10)});}finally{db.close();}})()`);
+    await wallet("locked","Ví bị khóa thử");await wallet("spare","Ví tạo nhầm");await go(origin+"/account-demo.html");await js("window.askManually=true");
+    const manage=async name=>{await until(()=>js("!!"+button(name,".wallet-manage")),"No card "+name);await js(button(name,".wallet-manage")+".click()");await until(()=>js("document.querySelector('#wallet-dialog')?.open"),"No wallet panel");await delay(350);};
+    await manage("Ví bị khóa thử");assert.equal(await js("document.querySelector('#wallet-close').disabled&&!document.querySelector('#wallet-freeze').disabled&&!document.querySelector('#wallet-delete').disabled"),true);await shot("wallet-manage");
+    await js("document.querySelector('#wallet-freeze').click()");await until(()=>js(button("Ví bị khóa thử",".wallet-badge")+"?.textContent.length>0"),"Not frozen");
+    await manage("Ví bị khóa thử");await js("document.querySelector('#wallet-write-off').click()");await until(()=>js("document.querySelector('#ask-dialog')?.open"),"No question");await delay(350);await shot("ask-danger");
+    assert.equal(await js("document.activeElement.className"),"ask-no","The safe button must have focus");assert.equal(await js("document.querySelector('#ask-dialog').getAttribute('role')"),"alertdialog");
+    await cdp("Input.dispatchKeyEvent",{type:"keyDown",key:"Escape",code:"Escape",windowsVirtualKeyCode:27});await cdp("Input.dispatchKeyEvent",{type:"keyUp",key:"Escape",code:"Escape",windowsVirtualKeyCode:27});
+    await until(()=>js("!document.querySelector('#ask-dialog')"),"Escape did not close the question");assert.equal(await js("document.querySelector('#wallet-dialog').open"),true,"Escape must only answer the question");
+    await js("document.querySelector('#wallet-write-off').click()");await until(()=>js("document.querySelector('#ask-dialog')?.open"),"No second question");await js("document.querySelector('#ask-dialog .ask-yes').click()");
+    await until(()=>js("!document.querySelector('#closed-wallets').hidden&&document.querySelector('#closed-wallets').textContent.includes('Ví bị khóa thử')"),"Wallet not closed");
+    await manage("Ví tạo nhầm");await js("document.querySelector('#wallet-delete').click()");await until(()=>js("document.querySelector('#ask-dialog')?.open"),"No delete question");await js("document.querySelector('#ask-dialog .ask-yes').click()");
+    await until(()=>js("!document.body.textContent.includes('Ví tạo nhầm')"),"Wallet not deleted");await js("document.querySelector('#closed-wallets').open=true");await delay(200);await shot("wallets-closed",true);
+    await go(origin+"/transactions.html");await js("(()=>{window.askManually=true;const s=document.querySelector('#account');s.value='locked';s.dispatchEvent(new Event('change'));})()");
+    await until(()=>js("!document.querySelector('#wallet-locked').hidden&&document.querySelector('#save').disabled&&document.querySelector('#history').textContent.includes('Ví bị khóa thử')"),"Closed wallet is not view only");
+    await js("document.querySelector('#history button.danger, #history [data-action=delete]')?.click()??[...document.querySelectorAll('#history button')].find(b=>/Xóa|Delete/.test(b.textContent)).click()");await until(()=>js("document.querySelector('#ask-dialog')?.open"),"No transaction question");await delay(350);await shot("ask-transaction");
+    for(const width of [320,390]){await viewport(width,844,true);await delay(400);assert.ok(await js("(()=>{const b=document.querySelector('#ask-dialog').getBoundingClientRect();return b.left>=0&&b.right<=innerWidth&&b.bottom<=innerHeight+1&&[...document.querySelectorAll('.ask-actions button')].every(x=>x.getBoundingClientRect().height>=44&&x.scrollWidth<=x.clientWidth);})()"),"Question does not fit "+width);await shot("ask-mobile-"+width);}
+    await js("document.querySelector('.ask-no').click()");await go(origin+"/account-demo.html");await js("window.askManually=true");await manage("Ví bị khóa thử").catch(()=>{});await shot("wallet-manage-mobile");await js("document.querySelector('#wallet-dialog')?.close()");await viewport(1440,1000);
+    console.log("Dialog and wallet PASS: safe default, Escape means no, freeze, loss, close, delete, view-only history.");
+
     // ---- One lost module request recovers by itself; a persistent one is reported ----
     await cdp("Network.setCacheDisabled",{cacheDisabled:true});await cdp("Network.setBypassServiceWorker",{bypass:true});
     await cdp("Network.setBlockedURLs",{urls:["*dist-web/presentation/shared/app-shell.js*"]});await cdp("Page.navigate",{url:origin+"/transactions.html"});

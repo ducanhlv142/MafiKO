@@ -21,6 +21,10 @@ export const domainErrorMessages = {
     INVALID_RATIO: "Tỷ lệ không hợp lệ.",
 
     ACCOUNT_NOT_FOUND: "Không tìm thấy tài khoản.",
+    ACCOUNT_LOCKED: "Ví đang tạm khóa hoặc đã đóng. Hãy mở lại ví trước khi ghi mới.",
+    ACCOUNT_IN_USE: "Ví đã có dữ liệu nên không xóa được. Hãy đóng ví để giữ lịch sử.",
+    ACCOUNT_NOT_EMPTY: "Ví còn số dư nên chưa đóng được.",
+    ACCOUNT_SCHEDULED: "Ví còn lịch định kỳ đang chạy. Hãy tạm dừng hoặc đổi ví cho lịch đó trước.",
     RECORD_NOT_FOUND: "Không tìm thấy bản ghi.",
     RECORD_CONFLICT: "Dữ liệu đã thay đổi.",
     UNBALANCED_LEDGER_EVENT: "Bút toán tài chính không cân bằng.",

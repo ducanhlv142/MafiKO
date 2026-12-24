@@ -14,6 +14,20 @@ Khung **Cần bạn để ý** gồm khoản quá hạn, sắp đến hạn tron
 
 Bấm **Tùy chỉnh** để kéo thả, đổi vị trí hoặc ẩn từng mục. Trên biểu đồ, rê chuột, chạm, hoặc dùng phím mũi tên để đọc từng tháng.
 
+## Ví và tài khoản
+
+Mở **Tài khoản**, bấm **Quản lý** trên ví cần sửa.
+
+| Tình huống | Chọn | Kết quả |
+| --- | --- | --- |
+| Đổi tên | Lưu tên | Lịch sử giữ nguyên |
+| Ngân hàng hoặc ví điện tử bị khóa, còn chờ xử lý | Tạm khóa | Tiền vẫn tính vào tài sản; không ghi mới được cho tới khi mở lại |
+| Không dùng nữa | Đóng ví | Cần chuyển hết số dư và dừng lịch định kỳ trước. Lịch sử và báo cáo giữ nguyên |
+| Mất hẳn số tiền trong ví | Ghi mất và đóng | Tạo một khoản chi bằng đúng số dư rồi đóng ví; tổng tài sản giảm đúng số đó |
+| Tạo nhầm, chưa có giao dịch | Xóa ví | Khôi phục được ở trang Lịch sử |
+
+Ví đã có giao dịch không xóa hẳn được, vì xóa sẽ làm sai lịch sử và báo cáo cũ. MafiKO chỉ ghi sổ: tạm khóa hay đóng ví ở đây không khóa tài khoản thật ở ngân hàng.
+
 ## Chủ đề
 
 Bấm **Giao diện**. Chọn một chủ đề để xem trước trên chính trang đang mở, rồi **Áp dụng** để lưu hoặc **Hủy** để quay lại. Sáng và tối chọn riêng. Có thể tắt hình trang trí và chuyển động. Chế độ tự động tính Tết theo âm lịch Việt Nam.

@@ -21,7 +21,7 @@ dialog[open]{opacity:1;transform:none}
 dialog::backdrop{opacity:0;transition:opacity var(--motion),overlay var(--motion) allow-discrete,display var(--motion) allow-discrete}
 dialog[open]::backdrop{opacity:1}
 @starting-style{dialog[open]::backdrop{opacity:0}}
-@media(max-width:600px){.appearance-dialog,.language-dialog{transform:translateY(40px)}@starting-style{.appearance-dialog[open],.language-dialog[open]{transform:translateY(40px)}}}
+@media(max-width:600px){.appearance-dialog,.language-dialog,.ask-dialog{transform:translateY(40px)}@starting-style{.appearance-dialog[open],.language-dialog[open],.ask-dialog[open]{transform:translateY(40px)}}}
 @media(max-width:900px){.app-nav{transition:transform var(--motion),visibility var(--motion)}}
 :root{interpolate-size:allow-keywords}
 @supports selector(::details-content){

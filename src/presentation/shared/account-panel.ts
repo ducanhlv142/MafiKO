@@ -1,3 +1,4 @@
+import { ask } from "./ask.js";
 import {isAccountActive} from "../../storage/active-account.js";
 import {mountAccountCaptcha,type CaptchaPolicy} from "./account-captcha.js";
 import {mountAutomation} from "./automation-panel.js";
@@ -205,10 +206,10 @@ export function initAccountPanel(language:"vi"|"en",options:{sharedWorkspace?:bo
         }
     }
     listButton.onclick=()=>void run(sessions);
-    revokeButton.onclick=()=>void run(async()=>{if(!current.active||!window.confirm(say("Đăng xuất tất cả phiên MafiKO khác trên server này?","Sign out all other MafiKO sessions on this server?")))return;render((await api("revoke-others",{},current.csrf)).session);await sessions();});
-    changeForm.onsubmit=event=>{event.preventDefault();if(!current.active||current.user.provider!=="local"||!changeForm.reportValidity())return;
+    revokeButton.onclick=()=>void run(async()=>{if(!current.active||!await ask({title:say("Đăng xuất các phiên khác?","Sign out other sessions?"),action:say("Đăng xuất phiên khác","Sign out others"),text:say("Mọi phiên MafiKO khác trên server này sẽ kết thúc. Phiên hiện tại vẫn giữ.","Every other MafiKO session on this server ends. This one stays.")}))return;render((await api("revoke-others",{},current.csrf)).session);await sessions();});
+    changeForm.onsubmit=async event=>{event.preventDefault();if(!current.active||current.user.provider!=="local"||!changeForm.reportValidity())return;
         if(newPassword.value!==confirmPassword.value){status.textContent=say("Mật khẩu mới không khớp.","New passwords do not match.");clearSecrets();return;}
-        if(!window.confirm(say("Đổi mật khẩu sẽ kết thúc mọi phiên đăng nhập local của tài khoản này.","Changing the password ends all local sessions for this account.")))return;
+        if(!await ask({title:say("Đổi mật khẩu?","Change the password?"),action:say("Đổi mật khẩu","Change password"),text:say("Mọi phiên đăng nhập của tài khoản này sẽ kết thúc.","All sessions of this account will end.")}))return;
         const input={currentPassword:oldPassword.value,newPassword:newPassword.value,...(current.user.mfaEnabled?{code:rotateCode.value.trim()}:{})},csrf=current.csrf;clearSecrets();
         void run(async()=>{render((await api("change-password",input,csrf)).session);status.textContent=say("Đã đổi mật khẩu. Hãy đăng nhập lại.","Password changed. Sign in again.");});
     };
@@ -229,7 +230,7 @@ export function initAccountPanel(language:"vi"|"en",options:{sharedWorkspace?:bo
         if(!/^\d{6}$/.test(confirmCode.value)){mfaStatus.textContent=say("Nhập mã 6 số từ Authenticator.","Enter the six-digit authenticator code.");return;}
         const input={enrollmentId,code:confirmCode.value},csrf=current.csrf,generation=mfaGeneration;
         void run(async()=>{
-            if(!window.confirm(say("Bật 2FA, kết thúc các phiên cũ và lưu mã khôi phục?","Enable 2FA, revoke old sessions and save recovery codes?")))return;
+            if(!await ask({title:say("Bật xác thực hai lớp?","Turn on two-step verification?"),action:say("Bật","Turn on"),text:say("Các phiên cũ sẽ kết thúc. Hãy lưu mã khôi phục được hiện ra.","Older sessions end. Save the recovery codes that appear.")}))return;
             const data=await api("mfa/confirm",input,csrf);
             const visible=generation===mfaGeneration&&!document.hidden;
             render(data.session);
@@ -240,20 +241,20 @@ export function initAccountPanel(language:"vi"|"en",options:{sharedWorkspace?:bo
     };
     mfaCancel.onclick=()=>{if(!current.active)return;const csrf=current.csrf;clearMfaDisplay();void run(async()=>{await api("mfa/cancel",{},csrf);mfaStatus.textContent=say("Đã hủy thiết lập.","Setup cancelled.");});};
     mfaDismiss.onclick=()=>{recoveries.hidden=true;recoveryList.textContent="";};
-    mfaDisable.onclick=()=>{
+    mfaDisable.onclick=async()=>{
         if(!current.active||!current.user.mfaEnabled)return;
         if(mfaPassword.value.length<12||!disableCode.value.trim()){mfaStatus.textContent=say("Nhập mật khẩu hiện tại và mã xác thực mới hoặc mã khôi phục.","Enter your current password and a fresh authenticator or recovery code.");return;}
-        if(!window.confirm(say("Tắt 2FA sẽ xóa các mã khôi phục và đăng xuất mọi phiên local. Tiếp tục?","Disabling 2FA deletes recovery codes and signs out all local sessions. Continue?")))return;
+        if(!await ask({title:say("Tắt xác thực hai lớp?","Turn off two-step verification?"),action:say("Tắt","Turn off"),text:say("Mã khôi phục sẽ bị xóa và mọi phiên sẽ đăng xuất.","Recovery codes are deleted and all sessions are signed out."),cancel:say("Giữ bật","Keep it on"),danger:true}))return;
         const input={password:mfaPassword.value,code:disableCode.value.trim()},csrf=current.csrf;
         void run(async()=>{render((await api("mfa/disable",input,csrf)).session);status.textContent=say("Đã tắt 2FA. Đăng nhập lại.","2FA disabled. Sign in again.");});
     };
     deviceProof.onchange=deviceTarget.onchange=controls;
     deviceRefresh.onclick=()=>{if(!current.active)return;const csrf=current.csrf;void run(async()=>render((await api("cloud/mfa/devices",{},csrf)).session));};
-    cloudMfaStart.onclick=()=>{
+    cloudMfaStart.onclick=async()=>{
         if(!current.active||current.user.provider==="local"||current.mfaSetupPending)return;
         const enrolled=current.user.mfaEnabled===true,name=deviceName.value.trim()||(!enrolled?"MafiKO":""),code=deviceCode.value,proofFactorId=deviceProof.value;
         if(!name||enrolled&&(!proofFactorId||!/^\d{6}$/.test(code))){status.textContent=say("Nhập tên thiết bị mới và mã từ Authenticator hiện tại (nếu đã bật 2FA).","Enter a new device name and a code from your existing authenticator (if MFA is enabled).");return;}
-        if(!window.confirm(enrolled?say("Thêm thiết bị dự phòng độc lập? Dùng mã từ thiết bị hiện tại.","Add an independent backup authenticator? Use a code from your existing device."):say("Bật 2FA cloud? Hãy thêm thiết bị dự phòng sau khi bật.","Enable cloud 2FA? Add a backup device after setup.")))return;
+        if(!await ask({title:enrolled?say("Thêm thiết bị dự phòng?","Add a backup device?"):say("Bật xác thực hai lớp trên cloud?","Turn on cloud two-step verification?"),text:enrolled?say("Cần mã từ thiết bị hiện tại.","You need a code from the existing device."):say("Hãy thêm thiết bị dự phòng sau khi bật.","Add a backup device afterwards."),action:say("Tiếp tục","Continue")}))return;
         const csrf=current.csrf,epoch=cloudMfaEpoch;
         deviceCode.value="";
         void run(async()=>{const data=await api("cloud/mfa/start",{name,...(enrolled?{proofFactorId,code}:{})},csrf);if(!data.enrollment||!current.active||current.csrf!==csrf)return;
@@ -262,12 +263,12 @@ export function initAccountPanel(language:"vi"|"en",options:{sharedWorkspace?:bo
             status.textContent=say("Thiết lập trong 5 phút.","Complete setup within five minutes.");});
     };
     cloudMfaCancel.onclick=()=>{if(!current.active)return;const csrf=current.csrf;void run(async()=>render((await api("cloud/mfa/cancel",{},csrf)).session));};
-    deviceRemove.onclick=()=>{
+    deviceRemove.onclick=async()=>{
         if(!current.active||!current.user.mfaEnabled)return;
         const factorId=deviceTarget.value,proofFactorId=deviceProof.value,code=deviceCode.value,csrf=current.csrf;
         if(!factorId||!proofFactorId||factorId===proofFactorId||!/^\d{6}$/.test(code)){status.textContent=say("Chọn hai thiết bị khác nhau và nhập mã mới.","Select two distinct devices and enter a fresh code.");return;}
         const label=deviceTarget.selectedOptions[0]?.textContent??"";
-        if(!window.confirm(say("Gỡ thiết bị "+label+" và đăng xuất mọi phiên cloud?","Remove "+label+" and sign out all cloud sessions?")))return;
+        if(!await ask({title:say("Gỡ thiết bị xác thực?","Remove this device?"),action:say("Gỡ thiết bị","Remove device"),text:say("Mọi phiên cloud sẽ bị đăng xuất.","All cloud sessions will be signed out."),details:[[say("Thiết bị","Device"),label]],danger:true}))return;
         deviceCode.value="";
         void run(async()=>{const result=await api("cloud/mfa/remove",{factorId,proofFactorId,code},csrf);render(result.session);
             status.textContent=result.removed?(result.sessionsRevoked?say("Đã gỡ thiết bị và thu hồi phiên. Đăng nhập lại bằng Authenticator còn lại.","Device removed and sessions revoked. Sign in with the remaining authenticator."):say("Đã gỡ thiết bị nhưng chưa xác nhận thu hồi phiên cloud. Đăng nhập lại và kiểm tra.","Device removed, but cloud session revocation not confirmed. Sign in and check.")):say("Chưa xác nhận gỡ thiết bị. Đã đóng phiên local; đăng nhập lại để kiểm tra danh sách.","Removal unconfirmed. Local sessions closed; sign in again to check devices.");
@@ -292,9 +293,9 @@ export function initAccountPanel(language:"vi"|"en",options:{sharedWorkspace?:bo
         await api("cloud/email/send",{email:cloudEmail.value,...await captcha.tokens(captchaPolicy,"email_send")});status.textContent=say("Đã yêu cầu mã. Kiểm tra email của bạn.","Code requested. Check your email.");
     });};
     verifyCode.onclick=()=>{if(!cloudEmail.reportValidity()||!enabled.email||current.active||!/^\d{6,10}$/.test(cloudCode.value))return;const input={email:cloudEmail.value,code:cloudCode.value};cloudCode.value="";void run(async()=>render((await api("cloud/email/verify",{...input,...await captcha.tokens(captchaPolicy,"email_verify")})).session));};
-    function authenticate(operation:"register"|"login"){
+    async function authenticate(operation:"register"|"login"){
         if(!form.reportValidity())return;
-        if(operation==="register"&&!window.confirm(say("Tạo tài khoản local riêng? Chưa chuyển hoặc gắn dữ liệu tài chính.","Create a local account? This does not move or bind your ledger.")))return;
+        if(operation==="register"&&!await ask({title:say("Tạo tài khoản trên PC này?","Create an account on this PC?"),action:say("Tạo tài khoản","Create account"),text:say("Dữ liệu tài chính chưa được chuyển hay gắn vào tài khoản.","No financial data is moved or linked yet.")}))return;
         const input={handle:handle.value,password:password.value,...(operation==="login"&&loginMfa.value.trim()?{code:loginMfa.value.trim()}:{})};password.value=loginMfa.value="";
         void run(async()=>render((await api(operation,{...input,...await captcha.tokens(captchaPolicy,operation)})).session));
     }

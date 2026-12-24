@@ -1,5 +1,6 @@
 import type { AdjustmentMutationCommand } from "./adjustment-mutation";
 import type { RecurringMutationCommand } from "./recurring-mutation";
+import type { AccountMutationCommand } from "./account-mutation";
 import type { GoalMutationCommand } from "./goal-mutation";
 import type { SavingsMutationCommand } from "./savings-mutation";
 import type { Transaction } from
@@ -55,6 +56,7 @@ export type DebtChange =
 
 export type FinanceMutationCommand =
     | CategoryMutationCommand
+    | AccountMutationCommand
     | GoalMutationCommand
     | RecurringMutationCommand
     | AdjustmentMutationCommand

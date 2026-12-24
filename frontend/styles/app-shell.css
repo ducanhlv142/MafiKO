@@ -430,6 +430,7 @@ details.pwa-panel>summary{color:var(--muted);font-size:14px}
   .part{grid-template-columns:1fr}
   .part button{justify-self:start}
   .page-title-icon .ui-icon{width:24px;height:24px}
+  .ask-dialog{margin:auto auto 0;width:100%;max-width:100%;border-radius:20px 20px 0 0;border-width:1px 0 0;padding:24px 20px calc(18px + env(safe-area-inset-bottom,0px))}
   .appearance-dialog,.language-dialog{margin:auto auto 0;width:100%;max-width:100%;max-height:92dvh;border-radius:20px 20px 0 0;border-width:1px 0 0;padding-bottom:env(safe-area-inset-bottom,0px)}
   .language-dialog{padding:22px 18px calc(18px + env(safe-area-inset-bottom,0px))}
   .appearance-heading{padding:16px 16px 10px}.appearance-body{padding:0 16px 8px}.appearance-foot{padding:12px 16px}
@@ -446,6 +447,51 @@ details.pwa-panel>summary{color:var(--muted);font-size:14px}
 }
 @media(forced-colors:active){.nav-link[aria-current="page"],.segmented input:checked+span,.theme-card input:checked~.theme-sample{outline:2px solid Highlight}}
 @media print{.app-nav,.app-header,.mobile-tabs,.kuvko-footer,.pwa-panel{display:none!important}.shell-ready main{margin:0}}
+
+/* One question at a time: what happens, to which record, and a button that names it. */
+.ask-dialog{position:fixed;width:min(430px,calc(100% - 28px));padding:26px 26px 22px;border-radius:var(--radius-lg,20px);text-align:left}
+.ask-mark{display:grid;place-items:center;width:46px;height:46px;border-radius:14px;margin-bottom:16px;color:var(--accent);background:var(--accent-soft)}
+.ask-mark svg{width:24px;height:24px}
+.ask-dialog[data-tone="danger"] .ask-mark{color:var(--negative);background:color-mix(in srgb,var(--negative) 13%,var(--surface))}
+.ask-dialog h2{margin:0 0 8px;font-size:21px;line-height:1.28;text-wrap:balance;overflow-wrap:anywhere}
+.ask-text{color:var(--muted);line-height:1.55;max-height:46dvh;overflow:auto}
+.ask-text p{margin:0 0 8px;overflow-wrap:anywhere;white-space:pre-line}
+.ask-details{margin:14px 0 4px;padding:4px 14px;border-radius:var(--radius);background:var(--surface-alt);border:1px solid var(--border);color:var(--text)}
+.ask-details>div{display:flex;justify-content:space-between;gap:18px;padding:9px 0}
+.ask-details>div+div{border-top:1px solid var(--border)}
+.ask-details dt{color:var(--muted);flex:none}
+.ask-details dd{margin:0;font-weight:600;text-align:right;overflow-wrap:anywhere;min-width:0}
+.ask-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:22px}
+.ask-actions button{width:100%;min-height:48px;margin:0}
+.danger-solid{background:var(--negative);border-color:var(--negative);color:var(--bg);font-weight:600}
+.danger-solid:hover{background:color-mix(in srgb,var(--negative) 88%,var(--text));color:var(--bg)}
+@media(max-width:340px){.ask-actions{grid-template-columns:1fr}.ask-yes{order:-1}}
+
+/* Wallet states and management */
+.wallet-badge{margin-left:auto;align-self:flex-start;flex:none;padding:3px 9px;border-radius:99px;font-size:12px;font-weight:600;color:var(--warning);background:var(--warning-soft)}
+[data-state="closed"] .wallet-badge{color:var(--muted);background:var(--surface)}
+.wallet-card[data-state] .wallet-icon{color:var(--muted);background:var(--surface-alt)}
+.wallet-manage{margin-top:14px;min-height:44px;width:100%}
+#closed-wallets{margin-top:18px}
+#closed-wallets ul{list-style:none;padding:0}
+#closed-wallets .wallet-card{padding:16px;border:1px dashed var(--border);border-radius:var(--radius);min-width:0}
+.wallet-locked{padding:10px 14px;border-radius:var(--radius);background:var(--warning-soft);color:var(--text)}
+.wallet-dialog{width:min(520px,calc(100% - 24px));max-height:min(760px,92dvh);overflow:auto}
+.wallet-dialog h2{margin-bottom:14px}
+.wallet-now{display:flex;justify-content:space-between;align-items:baseline;gap:16px;margin:0 0 18px;color:var(--muted)}
+.wallet-now strong{font-size:22px;color:var(--text);overflow-wrap:anywhere;text-align:right}
+#wallet-rename label{display:block;font-weight:600;margin-bottom:6px}
+.wallet-rename-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}
+.wallet-rename-row input,.wallet-rename-row button{min-height:46px;margin:0;width:100%}
+.wallet-choices{margin-top:12px}
+.wallet-choice{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 18px;align-items:center;padding:16px 0;border-top:1px solid var(--border)}
+.wallet-choice h3{margin:0 0 4px;font-size:16px}
+.wallet-choice p{margin:0;color:var(--muted);line-height:1.5}
+.wallet-choice button{min-height:44px;margin:0}
+.wallet-blocked{color:var(--text)}
+#wallet-status{margin:4px 0 0;color:var(--negative);font-weight:600}
+#wallet-status:empty{display:none}
+@media(max-width:480px){.wallet-choice{grid-template-columns:1fr}.wallet-choice button{width:100%}}
 
 /* WebKit lets a long selected option spill out of the control and widen the page. */
 select{contain:paint}

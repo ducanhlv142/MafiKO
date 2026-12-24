@@ -1,3 +1,8 @@
+import { ask } from "../presentation/shared/ask.js";
+import { walletUse } from "../domain/finance/account-lifecycle.js";
+import { readDashboardSnapshot } from "../infrastructure/indexeddb/finance-query.js";
+import { manageWallet } from "../presentation/wallets/wallet-manager.js";
+import { walletState } from "../presentation/wallets/wallet-option.js";
 import {compareLedgers,createRestoreCheckpoint,verifyCheckpointFile} from "./data-portability.js";
 import type {PortabilityPreview} from "./data-portability";
 import { protectBackup, unlockBackup, isProtectedBackup, assertFileSize, BackupProtectionError, MAX_BACKUP_BYTES, MAX_PROTECTED_BYTES, MAX_CSV_BYTES, MAX_EXCEL_BYTES } from "./protected-backup.js";
@@ -42,6 +47,8 @@ const dateInput = document.querySelector<HTMLInputElement>("#opening-date")!;
 const saveButton = document.querySelector<HTMLButtonElement>("#save")!;
 const status = document.querySelector<HTMLParagraphElement>("#status")!;
 const list = document.querySelector<HTMLUListElement>("#accounts")!;
+const closedBox = document.querySelector<HTMLDetailsElement>("#closed-wallets")!;
+const closedList = closedBox.querySelector<HTMLUListElement>("ul")!;
 function protectionError(error:unknown):string{
   if(!(error instanceof BackupProtectionError))return localizedError(error);
   switch(error.code){
@@ -52,8 +59,8 @@ function protectionError(error:unknown):string{
     case "CRYPTO":return uiText("Mã hóa cần trình duyệt hỗ trợ Web Crypto trên localhost/HTTPS.","Encryption requires Web Crypto on localhost/HTTPS.");
   }
 }
-function confirmPlainExport():boolean{
-  return window.confirm(uiText("File xuất không được mã hóa và có thể chứa dữ liệu tài chính nhạy cảm. Tiếp tục?","This export is unencrypted and may contain sensitive financial data. Continue?"));
+function confirmPlainExport():Promise<boolean>{
+  return ask({title:uiText("Xuất file không mã hóa?","Export without encryption?"),action:uiText("Xuất file","Export"),text:uiText("Ai mở được file cũng đọc được số liệu tài chính của bạn. Có thể dùng bản sao mã hóa bên dưới thay thế.","Anyone who opens the file can read your finances. You can use the encrypted backup instead.")});
 }
 
 function today(): string {
@@ -66,7 +73,8 @@ function today(): string {
 let accountsRenderVersion = 0;
 
 async function showAccounts(
-  finance: FinanceService
+  finance: FinanceService,
+  db: IDBDatabase
 ): Promise<void> {
 
   const version =
@@ -74,7 +82,7 @@ async function showAccounts(
 
   try {
 
-    const snapshot = await finance.getFinanceSnapshot();
+    const snapshot = await readDashboardSnapshot(db);
     const accounts = snapshot.accounts;
     const view = createLedgerView(snapshot);
 
@@ -84,7 +92,10 @@ async function showAccounts(
       return;
     }
 
-    list.replaceChildren();
+    list.replaceChildren(); closedList.replaceChildren();
+    const closedCount = accounts.filter(account => account.status === "closed").length;
+    closedBox.hidden = !closedCount;
+    closedBox.querySelector("summary")!.textContent = uiText("Ví đã đóng", "Closed wallets") + " (" + closedCount + ")";
 
     const english=currentLanguage()==="en";
     const labels=english?{cash:"Cash",bank:"Bank",e_wallet:"E-wallet",credit_card:"Credit card"}:{cash:"Tiền mặt",bank:"Ngân hàng",e_wallet:"Ví điện tử",credit_card:"Thẻ tín dụng"};
@@ -97,7 +108,12 @@ async function showAccounts(
       const label=document.createElement("small");label.textContent=account.kind==="credit_card"?(english?"Recorded debt":"Dư nợ theo sổ"):(english?"Recorded balance":"Số dư theo sổ");
       const amount=document.createElement("strong");amount.className="wallet-value";amount.textContent=formatMoney(view.getAccountBalance(account.id),account.currency);
       const opening=document.createElement("small");opening.textContent=(english?"Opening: ":"Đầu kỳ: ")+formatMoney(account.openingBalanceMinor,account.currency)+" · "+account.openingBalanceDate;
-      item.append(header,label,amount,opening);list.append(item);
+      item.append(header,label,amount,opening);
+      const state=walletState(account);
+      if(state){item.dataset.state=account.status;const badge=document.createElement("span");badge.className="wallet-badge";badge.textContent=state;header.append(badge);}
+      const manage=document.createElement("button");manage.type="button";manage.className="wallet-manage";manage.textContent=uiText("Quản lý","Manage");manage.setAttribute("aria-label",uiText("Quản lý ví ","Manage wallet ")+account.name);
+      manage.onclick=()=>manageWallet(account,walletUse(snapshot,account.id),command=>finance.changeAccount(command),message=>{status.textContent=message;void showAccounts(finance,db);});
+      item.append(manage);(account.status==="closed"?closedList:list).append(item);
     }
     if(!accounts.length){
       const empty=document.createElement("li");empty.className="workspace-empty";empty.append(uiIcon("wallet"),document.createTextNode(english?"No accounts yet. Create your first account.":"Chưa có tài khoản. Hãy thêm tài khoản đầu tiên."));list.append(empty);
@@ -135,7 +151,7 @@ async function start() {
   exportButton.disabled = false;
 
   exportButton.onclick = async () => {
-    if(exportButton.disabled||!confirmPlainExport())return;
+    if(exportButton.disabled||!await confirmPlainExport())return;
     exportButton.disabled = true;
 
     try {
@@ -203,7 +219,7 @@ async function start() {
   csvButton.disabled = false;
 
   csvButton.onclick = async () => {
-    if(csvButton.disabled||!confirmPlainExport())return;
+    if(csvButton.disabled||!await confirmPlainExport())return;
     csvButton.disabled = true;
     csvStatus.textContent = uiText("Đang tạo file CSV...","Creating CSV...");
 
@@ -247,7 +263,7 @@ async function start() {
   excelButton.disabled = false;
 
   excelButton.onclick = async () => {
-    if(excelButton.disabled||!confirmPlainExport())return;
+    if(excelButton.disabled||!await confirmPlainExport())return;
     excelButton.disabled = true;
     excelStatus.textContent = uiText("Đang tạo Excel...","Creating Excel...");
 
@@ -407,9 +423,7 @@ async function start() {
 
     if (!pending) return;
 
-    const confirmed = window.confirm(
-      uiText(`Xác nhận nhập ${pending.rows.length} giao dịch từ Excel?`, `Import ${pending.rows.length} transactions from Excel?`)
-    );
+    const confirmed = await ask({title:uiText(`Nhập ${pending.rows.length} giao dịch từ Excel?`,`Import ${pending.rows.length} transactions from Excel?`),action:uiText("Nhập vào sổ","Import")});
 
     if (!confirmed) return;
 
@@ -591,9 +605,7 @@ async function start() {
 
     if (!pending) return;
 
-    const confirmed = window.confirm(
-      uiText(`Xác nhận nhập ${pending.rows.length} giao dịch mới vào sổ?`, `Import ${pending.rows.length} new transactions into the ledger?`)
-    );
+    const confirmed = await ask({title:uiText(`Nhập ${pending.rows.length} giao dịch mới?`,`Import ${pending.rows.length} new transactions?`),action:uiText("Nhập vào sổ","Import")});
 
     if (!confirmed) return;
 
@@ -771,22 +783,7 @@ async function start() {
     if (!selected||restoreButton.disabled||selected.report.requiresCheckpoint&&!selected.checkpointVerified) return;
     const { backup, expected } = selected;
 
-    const confirmed = window.confirm(
-      uiText("Thay thế toàn bộ sổ bằng ", "Replace the entire ledger with ") +
-      `${backupFile.files?.[0]?.name}?\n\n` +
-
-      uiText("Sổ sau khôi phục sẽ có:\n", "The restored ledger will contain:\n") +
-      uiText(`${backup.accounts.length} tài khoản\n`, `${backup.accounts.length} accounts\n`) +
-      uiText(`${backup.transactions.length} giao dịch\n`, `${backup.transactions.length} transactions\n`) +
-      uiText(`${backup.transfers.length} lần chuyển\n`, `${backup.transfers.length} transfers\n`) +
-      uiText(`${backup.budgets.length} ngân sách\n`, `${backup.budgets.length} budgets\n`) +
-      uiText(`${backup.loans.length} khoản vay\n`, `${backup.loans.length} loans\n`) +
-      uiText(`${backup.loanPayments.length} lần thanh toán\n`, `${backup.loanPayments.length} loan payments\n`) +
-      uiText(`${backup.savingsPlans.length} sổ tiết kiệm\n`, `${backup.savingsPlans.length} savings plans\n`) +
-      uiText(`${backup.savingsMovements.length} biến động tiết kiệm\n\n`, `${backup.savingsMovements.length} savings movements\n\n`) +
-
-      uiText("Toàn bộ dữ liệu và lịch sử hiện tại sẽ bị thay thế, không gộp dữ liệu.","All current data and history will be replaced, not merged.")
-    );
+    const confirmed = await ask({title:uiText("Thay toàn bộ sổ bằng bản sao này?","Replace the whole ledger with this backup?"),action:uiText("Thay toàn bộ","Replace everything"),text:uiText("Dữ liệu và lịch sử hiện tại sẽ bị thay thế, không gộp lại.","Current data and history are replaced, not merged."),details:[[uiText("File","File"),backupFile.files?.[0]?.name??""],[uiText("Tài khoản","Accounts"),String(backup.accounts.length)],[uiText("Giao dịch","Transactions"),String(backup.transactions.length)],[uiText("Lần chuyển","Transfers"),String(backup.transfers.length)],[uiText("Ngân sách","Budgets"),String(backup.budgets.length)],[uiText("Khoản vay","Loans"),String(backup.loans.length)],[uiText("Sổ tiết kiệm","Savings plans"),String(backup.savingsPlans.length)]],cancel:uiText("Giữ sổ hiện tại","Keep current ledger"),danger:true});
     if (!confirmed) return;
 
     restoreButton.disabled = true;
@@ -797,7 +794,7 @@ async function start() {
       pending = null;
       backupFile.value = "";resetComparison();
       try {
-        await showAccounts(finance);
+        await showAccounts(finance, db);
         preview.textContent = uiText("Đã khôi phục sổ.","Ledger restored.");
       } catch {
         preview.textContent = uiText("Đã khôi phục sổ, nhưng chưa cập nhật được giao diện. Hãy tải lại trang.","Ledger restored, but the view could not refresh. Reload the page.");
@@ -813,7 +810,7 @@ async function start() {
   };
 
   dateInput.value = today();
-  await showAccounts(finance);
+  await showAccounts(finance, db);
   saveButton.disabled = false;
 
   form.onsubmit = async (event) => {
@@ -876,7 +873,7 @@ async function start() {
       status.textContent =
         uiText(`Đã thêm ${account.name}.`, `Added ${account.name}.`);
 
-      await showAccounts(finance);
+      await showAccounts(finance, db);
 
     } catch (error) {
 

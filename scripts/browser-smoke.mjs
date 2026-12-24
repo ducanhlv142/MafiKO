@@ -7,6 +7,7 @@ import {mkdtemp,readFile,writeFile,mkdir,rm,readdir} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {resolve,extname,sep,join} from "node:path";
 import {once} from "node:events";
+import {PRESS_YES} from "./browser-harness.mjs";
 const identityDir=await mkdtemp(join(tmpdir(),"mafiko-browser-identity-"));
 const mockCloudConfig={url:"https://abcdefghijklmnopqrst.supabase.co",key:"sb_publishable_synthetic_mock"};
 let mockCloudRow,mockCloudFactors=[],mockCloudProvider="email",mockGoogleChallenge;
@@ -140,7 +141,7 @@ try{
     const cdp=(method,params={},sessionId)=>new Promise((resolve,reject)=>{
         const id=++seq;
         // A promised CDP evaluation must not consume the entire workflow TTL.
-        const timer=setTimeout(()=>{pending.delete(id);reject(Error("Chrome DevTools timed out: "+method));},45000);
+        const timer=setTimeout(()=>{pending.delete(id);reject(Error("Chrome DevTools timed out: "+method+" "+JSON.stringify(params).slice(0,300)));},45000);
         const finish=callback=>value=>{clearTimeout(timer);callback(value);};
         pending.set(id,{resolve:finish(resolve),reject:finish(reject)});
         try{ws.send(JSON.stringify({id,method,params,...(sessionId?{sessionId}:{})}));}
@@ -151,7 +152,7 @@ try{
         if(r.exceptionDetails)throw new Error(r.exceptionDetails.exception?.description??r.exceptionDetails.text);
         return r.result.value;
     }
-    await cdp("Page.enable");await cdp("Runtime.enable");
+    await cdp("Page.enable");await cdp("Runtime.enable");await cdp("Page.addScriptToEvaluateOnNewDocument",{source:PRESS_YES});
     const viewport=async(width,height,mobile=false)=>cdp("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile});
     const assertKuvkoFooter=async()=>{
         await until(()=>js(`(() => {
@@ -247,7 +248,7 @@ try{
     await click("#identity-check");
     await until(()=>js("document.querySelector('#identity-status').dataset.state==='inactive'"),"Local account status missing");
     await change("#identity-handle","smoke-user");await change("#identity-password","synthetic identity password");
-    await js("window.confirm=()=>true;document.querySelector('#identity-register').click()");
+    await js("document.querySelector('#identity-register').click()");
     await until(()=>js("document.querySelector('#identity-status').dataset.state==='active'"),"Local account registration failed");
     assert.equal(await js("document.querySelector('#identity-password').value"),"");
     assert.equal(await js("document.querySelector('#identity-google').disabled"),true);
@@ -261,7 +262,7 @@ try{
     await change("#identity-old-password","synthetic identity password");
     await change("#identity-new-password","synthetic changed password");
     await change("#identity-confirm-password","synthetic changed password");
-    await js("window.confirm=()=>true;document.querySelector('#identity-change-password').click()");
+    await js("document.querySelector('#identity-change-password').click()");
     await until(()=>js("document.querySelector('#identity-status').textContent.includes('Password changed')"),"Local password change failed");
     assert.equal(await js("document.querySelector('#identity-new-password').value"),"");
     await change("#identity-handle","smoke-user");await change("#identity-password","synthetic changed password");
@@ -278,7 +279,7 @@ try{
     const {hotp}=await import("../runtime/accounts/totp.mjs");
     const mfaCode=hotp(mfaBytes,Math.floor(Date.now()/30000));mfaBytes.fill(0);
     await change("#identity-mfa-confirm-code",mfaCode);
-    await js("window.confirm=()=>true;document.querySelector('#identity-mfa-confirm').click()");
+    await js("document.querySelector('#identity-mfa-confirm').click()");
     await until(()=>js("document.querySelector('#identity-mfa-recovery-codes').textContent.trim().split('\\n').length===10"),"MFA recovery codes missing");
     const mfaRecovery=(await js("document.querySelector('#identity-mfa-recovery-codes').textContent")).split("\n");
     assert.equal(await js("document.querySelector('#identity-mfa-setup-key').textContent"),"");
@@ -320,12 +321,12 @@ try{
     await click("#cloud-sync-preview");
     await until(()=>js("document.querySelector('#cloud-sync-status').dataset.state==='preview'"),"Cloud sync preview missing");
     await change("#cloud-sync-password","synthetic browser sync passphrase");await change("#cloud-sync-confirm-password","synthetic browser sync passphrase");
-    await js("window.confirm=()=>true;document.querySelector('#cloud-sync-apply').click()");
+    await js("document.querySelector('#cloud-sync-apply').click()");
     await until(()=>js("document.querySelector('#cloud-sync-status').dataset.state==='synced'"),"Cloud sync upload failed",30000);
     assert.equal(mockCloudRow.revision,1);
     await change("#cloud-sync-password","synthetic browser sync passphrase");await click("#cloud-sync-preview");
     await until(()=>js("document.querySelector('#cloud-sync-status').dataset.state==='identical'"),"Cloud sync readback mismatch",30000);
-    await js("window.confirm=()=>true;document.querySelector('#cloud-sync-save-base').click()");
+    await js("document.querySelector('#cloud-sync-save-base').click()");
     await until(()=>js("document.querySelector('#cloud-sync-status').dataset.state==='base-saved'"),"Common sync base save failed");
     await screenshot("cloud-sync-verified");
     // Independent audited edits on the desktop and the synthetic remote device.
@@ -351,7 +352,7 @@ try{
     await cdp("DOM.setFileInputFiles",{nodeId:mergeNode.nodeId,files:[join(mergeDownloads,mergeFile)]});
     await click("#cloud-sync-verify");
     await until(()=>js("document.querySelector('#cloud-sync-status').dataset.state==='verified'"),"Merge safety verification failed");
-    await js("window.confirm=()=>true;document.querySelector('#cloud-sync-apply').click()");
+    await js("document.querySelector('#cloud-sync-apply').click()");
     await until(()=>js("document.querySelector('#cloud-sync-status').dataset.state==='merged'"),"Merged local ledger not verified",30000);
     assert.equal(mockCloudRow.revision,2);
     assert.equal(mockCloudRow.envelope,remoteEnvelope);
@@ -383,7 +384,7 @@ try{
     // provider challenge on subsequent email sign-in.
     await click("#identity-email");await change("#identity-cloud-email","smoke@example.test");await change("#identity-cloud-code","123456");await click("#identity-verify-code");
     await until(()=>js("document.querySelector('#identity-status').dataset.state==='active'"),"Cloud MFA setup login failed");
-    await js("window.confirm=()=>true;document.querySelector('#identity-cloud-mfa-start').click()");
+    await js("document.querySelector('#identity-cloud-mfa-start').click()");
     await until(()=>js("document.querySelector('#identity-cloud-mfa code').textContent==='JBSWY3DPEHPK3PXP'"),"Cloud MFA setup key unavailable");
     await change("#identity-cloud-mfa-code","123456");await click("#identity-cloud-mfa-confirm");
     await until(()=>js("!document.querySelector('#identity-cloud-mfa-start').hidden && document.querySelector('#identity-cloud-device-proof').options.length===1 && !document.querySelector('#identity-cloud-mfa code').textContent && document.querySelector('#identity-status').dataset.state==='active'"),"Cloud MFA setup did not confirm");
@@ -485,7 +486,7 @@ try{
     await cdp("DOM.setFileInputFiles",{nodeId:migrationNode.nodeId,files:[join(migrationDownloads,migrationFile)]});
     await click("#migration-verify");
     await until(()=>js("document.querySelector('#migration-evidence').dataset.state==='verified'"),"Migration backup verification failed");
-    await js("window.confirm=()=>true;document.querySelector('#shared-ledger-initialize').click()");
+    await js("document.querySelector('#shared-ledger-initialize').click()");
     await until(()=>js("document.querySelector('#shared-ledger-status').dataset.migration==='verified'"),"Shared ledger readback reconciliation failed");
     assert.equal(await js("document.querySelector('#shared-ledger-status').dataset.state"),"ready");
     assert.match(await js("document.querySelector('#shared-ledger-summary').textContent"),/900000 VND/);
@@ -493,7 +494,7 @@ try{
     await change("#shared-command-type","transaction.create");
     await change("#shared-command-kind","expense");await change("#shared-command-category","food");
     await change("#shared-command-amount","10000");await change("#shared-command-note","SQLite-only expense");
-    await js("window.confirm=()=>true;document.querySelector('#shared-command-submit').click()");
+    await js("document.querySelector('#shared-command-submit').click()");
     await until(()=>js("document.querySelector('#shared-ledger-status').dataset.revision==='2'"),"Shared SQLite write failed");
     assert.match(await js("document.querySelector('#shared-ledger-summary').textContent"),/890000 VND/);
     assert.match(await js("document.querySelector('#worth').textContent"),/900[.,\s]000/);
@@ -528,7 +529,7 @@ try{
     await until(()=>js("document.querySelector('#shared-ledger-status')?.dataset.revision==='2'"),"Shared budget editor unavailable");
     await change("#advanced-command-type","budget.save");
     await change("#advanced-field-month","2026-12");await change("#advanced-field-currency","VND");await change("#advanced-field-categoryId","food");await change("#advanced-field-limitMinor","200000");
-    await js("window.confirm=()=>true;document.querySelector('#advanced-command-submit').click()");
+    await js("document.querySelector('#advanced-command-submit').click()");
     await until(()=>js("document.querySelector('#shared-ledger-status')?.dataset.revision==='3'"),"Shared budget save failed");
     assert.match(await js("document.querySelector('#shared-workspace-records').textContent"),/200[.,\\s]000/);
     assert.match(await js("document.querySelector('#shared-ledger-summary').textContent"),/890000 VND/);
@@ -549,7 +550,7 @@ try{
     await navigate("account-demo.html?workspace=shared");
     await until(()=>js("document.querySelector('#shared-ledger-status')?.dataset.revision==='3'"),"Recovery workspace unavailable");
     await change("#shared-command-type","transaction.create");await change("#shared-command-kind","expense");await change("#shared-command-category","food");await change("#shared-command-amount","1000");await change("#shared-command-note","Before restore");
-    await js("window.confirm=()=>true;document.querySelector('#shared-command-submit').click()");
+    await js("document.querySelector('#shared-command-submit').click()");
     await until(()=>js("document.querySelector('#shared-ledger-status')?.dataset.revision==='4'"),"Recovery test write failed");
     assert.match(await js("document.querySelector('#shared-ledger-summary').textContent"),/889000 VND/);
     const recoveryDocument=await cdp("DOM.getDocument");
@@ -559,7 +560,7 @@ try{
     await click("#shared-restore-preview");
     await until(()=>js("!document.querySelector('#shared-restore-confirm').hidden"),"Encrypted restore preview missing",30000);
     assert.match(await js("document.querySelector('#shared-restore-diff').textContent"),/890000 VND/);
-    await js("window.confirm=()=>true;document.querySelector('#shared-restore-confirm').click()");
+    await js("document.querySelector('#shared-restore-confirm').click()");
     await until(()=>js("document.querySelector('#shared-ledger-status')?.dataset.revision==='5'"),"Encrypted SQLite restore failed");
     assert.match(await js("document.querySelector('#shared-ledger-summary').textContent"),/890000 VND/);
     await click("#shared-restore-checkpoint");
@@ -582,7 +583,7 @@ try{
     await click("#vault-verify");
     await until(()=>js("!document.querySelector('#vault-enable').disabled"),"Vault safety file verification failed");
     await change("#vault-password","synthetic vault passphrase");await change("#vault-confirm","synthetic vault passphrase");
-    await js("window.confirm=()=>true;document.querySelector('#vault-enable').click()");
+    await js("document.querySelector('#vault-enable').click()");
     await until(()=>js("document.querySelector('#vault-setup-toggle').parentElement.hidden && document.querySelector('#shared-ledger-status').dataset.state==='ready'"),"Vault activation failed");
     await click("#identity-logout");
     await until(()=>js("document.querySelector('#identity-status').dataset.state==='inactive'"),"Vault sign out failed");
@@ -967,7 +968,7 @@ try{
     await cdp("Page.navigate",{url:origin+"/offline-repair.html"});
     await until(()=>js("typeof document.querySelector('#repair-shell')?.onclick==='function'"),"Recovery page not ready");
     await assertKuvkoFooter();
-    await js("window.confirm=()=>true;document.querySelector('#repair-shell').click()");
+    await js("document.querySelector('#repair-shell').click()");
     await until(()=>js("document.querySelector('#repair-result').textContent.includes('Shell cache repaired')"),"Repair action failed");
     const repaired=await js("caches.keys()");
     assert.ok(repaired.includes("unrelated-test-cache"));
@@ -1021,7 +1022,7 @@ try{
     await until(()=>js("!document.querySelector('#restore-backup').disabled"),"Mobile backup preview failed");
     assert.equal(await js("document.querySelector('#restore-differences').rows.length"),12);
     assert.equal(await js("document.querySelector('#restore-checkpoint').hidden"),true);
-    await js("window.confirm=()=>true;document.querySelector('#restore-backup').click()");
+    await js("document.querySelector('#restore-backup').click()");
     await until(()=>js("document.querySelector('#restore-preview').textContent==='Ledger restored.'"),"Mobile encrypted restore failed");
     await until(()=>js("document.querySelector('.wallet-value')?.textContent.includes('890')"),"Mobile restored wallet missing");
     await screenshot("mobile-restored-wallet");
@@ -1070,7 +1071,7 @@ try{
     })()`);
     assert.deepEqual(recovered,{balance:889000,expense:true});
     await screenshot("portability-verified-safety");
-    await js("window.confirm=()=>true;document.querySelector('#restore-backup').click()");
+    await js("document.querySelector('#restore-backup').click()");
     await until(()=>js("document.querySelector('#restore-preview').textContent==='Ledger restored.'"),"Verified replacement failed");
     await until(()=>js("document.querySelector('.wallet-value')?.textContent.includes('890')"),"Replacement balance missing");
     await writeFile("ui-smoke/portability-evidence.json",JSON.stringify({storesCompared:12,emptyTargetImport:true,nonemptyCheckpointRequired:true,downloadedEncryptedFile:true,wrongFileRejected:true,actualFileVerified:true,checkpointBalance:889000,replacementBalance:890000,offline:true},null,2));
@@ -1156,7 +1157,7 @@ try{
         sync=mountMobileSync(auth,config,gate,()=>panel.invalidate(),mock,vault);
         const signIn=async()=>{if(!await auth.finishGoogle(await auth.startGoogle(),()=>{}))throw Error('Synthetic login failed');panel.update();sync.update();};
         await signIn();
-        window.confirm=()=>true;
+        
         window.__mobileTestSwitch=async()=>{auth.signOut();panel.update();sync.update();subject='42345678-1234-1234-1234-123456789abc';await signIn();};
         window.__mobileTestSeed=()=>auth.withAuthorization(async(identity,token,signal)=>{
             const snapshot=await new MobileAccountLedger(identity,signal,undefined,undefined,vault).read();
@@ -1283,7 +1284,7 @@ try{
     await until(()=>js("!!document.querySelector('#identity-check')"),"CAPTCHA account panel missing");
     await click("#identity-check");await until(()=>js("document.querySelector('#identity-status').dataset.state==='inactive'"),"CAPTCHA status missing");
     await change("#identity-handle","captcha-test");await change("#identity-password","synthetic browser captcha password");
-    await js("window.confirm=()=>true;document.querySelector('#identity-register').click()");
+    await js("document.querySelector('#identity-register').click()");
     await until(()=>js("!document.querySelector('#identity-captcha').hidden && !!document.querySelector('#identity-captcha iframe')"),"CAPTCHA iframe missing");
     assert.equal(await js("document.querySelector('#identity-captcha iframe').getAttribute('sandbox')"),"allow-scripts allow-same-origin");
     assert.equal(await js("document.querySelector('#identity-captcha iframe').src"),challengeOrigin+"/captcha/register/local");

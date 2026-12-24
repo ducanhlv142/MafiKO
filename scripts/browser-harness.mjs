@@ -4,6 +4,8 @@ import {mkdtemp,readFile,rm,mkdir,writeFile} from "node:fs/promises";
 import {once} from "node:events";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
+/** Presses the action button of MafiKO's own confirmation, unless a test sets window.askManually. */
+export const PRESS_YES="new MutationObserver(()=>{if(!window.askManually)document.querySelector('#ask-dialog[open] .ask-yes')?.click();}).observe(document,{childList:true,subtree:true,attributes:true,attributeFilter:['open']})";
 export const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 export async function until(check,message,ms=15000){
     const deadline=Date.now()+ms;let failure;
@@ -43,7 +45,7 @@ export async function launchBrowser(){
             if(result.exceptionDetails)throw Error(result.exceptionDetails.exception?.description??result.exceptionDetails.text);
             return result.result.value;
         };
-        await cdp("Page.enable");await cdp("Runtime.enable");await cdp("Network.enable");
+        await cdp("Page.enable");await cdp("Runtime.enable");await cdp("Page.addScriptToEvaluateOnNewDocument",{source:PRESS_YES});await cdp("Network.enable");
         return {
             cdp,js,exceptions,requests,retries,onEvent:(name,handler)=>listeners.set(name,handler),close:async()=>{socket.close();await close();},
             viewport:(width,height,mobile=false)=>cdp("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile}).then(()=>cdp("Emulation.setTouchEmulationEnabled",{enabled:mobile})),

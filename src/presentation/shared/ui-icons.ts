@@ -30,6 +30,8 @@ const shapes:Record<string,readonly string[]>={
     grip:["M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"],
     trash:["M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"],edit:["M4 20l4-1L19 8l-3-3L5 16z"],
     user:["M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0z","M4 21c0-4 3.5-7 8-7s8 3 8 7"],
+    alert:["M12 3.5 2.8 19.5h18.4z","M12 10v4.2","M12 17v.1"],
+    help:["M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18z","M9.6 9.4a2.5 2.5 0 1 1 3.4 2.5c-.7.3-1 .8-1 1.6v.3","M12 16.8v.1"],
     lock:["M6 11h12v10H6z","M8 11V7a4 4 0 1 1 8 0v4"],
 };
 export function uiIcon(name:string):SVGSVGElement {

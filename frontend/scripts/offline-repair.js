@@ -1,6 +1,5 @@
 const button=document.getElementById("repair-shell"),status=document.getElementById("repair-result");
 button.onclick=async()=>{
-    if(!confirm("Save your work and close all other MafiKO windows first. Repair static app cache only?"))return;
     button.disabled=true;
     try{
         const registration=await navigator.serviceWorker.getRegistration("/");

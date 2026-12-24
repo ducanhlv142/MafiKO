@@ -22,6 +22,9 @@ import { isValidTransfer } from
 import { isISODate } from
     "../../domain/finance/validation.js";
 
+import { isUsable } from
+    "../../domain/finance/account-lifecycle.js";
+
 import { DomainError } from
     "../../domain/finance/errors.js";
 
@@ -67,6 +70,9 @@ function requireAccount(
     if (!isValidAccount(account)) {
         throw new DomainError("INVALID_ACCOUNT");
     }
+
+    // Only new records go through here.
+    if (!isUsable(account)) throw new DomainError("ACCOUNT_LOCKED");
 
     return account;
 }

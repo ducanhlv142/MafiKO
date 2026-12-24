@@ -1,3 +1,4 @@
+import { ask } from "./ask.js";
 import {mergeFinanceBranches} from "../../storage/three-way-merge.js";
 import type {FinanceBackup} from "../../storage/backup";
 import {BACKUP_STORES} from "../../storage/backup.js";
@@ -75,7 +76,7 @@ export function mountCloudSync(parent:HTMLElement,language:"vi"|"en",getSession:
     }
     saveBase.onclick=()=>void run(async(s,valid)=>{
         const p=plan;if(!p?.identical||!p.local.initialized||!p.remote.initialized)return;
-        if(!window.confirm(say("Lưu bản cloud đã đối chiếu làm mốc hợp nhất trên PC này?","Save the reconciled cloud snapshot as this PC's merge base?")))return;
+        if(!await ask({title:say("Lưu làm mốc hợp nhất?","Save as the merge base?"),action:say("Lưu mốc","Save base"),text:say("Bản cloud đã đối chiếu sẽ là mốc trên PC này.","The reconciled cloud version becomes the base on this PC.")}))return;
         await api("cloud/sync/save-base",{localRevision:p.local.revision,localDigest:p.local.digest,cloudRevision:p.remote.revision,cloudDigest:p.remote.digest},s);
         if(valid())report("base-saved",say("Đã lưu mốc chung mã hóa cho thiết bị này.","Encrypted common base saved for this device."));
     });
@@ -131,7 +132,7 @@ export function mountCloudSync(parent:HTMLElement,language:"vi"|"en",getSession:
         const p=plan,upload=pushing(),merge=direction.value==="merge",secret=password.value,repeat=confirmation.value;password.value=confirmation.value="";
         if(!p||p.identical||!["push","pull","merge"].includes(direction.value)||needsBackup()&&!verified)return;
         if(upload&&(secret!==repeat||secret.length<12)){report("preview",say("Nhập hai mật khẩu mã hóa giống nhau.","Enter matching encryption passphrases."));return;}
-        if(!window.confirm(merge?say("Ghi bản hợp nhất đã xem trước vào SQLite? Cloud không thay đổi; cần so sánh lại trước khi tải lên.","Apply the previewed merge to SQLite? Cloud stays unchanged; compare again before uploading."):say("Xác nhận sao chép snapshot "+(upload?"PC → Cloud":"Cloud → PC")+" cho tài khoản "+(s.active?s.user.handle:"")+"? Không gộp dữ liệu.","Confirm snapshot copy "+(upload?"PC → Cloud":"Cloud → PC")+" for "+(s.active?s.user.handle:"")+"? No merge.")))return;
+        if(!await ask(merge?{title:say("Ghi bản hợp nhất vào SQLite?","Write the merge to SQLite?"),text:say("Cloud không thay đổi. Cần so sánh lại trước khi tải lên.","The cloud stays unchanged. Compare again before uploading."),action:say("Ghi bản hợp nhất","Write merge"),danger:true}:{title:upload?say("Chép sổ PC lên cloud?","Copy the PC ledger to the cloud?"):say("Chép sổ cloud về PC?","Copy the cloud ledger to this PC?"),text:say("Bản đích được thay thế, không gộp dữ liệu.","The destination is replaced, not merged."),details:[[say("Tài khoản","Account"),s.active?s.user.handle:""]],action:say("Chép và thay thế","Copy and replace"),danger:true}))return;
         const l=await local(s),r=await remote(s);if(!valid())return;
         if(!sameVersion(l,p.local)||!sameVersion(r,p.remote))throw Error("LEDGER_CONFLICT");
         if(merge&&l.initialized&&p.merged){

@@ -1,3 +1,4 @@
+import { ask } from "./ask.js";
 import {assertMigrationSource,assertMigrationMatch} from "../../storage/verified-migration.js";
 import {createRestoreCheckpoint,verifyCheckpointFile} from "../../storage/data-portability.js";
 import {unlockBackup,isProtectedBackup,assertFileSize,MAX_PROTECTED_BYTES} from "../../storage/protected-backup.js";
@@ -178,7 +179,7 @@ export function mountSharedLedger(parent:HTMLElement,language:"vi"|"en",getSessi
         const passphrase=vaultPassword.value,confirmation=vaultConfirm.value,source=vaultSource;
         vaultPassword.value=vaultConfirm.value="";
         if(!vaultVerified||!source||passphrase!==confirmation||[...passphrase].length<12){vaultError(Error("VAULT_PASSPHRASE_INVALID"));return;}
-        if(!window.confirm(say("Bật mã hóa sổ SQLite và bản khôi phục? Giữ backup đã xác minh. Không có chức năng đặt lại mật khẩu kho.","Encrypt SQLite ledger and restore checkpoint? Keep the verified backup. There is no vault password reset.")))return;
+        if(!await ask({title:say("Mã hóa sổ SQLite?","Encrypt the SQLite ledger?"),action:say("Mã hóa","Encrypt"),text:say("Hãy giữ bản sao đã xác minh. Mật khẩu kho không thể đặt lại.","Keep your verified backup. The vault passphrase cannot be reset.")}))return;
         try{
             await vaultApi("enable",{confirm:true,passphrase,expectedRevision:source.revision,expectedDigest:source.digest},s);
             if(valid())await loadLedger(s,valid);
@@ -234,7 +235,7 @@ export function mountSharedLedger(parent:HTMLElement,language:"vi"|"en",getSessi
     });
     commit.onclick=()=>void run(async(s,valid)=>{
         const snapshot=pending;if(!snapshot||!checkpointVerified||!s.active||!valid())return;
-        if(!window.confirm(say("Khởi tạo sổ chung cho tài khoản ","Initialize a shared ledger for ")+s.user.handle+say("? Không ghi đè, không đồng bộ cloud.","? No overwrite or cloud synchronization.")))return;
+        if(!await ask({title:say("Khởi tạo sổ cho tài khoản này?","Initialize a ledger for this account?"),action:say("Khởi tạo","Initialize"),text:say("Không ghi đè dữ liệu và không đồng bộ cloud.","Nothing is overwritten or synced."),details:[[say("Tài khoản","Account"),s.user.handle]]}))return;
         if(source==="browser"){
             const db=await openDatabase();let live:FinanceBackup;try{live=await createBackup(db);}finally{db.close();}
             if(!valid())return;if(!BACKUP_STORES.every(store=>sameRecordSet(live[store],snapshot[store])))throw Error("STALE_PREVIEW");

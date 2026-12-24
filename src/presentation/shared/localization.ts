@@ -98,6 +98,8 @@ const enErrors: Record<DomainErrorCode, string> = {
     CURRENCY_MISMATCH: "Currency mismatch.", SAME_ACCOUNT: "Source and destination must differ.",
     MONEY_OVERFLOW: "Amount exceeds the safe range.", MONEY_FORMAT: "Invalid amount format.",
     MONEY_PRECISION: "Invalid currency precision.", INVALID_RATIO: "Invalid ratio.",
+    ACCOUNT_LOCKED: "This wallet is frozen or closed. Reopen it before adding records.", ACCOUNT_IN_USE: "This wallet has records, so it cannot be deleted. Close it to keep its history.",
+    ACCOUNT_NOT_EMPTY: "This wallet still has a balance, so it cannot be closed yet.", ACCOUNT_SCHEDULED: "An active schedule still uses this wallet. Pause it or change its wallet first.",
     ACCOUNT_NOT_FOUND: "Account not found.", RECORD_NOT_FOUND: "Record not found.",
     RECORD_CONFLICT: "The record has changed.", UNBALANCED_LEDGER_EVENT: "Unbalanced ledger event.",
     LEDGER_POSITION_MISMATCH: "Ledger position mismatch.", INVALID_CATEGORY: "Invalid category.",

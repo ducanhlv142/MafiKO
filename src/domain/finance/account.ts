@@ -14,6 +14,9 @@ import {
 export type AccountKind =
   typeof accountKinds[number];
 
+export const accountStatuses = ["frozen", "closed"] as const;
+export type AccountStatus = typeof accountStatuses[number];
+
 export interface Account extends RecordMetadata {
   id: string;
   name: string;
@@ -23,6 +26,8 @@ export interface Account extends RecordMetadata {
 
   openingBalanceMinor: number;
   openingBalanceDate: string;
+  /** Absent while in use. Frozen: money is still there but cannot move. Closed: no longer used. */
+  status?: AccountStatus;
 }
 
 export const accountKinds = [
@@ -59,6 +64,7 @@ export function isValidAccount(
     isValidAccountKind(account.kind) &&
     isValidCurrency(account.currency) &&
     isSafeMinor(account.openingBalanceMinor) &&
-    isISODate(account.openingBalanceDate)
+    isISODate(account.openingBalanceDate) &&
+    (account.status === undefined || accountStatuses.includes(account.status))
   );
 }

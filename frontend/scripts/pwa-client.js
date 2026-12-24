@@ -67,7 +67,7 @@ export function initPwa(language){
     }
     check.onclick=()=>void connect();
     repair.onclick=()=>{
-        if(!window.confirm(local?say("Đã lưu công việc và bật server local? Mở trang sửa bộ nhớ đệm; không xóa sổ.","Saved your work and started the local server? Open the cache repair page; ledger data is not deleted."):say("Đã lưu công việc và kết nối Internet? Mở trang sửa bộ nhớ đệm; không xóa sổ.","Saved your work and reconnected to the internet? Open cache repair; ledger data is not deleted.")))return;
+// The repair page explains the step and asks for the final press.
         location.assign("/offline-repair.html");
     };
     window.addEventListener("online",render);window.addEventListener("offline",render);

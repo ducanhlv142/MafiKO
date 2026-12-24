@@ -1,3 +1,4 @@
+import type { AccountMutationCommand } from "../commands/account-mutation";
 import type { TransactionAllocation } from "../../domain/finance/transaction";
 import type { RecurringRule } from "../../domain/finance/recurring";
 import type { FinancialGoal } from "../../domain/finance/goal";
@@ -242,6 +243,9 @@ export class FinanceService {
         return this.repository.mutate({ type: "savings.mutate", expected, change, maxDate });
     }
 
+    changeAccount(command: AccountMutationCommand): Promise<void> {
+        return this.repository.mutate(command);
+    }
     saveGoal(goal: FinancialGoal, expected?: FinancialGoal): Promise<void> {
         return this.repository.mutate({ type: "goal.save", goal, expected });
     }

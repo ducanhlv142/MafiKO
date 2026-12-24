@@ -1,3 +1,5 @@
+import { walletOption } from "../presentation/wallets/wallet-option.js";
+import { ask } from "../presentation/shared/ask.js";
 import { uiText } from "../presentation/shared/workspace-localization.js";
 import type { RecurringRule } from "../domain/finance/recurring";
 import type { FinanceBackup } from "./backup";
@@ -31,7 +33,7 @@ function reset() {
     editing=undefined;form.reset();
     const select=field("account") as HTMLSelectElement;
     select.replaceChildren(new Option(uiText("Chọn tài khoản","Select account"),""));
-    for(const a of snapshot.accounts) select.add(new Option(a.name+" · "+a.currency,a.id));
+    for(const a of snapshot.accounts) select.add(walletOption(a));
     put("start",today());categories();
     field("start").disabled=false;field("frequency").disabled=false;
     el("form-title").textContent=uiText("Tạo lịch","Create schedule");
@@ -66,8 +68,8 @@ function render(){
     for(const {rule,date:scheduled} of pending){
         const item=card(due,rule);
         append(item,"p", uiText("Ngày đến hạn: ","Due date: ")+scheduled+(scheduled<date?uiText(" · Quá hạn"," · Overdue"):uiText(" · Hôm nay"," · Today")));
-        button(item,uiText("Xác nhận ghi sổ","Confirm posting"),()=>{if(window.confirm(uiText("Ghi giao dịch ngày ","Post transaction dated ")+scheduled+"?"))void write(()=>finance.resolveRecurring(rule,scheduled,"post",today()));});
-        button(item,uiText("Bỏ qua kỳ này","Skip occurrence"),()=>{if(window.confirm(uiText("Bỏ qua kỳ ","Skip occurrence ")+scheduled+uiText("? Không ghi giao dịch.","? No transaction will be posted.")))void write(()=>finance.resolveRecurring(rule,scheduled,"skip",today()));});
+        button(item,uiText("Xác nhận ghi sổ","Confirm posting"),async ()=>{if(await ask({title:uiText("Ghi giao dịch của kỳ này?","Post this occurrence?"),action:uiText("Ghi vào sổ","Post"),details:[[uiText("Ngày","Date"),scheduled]]}))void write(()=>finance.resolveRecurring(rule,scheduled,"post",today()));});
+        button(item,uiText("Bỏ qua kỳ này","Skip occurrence"),async ()=>{if(await ask({title:uiText("Bỏ qua kỳ này?","Skip this occurrence?"),action:uiText("Bỏ qua kỳ","Skip"),text:uiText("Không có giao dịch nào được ghi.","No transaction is posted."),details:[[uiText("Ngày","Date"),scheduled]]}))void write(()=>finance.resolveRecurring(rule,scheduled,"skip",today()));});
     }
     if(!pending.length)append(due,"p",uiText("Không có kỳ đến hạn.","No due occurrences."));
     for(const r of snapshot.recurringRules){
@@ -76,7 +78,7 @@ function render(){
         append(item,"p",uiText("Đã xử lý: ","Processed: ")+r.cursor+uiText(" kỳ"," occurrences"));
         button(item,uiText("Sửa","Edit"),()=>edit(r));
         if(next)button(item,r.paused?uiText("Tiếp tục","Resume"):uiText("Tạm dừng","Pause"),()=>void write(()=>finance.saveRecurring({...r,paused:!r.paused},r)));
-        button(item,uiText("Xóa","Delete"),()=>{if(window.confirm(uiText("Xóa lịch? Các giao dịch đã ghi vẫn giữ nguyên.","Delete schedule? Posted transactions will be retained.")))void write(()=>finance.deleteRecurring(r));});
+        button(item,uiText("Xóa","Delete"),async ()=>{if(await ask({title:uiText("Xóa lịch định kỳ này?","Delete this schedule?"),action:uiText("Xóa lịch","Delete schedule"),text:uiText("Các giao dịch đã ghi vẫn giữ nguyên.","Transactions already posted are kept."),danger:true}))void write(()=>finance.deleteRecurring(r));});
     }
     if(!snapshot.recurringRules.length)append(rules,"p",uiText("Chưa có lịch.","No schedules."));
 }

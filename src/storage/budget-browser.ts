@@ -1,3 +1,4 @@
+import { ask } from "../presentation/shared/ask.js";
 import { localizedError } from "../presentation/shared/localization.js";
 import { uiText } from "../presentation/shared/workspace-localization.js";
 import { minorToDecimalString } from "../domain/finance/money.js";
@@ -318,11 +319,7 @@ async function start() {
             deleteButton.onclick = async () => {
                 if (writing) return;
 
-                const confirmed = window.confirm(
-                    uiText(`Xóa ngân sách "${catalog.getLabel(budget.categoryId)}"?\n\n`, `Delete budget "${catalog.getLabel(budget.categoryId)}"?\n\n`) +
-                    uiText(`Hạn mức: ${money(budget.limitMinor)}\n\n`, `Limit: ${money(budget.limitMinor)}\n\n`) +
-                    uiText("Các giao dịch thu chi vẫn được giữ nguyên.","Existing transactions are retained.")
-                );
+                const confirmed = await ask({title:uiText("Xóa ngân sách này?","Delete this budget?"),action:uiText("Xóa ngân sách","Delete budget"),text:uiText("Các giao dịch thu chi vẫn được giữ nguyên.","Your transactions are kept."),details:[[uiText("Danh mục","Category"),catalog.getLabel(budget.categoryId)],[uiText("Hạn mức","Limit"),money(budget.limitMinor)]],danger:true});
 
                 if (!confirmed) return;
 
@@ -480,12 +477,7 @@ async function start() {
             const existing = visibleBudgets.get(budget.id);
 
             if (existing) {
-                const confirmed = window.confirm(
-                    uiText("Ngân sách này đã tồn tại.\n\n", "This budget already exists.\n\n") +
-                    uiText(`Hạn mức cũ: ${formatMoney(existing.limitMinor, existing.currency)}\n`, `Previous limit: ${formatMoney(existing.limitMinor, existing.currency)}\n`) +
-                    uiText(`Hạn mức mới: ${formatMoney(budget.limitMinor, budget.currency)}\n\n`, `New limit: ${formatMoney(budget.limitMinor, budget.currency)}\n\n`) +
-                    uiText("Xác nhận cập nhật?","Confirm update?")
-                );
+                const confirmed = await ask({title:uiText("Ngân sách này đã có. Cập nhật?","This budget exists. Update it?"),action:uiText("Cập nhật","Update"),details:[[uiText("Hạn mức cũ","Previous limit"),formatMoney(existing.limitMinor, existing.currency)],[uiText("Hạn mức mới","New limit"),formatMoney(budget.limitMinor, budget.currency)]]});
 
                 if (!confirmed) return;
             }

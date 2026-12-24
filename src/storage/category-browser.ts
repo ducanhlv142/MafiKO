@@ -1,3 +1,4 @@
+import { ask } from "../presentation/shared/ask.js";
 import { localizedError } from "../presentation/shared/localization.js";
 import { uiText } from "../presentation/shared/workspace-localization.js";
 import { openDatabase } from "./database.js";
@@ -177,7 +178,7 @@ async function start() {
             : "expense";
     }
 
-    function confirmDiscardDraft(): boolean {
+    async function confirmDiscardDraft(): Promise<boolean> {
 
         if (
             editing === null &&
@@ -186,9 +187,7 @@ async function start() {
             return true;
         }
 
-        return window.confirm(
-            uiText("Bỏ nội dung đang nhập hoặc chỉnh sửa?","Discard unsaved input or edits?")
-        );
+        return await ask({title:uiText("Bỏ phần đang nhập?","Discard what you typed?"),action:uiText("Bỏ","Discard"),text:uiText("Nội dung chưa lưu sẽ mất.","Unsaved content will be lost."),cancel:uiText("Tiếp tục sửa","Keep editing"),danger:true});
     }
 
     // ====================================
@@ -260,13 +259,13 @@ async function start() {
         renderParents("");
     }
 
-    function openEdit(
+    async function openEdit(
         record: CategoryRecord
-    ): void {
+    ): Promise<void> {
 
         if (busy || !ready) return;
 
-        if (!confirmDiscardDraft()) return;
+        if (!await confirmDiscardDraft()) return;
 
         // Keep the original record for conflict detection.
 
@@ -449,19 +448,11 @@ async function start() {
 
                 if (busy || !ready) return;
 
-                const confirmed = window.confirm(
-
-                    record.archived
-
-                        ? uiText(`Khôi phục danh mục "${record.name}"?`, `Restore category "${record.name}"?`)
-
-                        : uiText(`Lưu trữ danh mục "${record.name}"?\n\n`, `Archive category "${record.name}"?\n\n`) +
-                        uiText("Giao dịch và ngân sách cũ vẫn được giữ nguyên.","Existing transactions and budgets will be retained.")
-                );
+                const confirmed = await ask(record.archived?{title:uiText("Dùng lại danh mục này?","Restore this category?"),details:[[uiText("Danh mục","Category"),record.name]],action:uiText("Dùng lại","Restore")}:{title:uiText("Lưu trữ danh mục này?","Archive this category?"),text:uiText("Danh mục không còn hiện khi ghi mới. Giao dịch và ngân sách cũ vẫn giữ nguyên.","It no longer appears for new records. Existing transactions and budgets are kept."),details:[[uiText("Danh mục","Category"),record.name]],action:uiText("Lưu trữ","Archive")});
 
                 if (!confirmed) return;
 
-                if (!confirmDiscardDraft()) return;
+                if (!await confirmDiscardDraft()) return;
 
                 await runWrite(
 
@@ -648,11 +639,11 @@ async function start() {
         }
     };
 
-    cancelButton.onclick = () => {
+    cancelButton.onclick = async () => {
 
         if (busy) return;
 
-        if (!confirmDiscardDraft()) return;
+        if (!await confirmDiscardDraft()) return;
 
         resetForm();
 
@@ -674,7 +665,7 @@ async function start() {
 
         if (busy) return;
 
-        if (!confirmDiscardDraft()) return;
+        if (!await confirmDiscardDraft()) return;
 
         busy = true;
 
