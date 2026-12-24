@@ -21,13 +21,14 @@ make_app() { # <sdk> <target> <platform name> <directory> [swift flags]
 version=$1; build=$2
 make_app iphoneos arm64-apple-ios16.0 iPhoneOS "$out/Payload"
 # Two simulator copies for the tests: one without sign-in, one with a synthetic project.
-make_test() {
+make_test() { # <directory> [swift flags]
+  local name=$1; shift
   (cd "$root" && npm run package:mobile > /dev/null)
-  make_app iphonesimulator "$(uname -m)-apple-ios16.0-simulator" iPhoneSimulator "$out/$1" -D SMOKE
-  node "$root/mobile/smoke/steps.mjs" > "$out/$1/MafiKO.app/smoke.json"
+  make_app iphonesimulator "$(uname -m)-apple-ios16.0-simulator" iPhoneSimulator "$out/$name" -D SMOKE "$@"
+  node "$root/mobile/smoke/steps.mjs" > "$out/$name/MafiKO.app/smoke.json"
 }
 MAFIKO_CLOUD_CONFIG=none make_test simulator
-MAFIKO_MOBILE_SUPABASE_URL=https://abcdefghijklmnopqrst.supabase.co MAFIKO_MOBILE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_synthetic_mock make_test simulator-signin
+MAFIKO_MOBILE_SUPABASE_URL=https://abcdefghijklmnopqrst.supabase.co MAFIKO_MOBILE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_synthetic_mock make_test simulator-signin -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __entitlements -Xlinker "$here/simulator.entitlements"
 cp "$root/mobile/smoke/provider.js" "$out/simulator-signin/MafiKO.app/"
 codesign --force --sign - "$out/simulator/MafiKO.app"; codesign --force --sign - "$out/simulator-signin/MafiKO.app"
 (cd "$out" && zip -qry -X MafiKO-unsigned.ipa Payload)
