@@ -1,5 +1,11 @@
+import { isSafeRedirect } from "../../application/mobile-oauth-flow.js";
 import type { MobileCredential, MfaSetupInput, MfaRemovalInput, MfaRemovalResult } from "../../application/mobile-auth-controller.js";
+const validRefresh=(value:unknown):value is string=>typeof value==="string"&&/^[A-Za-z0-9._~-]{8,4096}$/.test(value);
 const uuid=(value:unknown):value is string=>typeof value==="string"&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(value);
+/** rejected: the provider refused the credential. Otherwise the provider could not be reached. */
+export class CloudAuthError extends Error {
+    constructor(readonly rejected: boolean) { super("Cloud authentication failed"); this.name = "CloudAuthError"; }
+}
 // Mobile provider transport; callers must consume a correlated single-use callback first.
 export interface MobileCloudConfig { url: string; key: string }
 export class MobileSupabaseAuth {
@@ -14,25 +20,25 @@ export class MobileSupabaseAuth {
     }
     authorize(redirect: string, state: string, challenge: string): string {
         const target = new URL(redirect);
-        if (target.protocol !== "https:" || target.username || target.password || target.search || target.hash ||
+        if (!isSafeRedirect(target) || target.username || target.password || target.search || target.hash ||
             !/^[A-Za-z0-9_-]{43}$/.test(state) || !/^[A-Za-z0-9_-]{43}$/.test(challenge)) throw Error("Invalid OAuth request");
         // Supabase owns upstream OAuth state. Correlate the application callback via redirect_to.
         target.searchParams.set("state", state);
         const url = new URL(this.origin + "/auth/v1/authorize");
         url.search = new URLSearchParams({ provider: "google", redirect_to: target.href,
-            code_challenge: challenge, code_challenge_method: "s256" }).toString();
+            code_challenge: challenge, code_challenge_method: "s256", prompt: "select_account" }).toString();
         return url.href;
     }
     private async request(path: string, signal: AbortSignal,
         input?: Record<string,string>, token?: string,method?:string): Promise<Record<string,unknown>> {
-        const response = await this.fetcher(this.origin + "/auth/v1" + path, {
+        const response = await this.fetcher.call(globalThis, this.origin + "/auth/v1" + path, {
             method: method??(input ? "POST" : "GET"),
             headers: { apikey: this.key, ...(input ? {"Content-Type":"application/json"} : {}),
                 ...(token ? {Authorization:"Bearer "+token} : {}) },
             body: input ? JSON.stringify(input) : undefined, signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]),
             redirect: "error", cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer"
-        });
-        if (!response.ok) { await response.body?.cancel(); throw Error("Cloud authentication failed"); }
+        }).catch(() => { signal.throwIfAborted(); throw new CloudAuthError(false); });
+        if (!response.ok) { await response.body?.cancel(); throw new CloudAuthError(response.status === 400 || response.status === 401 || response.status === 403); }
         if(response.status===204)return {};
         const reader = response.body?.getReader();
         if (!reader) throw Error("Empty authentication response");
@@ -58,6 +64,16 @@ export class MobileSupabaseAuth {
         const tokens=await this.request("/token?grant_type=pkce",signal,{auth_code:code,code_verifier:verifier});
         return this.verified(tokens,started,signal);
     }
+    /** Refresh tokens are single use: the caller must store the new one before using the result. */
+    async refresh(refreshToken: string, signal: AbortSignal): Promise<MobileCredential> {
+        if (!validRefresh(refreshToken)) throw new CloudAuthError(true);
+        const started=this.now();
+        const tokens=await this.request("/token?grant_type=refresh_token",signal,{refresh_token:refreshToken});
+        if (!validRefresh(tokens.refresh_token)) throw Error("Invalid cloud token");
+        return this.verified(tokens,started,signal);
+    }
+    /** Ends only this device's session. Best effort: signing out must also work offline. */
+    async revoke(accessToken: string, signal: AbortSignal): Promise<void> { await this.request("/logout?scope=local",signal,undefined,accessToken,"POST"); }
     private mfa(user:Record<string,unknown>,access:string):NonNullable<MobileCredential["mfa"]>{
         const raw=user.factors===undefined?[]:user.factors;
         if(!Array.isArray(raw)||raw.some(f=>!uuid(f?.id)||!["verified","unverified"].includes(f.status)||typeof f.factor_type!=="string"))throw Error("Invalid MFA factors");
@@ -85,7 +101,9 @@ export class MobileSupabaseAuth {
             (user.is_anonymous!==undefined && user.is_anonymous!==false) ||
             typeof user.email_confirmed_at!=="string" || !user.email_confirmed_at ||
             metadata?.provider!=="google" || expiresAt<=this.now()) throw Error("Unverified cloud identity");
-        return {identity:Object.freeze({issuer:this.origin+"/auth/v1",subject:user.id,expiresAt}),accessToken:access,mfa:this.mfa(user,access)};
+        return {identity:Object.freeze({issuer:this.origin+"/auth/v1",subject:user.id,expiresAt}),accessToken:access,mfa:this.mfa(user,access),
+            ...(validRefresh(tokens.refresh_token)?{refreshToken:tokens.refresh_token}:{}),
+            ...(typeof user.email==="string"&&user.email.length<=254?{email:user.email}:{})};
     }
     private async current(credential:MobileCredential,signal:AbortSignal){
         const user=await this.request("/user",signal,undefined,credential.accessToken);

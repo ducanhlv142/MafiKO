@@ -10,10 +10,12 @@ function base64url(bytes: Uint8Array): string {
 function randomToken(): string {
     return base64url(crypto.getRandomValues(new Uint8Array(32)));
 }
+/** HTTPS, or the literal loopback address used by the PC launcher (RFC 8252). "localhost" is not accepted. */
+export const isSafeRedirect = (url: URL): boolean => url.protocol === "https:" || url.protocol === "http:" && url.hostname === "127.0.0.1";
 function validRedirect(raw: string): URL {
     const url = new URL(raw);
-    if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash)
-        throw Error("OAuth redirect must be an exact HTTPS URL");
+    if (!isSafeRedirect(url) || url.username || url.password || url.search || url.hash)
+        throw Error("OAuth redirect must be an exact HTTPS or loopback URL");
     return url;
 }
 export async function pkceChallenge(verifier: string): Promise<string> {

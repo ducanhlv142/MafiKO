@@ -4,7 +4,7 @@ export type CloudFactor={id:string;label:string};
 export type MfaSetupInput={name?:string;proofFactorId?:string;code?:string};
 export type MfaRemovalInput={factorId:string;proofFactorId:string;code:string};
 export type MfaRemovalResult={removed:boolean;sessionsRevoked:boolean};
-export type MobileCredential={identity:VerifiedIdentity;accessToken:string;mfa?:{aal:"aal1"|"aal2";enrolled:boolean;total?:number;factors:CloudFactor[]}};
+export type MobileCredential={identity:VerifiedIdentity;accessToken:string;refreshToken?:string;email?:string;mfa?:{aal:"aal1"|"aal2";enrolled:boolean;total?:number;factors:CloudFactor[]}};
 export type MobileAuthState=MobileSessionState|{status:"mfa-required";factors:CloudFactor[]};
 export interface MobileAuthTransport {
     authorize(redirect: string, state: string, challenge: string): string;
@@ -49,6 +49,8 @@ export class MobileAuthController {
         }
         return state;
     }
+    // Read once by the sign-in page, which seals it for this device.
+    get verifiedCredential():MobileCredential|undefined{return this.state.status==="verified"?this.credential:undefined;}
     get mfaEnabled():boolean{return this.credential?.mfa?.enrolled===true;}
     get mfaFactors():CloudFactor[]{return this.state.status==="verified"?(this.credential?.mfa?.factors??[]).map(f=>({...f})):[];}
     signOut(): void { this.clear(); this.flow.cancel(); }

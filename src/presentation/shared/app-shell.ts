@@ -5,6 +5,7 @@ import type { Language, MessageKey } from "./localization";
 import { navigation, currentPage, searchNavigation } from "./navigation.js";
 import type { NavEntry } from "./navigation";
 import { mountAppearance } from "./appearance.js";
+import { mountAccountMenu } from "../account/account-menu.js";
 import { mountCalmMode } from "./calm-mode.js";
 import { uiIcon } from "./ui-icons.js";
 
@@ -69,7 +70,7 @@ if(nav&&header&&page){
     document.body.append(languageDialog);
     languageButton.onclick=()=>{languageDialog.showModal();languageButton.setAttribute("aria-expanded","true");};
     languageDialog.addEventListener("close",()=>{languageButton.setAttribute("aria-expanded","false");languageButton.focus();});
-    header.append(mobile,crumb,search,quick,mountCalmMode(lang),mountAppearance(lang),languageButton);
+    header.append(mobile,crumb,search,quick,mountCalmMode(lang),mountAppearance(lang),languageButton,...(shared?[]:[mountAccountMenu(lang)]));
     // Thumb-reachable mobile navigation. The sidebar still exposes every workspace.
     const bottom=element("nav","mobile-tabs");bottom.id="mobile-tabs";bottom.setAttribute("aria-label",say("Điều hướng nhanh","Quick navigation"));
     const tabLabels={home:say("Tổng quan","Overview"),accounts:say("Ví","Wallets"),transactions:say("Thu chi","Ledger"),mind:"Mind"};

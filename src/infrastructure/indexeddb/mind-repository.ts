@@ -18,11 +18,11 @@ export class MindStorageError extends Error {
     constructor(readonly code: "LOCKED" | "CONFLICT" | "PASSWORD" | "CORRUPT" | "UNAVAILABLE") { super("MIND_" + code); this.name = "MindStorageError"; }
 }
 
-function open(): Promise<IDBDatabase> {
+function open(name: string): Promise<IDBDatabase> {
     return new Promise((resolve, reject) => {
         const fail = () => reject(new MindStorageError("UNAVAILABLE"));
         let request: IDBOpenDBRequest;
-        try { request = indexedDB.open(MIND_DATABASE, MIND_VERSION); } catch { fail(); return; }
+        try { request = indexedDB.open(name, MIND_VERSION); } catch { fail(); return; }
         request.onupgradeneeded = () => { request.result.createObjectStore(STORE, { keyPath: "id" }); };
         request.onblocked = fail;
         request.onerror = fail;
@@ -45,13 +45,15 @@ function decode(text: string): MindJournal {
 const context = (revision: number, updatedAt: string) => ({ issuer: "mafiko:mind", subject: "local-journal", revision, updatedAt });
 
 export class MindRepository {
+    readonly #name: string;
     #key?: VaultKey;
     #journal?: MindJournal;
     #revision = 0;
     #encrypted = false;
+    constructor(name: string = MIND_DATABASE) { this.#name = name; }
 
     async #read(): Promise<Row | undefined> {
-        const db = await open();
+        const db = await open(this.#name);
         try {
             return parseRow(await new Promise((resolve, reject) => {
                 const request = db.transaction(STORE, "readonly").objectStore(STORE).get(KEY);
@@ -66,7 +68,7 @@ export class MindRepository {
         const expected = this.#revision, revision = expected + 1, updatedAt = new Date().toISOString(), text = JSON.stringify(journal);
         const sealed = key ? await sealMobilePayload(text, context(revision, updatedAt), key) : { payload: text };
         const row: Row = { id: KEY, schema: 1, revision, updatedAt, ...sealed };
-        const db = await open();
+        const db = await open(this.#name);
         try {
             await new Promise<void>((resolve, reject) => {
                 const tx = db.transaction(STORE, "readwrite"), store = tx.objectStore(STORE);
@@ -129,10 +131,32 @@ export class MindRepository {
     /** Permanently removes every Mind entry on this device. The ledger is untouched. */
     async eraseAll(): Promise<void> {
         await new Promise<void>((resolve, reject) => {
-            const request = indexedDB.deleteDatabase(MIND_DATABASE);
+            const request = indexedDB.deleteDatabase(this.#name);
             request.onsuccess = () => resolve();
             request.onerror = request.onblocked = () => reject(new MindStorageError("UNAVAILABLE"));
         });
         this.#key = undefined; this.#journal = emptyJournal(); this.#revision = 0; this.#encrypted = false;
     }
+}
+
+/** Copies a journal as stored, so an encrypted one stays encrypted. Never replaces an existing journal. */
+export async function copyJournal(from: string, to: string): Promise<boolean> {
+    const source = await open(from);
+    let row: unknown;
+    try {
+        row = await new Promise((resolve, reject) => {
+            const request = source.transaction(STORE, "readonly").objectStore(STORE).get(KEY);
+            request.onsuccess = () => resolve(request.result); request.onerror = () => reject(new MindStorageError("UNAVAILABLE"));
+        });
+    } finally { source.close(); }
+    if (parseRow(row) === undefined) return false;
+    const target = await open(to);
+    try {
+        return await new Promise((resolve, reject) => {
+            const tx = target.transaction(STORE, "readwrite"), store = tx.objectStore(STORE), current = store.get(KEY);
+            let copied = false;
+            current.onsuccess = () => { if (current.result === undefined) { store.add(row); copied = true; } };
+            tx.oncomplete = () => resolve(copied); tx.onabort = () => reject(new MindStorageError("UNAVAILABLE"));
+        });
+    } finally { target.close(); }
 }

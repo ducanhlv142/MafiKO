@@ -1,0 +1,22 @@
+/* First visit and sign-in. One calm column; the ledger pages carry the richer layout. */
+.welcome{min-height:100dvh;display:flex;flex-direction:column;background:linear-gradient(180deg,var(--accent-soft),var(--bg) 46vh)}
+.welcome main{width:min(460px,100%);margin:auto;padding:max(28px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) 28px max(20px,env(safe-area-inset-left));min-height:0}
+.welcome-brand{display:flex;align-items:center;gap:14px;margin-bottom:36px}
+.welcome-brand p{margin:0;display:grid;gap:2px}
+.welcome-brand strong{font-size:22px}
+.welcome-brand span{color:var(--muted);font-size:14px}
+#welcome-stage{display:grid;gap:14px;min-height:340px;align-content:start}
+#welcome-stage>*,#welcome-stage form>*{margin:0}
+#welcome-stage h1{font-size:clamp(26px,7vw,34px);line-height:1.15;text-wrap:balance;outline:none}
+#welcome-stage p{line-height:1.55}
+#welcome-stage button{width:100%;min-height:50px}
+#welcome-stage form{display:grid;gap:16px}
+.welcome-field{display:grid;gap:6px}
+.welcome-field label{font-weight:600;font-size:14px}
+.welcome-field input,.welcome-field select{width:100%;min-height:48px}
+.welcome-check{display:grid;grid-template-columns:24px 1fr;gap:10px;align-items:start;line-height:1.45;padding:6px 0;cursor:pointer}
+.welcome-check input{width:20px;height:20px;min-height:0;margin:1px 0 0;accent-color:var(--accent)}
+#welcome-stage fieldset{border:1px solid var(--border);border-radius:var(--radius);padding:12px 16px;display:grid;gap:6px;min-width:0;background:var(--surface)}
+#welcome-stage legend{font-weight:600;padding:0 6px}
+#welcome-status{min-height:1.6em;margin:16px 0 0}
+#welcome-status[data-state="error"]{color:var(--negative);font-weight:600}

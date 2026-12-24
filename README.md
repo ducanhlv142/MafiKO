@@ -39,6 +39,12 @@ npm start
 
 Before updating, export and verify an encrypted backup from each ledger you use. With a clean working tree, `git pull --ff-only origin main` and relaunch. If port 8000 is occupied, stop the previous server. Do not delete browser storage or the local SQLite files.
 
+## Google accounts
+
+Google is the main way to sign in on PC and on a hosted HTTPS copy: one person, one ledger, on every device. Each account has its own browser databases, and only a ledger encrypted with the person's own passphrase leaves the device. It works offline after the first sign-in, and "Try without signing in" keeps today's local ledger. See [architecture and limits](docs/MODULE-41-GOOGLE-ACCOUNTS.md) and the [owner's setup guide](docs/CAU-HINH-GOOGLE.md). Until the owner completes that setup, the app starts as a guest exactly as before.
+
+The table below compares the guest workspace with the earlier password-based SQLite workspace, which remains available on PC.
+
 ## Choose your workspace
 
 | | Browser workspace | Account workspace |
