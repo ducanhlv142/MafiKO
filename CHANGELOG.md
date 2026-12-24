@@ -6,6 +6,7 @@ No change to finance calculations, database versions, backup formats, sync, auth
 
 ### Added
 
+- Installable offline Android and iPhone apps, built and tested in CI (`docs/MODULE-40-PHONE-APPS.md`).
 - Google accounts: each person has their own full-featured ledger on every device, encrypted before it is synced. Guest use stays available and an existing ledger can be copied in. Off until the owner adds a publishable key (`docs/CAU-HINH-GOOGLE.md`).
 - Automatic sync with safe merging. A real conflict changes nothing until the person chooses, and the other version is kept encrypted.
 - **MafiKO Mind**: check-in, decision journal with an optional pause, values, resilience scenarios, reflection space, and an AI companion that prepares text for manual sharing. Separate database, optional encryption, export, import and erase.
@@ -24,6 +25,7 @@ No change to finance calculations, database versions, backup formats, sync, auth
 
 ### Fixed
 
+- Date fields no longer widen the dashboard and transaction pages on iPhone.
 - Google sign-in in the browser could never contact the provider ("Illegal invocation"); only mocked tests had passed.
 - A single lost module request no longer leaves a page unusable: it reloads once, and a repeated failure is still reported.
 - Pages no longer jump while starting on desktop.

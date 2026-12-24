@@ -11,7 +11,9 @@ function randomToken(): string {
     return base64url(crypto.getRandomValues(new Uint8Array(32)));
 }
 /** HTTPS, or the literal loopback address used by the PC launcher (RFC 8252). "localhost" is not accepted. */
-export const isSafeRedirect = (url: URL): boolean => url.protocol === "https:" || url.protocol === "http:" && url.hostname === "127.0.0.1";
+/** Return address of the installed phone apps. Another app could claim it too; PKCE makes a stolen code useless. */
+export const NATIVE_REDIRECT = "vn.kuvko.mafiko://signin";
+export const isSafeRedirect = (url: URL): boolean => url.href === NATIVE_REDIRECT || url.protocol === "https:" || url.protocol === "http:" && url.hostname === "127.0.0.1";
 function validRedirect(raw: string): URL {
     const url = new URL(raw);
     if (!isSafeRedirect(url) || url.username || url.password || url.search || url.hash)
@@ -49,7 +51,7 @@ export class MobileOAuthFlow {
         const url = new URL(callback);
         const redirect = validRedirect(this.redirect);
         const age = this.now() - flow.createdAt;
-        if (flow.redirect !== this.redirect || url.origin !== redirect.origin ||
+        if (flow.redirect !== this.redirect || url.origin !== redirect.origin || url.protocol !== redirect.protocol || url.host !== redirect.host ||
             url.pathname !== redirect.pathname || url.username || url.password || url.hash ||
             !Number.isFinite(age) || age < 0 || age >= FLOW_TTL_MS ||
             !/^[A-Za-z0-9_-]{43}$/.test(flow.state) || !/^[A-Za-z0-9_-]{43}$/.test(flow.verifier) ||

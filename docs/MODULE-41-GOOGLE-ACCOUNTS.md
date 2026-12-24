@@ -29,5 +29,4 @@ Uploads are read back and decrypted before they count. A local edit made during 
 - MafiKO Mind is not synced.
 - Signing out leaves the ledger on the device. Data at rest in the browser is not encrypted.
 - Ledgers over 4 MiB when encrypted do not sync.
-- The Android and iPhone packages (Module 40) do not have sign-in yet. The hosted HTTPS site does.
-- Two-step verification can be set up only on an HTTPS copy, not on the PC address.
+- Two-step verification can be set up only on an HTTPS copy, not on the PC address or in the phone apps.

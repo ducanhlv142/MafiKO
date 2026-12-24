@@ -36,7 +36,12 @@ Dùng hai tài khoản Google và dữ liệu giả:
 - Sửa ở một bên, bấm **Đồng bộ ngay** ở cả hai, bên kia thấy.
 
 ## 5. Dùng trên điện thoại
-Điện thoại cần một địa chỉ HTTPS. Làm theo mục 1 của [Module 38](MODULE-38-HOSTED-ACCEPTANCE.md) để đưa bản tĩnh lên Cloudflare miễn phí, rồi thêm vào **Redirect URLs** của Supabase:
+**App Android và iPhone** ([Module 40](MODULE-40-PHONE-APPS.md)): thêm vào **Redirect URLs** của Supabase, rồi build lại app sau khi đã dán khóa ở bước 3:
+
+    vn.kuvko.mafiko://signin
+    vn.kuvko.mafiko://signin\?state=*
+
+**Bản web trên điện thoại** cần một địa chỉ HTTPS. Làm theo mục 1 của [Module 38](MODULE-38-HOSTED-ACCEPTANCE.md) để đưa bản tĩnh lên Cloudflare miễn phí, rồi thêm vào **Redirect URLs** của Supabase:
 
     https://DIA-CHI-CUA-BAN/welcome.html
     https://DIA-CHI-CUA-BAN/welcome.html\?state=*

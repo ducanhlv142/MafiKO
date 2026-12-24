@@ -2,6 +2,8 @@
 export function initPwa(language){
     const en=language==="en",say=(vi,english)=>en?english:vi;
     const local=["127.0.0.1","localhost","[::1]"].includes(location.hostname);
+    // Set by the installed Android/iPhone app, which carries every file and needs no service worker.
+    const native=Boolean(document.documentElement.dataset.native);
     const standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
     // Quiet by default; opens by itself only when an update or a problem needs attention.
     const panel=document.createElement("details");panel.className="pwa-panel";panel.id="pwa-panel";
@@ -22,6 +24,13 @@ export function initPwa(language){
     const device=document.createElement("p");device.textContent=local?say("Địa chỉ 127.0.0.1 chỉ dành cho thiết bị hiện tại. Điện thoại cần bản PWA trên một origin HTTPS riêng.","127.0.0.1 only addresses this device. A phone needs the PWA on a separate HTTPS origin."):say("Dữ liệu ở origin này độc lập với PC. Dùng bản sao mã hóa để chuyển sổ; khôi phục sẽ thay thế sổ hiện tại.","Data on this origin is separate from the PC. Transfer an encrypted backup; restoring replaces the current ledger.");
     installHelp.append(summary,instructions,device);panel.append(title,status,actions,persistence,hint,installHelp);(document.querySelector("#system-tools-body")??document.querySelector("main"))?.append(panel);
     let deferred,registration,failed=false;
+    if(native){
+        title.textContent=say("Ứng dụng trên điện thoại","Phone app");status.dataset.state="native";
+        status.textContent=say("Toàn bộ ứng dụng nằm trên máy và chạy không cần mạng. Muốn cập nhật, cài đè file mới; đừng gỡ ứng dụng vì sẽ mất sổ.","The whole app is on this device and works without a network. To update, install the new file over it; removing the app deletes the ledger.");
+        check.hidden=repair.hidden=persist.hidden=installHelp.hidden=true;
+        hint.textContent=say("Đăng nhập Google để dùng chung sổ với PC. Không đăng nhập thì sổ chỉ nằm trên máy này; hãy sao lưu thường xuyên.","Sign in with Google to share the ledger with your PC. Without it, the ledger is only on this device; back up often.");
+        return;
+    }
     const supported=isSecureContext&&"serviceWorker" in navigator;
     function render(){
         let state,text;

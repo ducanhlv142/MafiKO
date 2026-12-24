@@ -1,0 +1,51 @@
+// Lets Android Studio open, run and sign the same app that build.sh builds in CI. The app itself uses no library.
+import groovy.json.JsonSlurper
+import javax.inject.Inject
+import org.gradle.process.ExecOperations
+
+plugins { id 'com.android.application' version '9.0.1' }
+
+def repository = file('../..')
+
+/** Builds the verified web release with Node.js, then copies it with the bridge script and security headers. */
+abstract class PrepareWeb extends DefaultTask {
+    @Internal abstract DirectoryProperty getRepository()
+    @OutputDirectory abstract DirectoryProperty getOutput()
+    @Inject abstract ExecOperations getExec()
+    @TaskAction void run() {
+        def root = repository.get().asFile, windows = System.getProperty('os.name').startsWith('Windows')
+        def npm = { String... words -> exec.exec { workingDir root; commandLine((windows ? ['cmd', '/c', 'npm'] : ['npm']) + words.toList()) } }
+        if (!new File(root, 'node_modules').directory) npm('ci')
+        npm('run', 'package:mobile')
+        exec.exec { workingDir root; commandLine 'node', 'mobile/prepare.mjs', output.get().asFile.path }
+    }
+}
+def prepareWeb = tasks.register('prepareWeb', PrepareWeb) {
+    it.repository.set(repository)
+    outputs.upToDateWhen { false } // Never package an old copy of the web app.
+}
+
+android {
+    namespace 'vn.kuvko.mafiko'
+    compileSdk 36
+    enableKotlin = false
+    defaultConfig {
+        applicationId 'vn.kuvko.mafiko'
+        minSdk 26
+        targetSdk 35
+        versionName new JsonSlurper().parse(new File(repository, 'package.json')).version
+        versionCode((int) (System.currentTimeMillis() / 3600000)) // Hours: every later build can update an earlier one.
+    }
+    buildTypes {
+        // A separate app, so a test run from Android Studio can never replace the real one or touch its ledger.
+        debug { applicationIdSuffix '.test' }
+        release { minifyEnabled false }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_11; targetCompatibility JavaVersion.VERSION_11 }
+    sourceSets {
+        main { manifest.srcFile 'AndroidManifest.xml'; java.srcDirs = ['java']; res.srcDirs = ['res'] }
+        debug { res.srcDirs = ['res-debug'] }
+    }
+    lint { checkReleaseBuilds false }
+}
+androidComponents { onVariants(selector().all()) { variant -> variant.sources.assets.addGeneratedSourceDirectory(prepareWeb) { it.output } } }

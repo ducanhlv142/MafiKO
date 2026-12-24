@@ -1,6 +1,6 @@
 import { MobileAuthController } from "../application/mobile-auth-controller.js";
 import type { MobileCredential } from "../application/mobile-auth-controller";
-import { MobileOAuthFlow } from "../application/mobile-oauth-flow.js";
+import { MobileOAuthFlow, NATIVE_REDIRECT } from "../application/mobile-oauth-flow.js";
 import { isUntouched } from "../application/account/ledger-sync.js";
 import { GUEST, profileId } from "../domain/account/profile.js";
 import type { AccountProfile } from "../domain/account/profile";
@@ -21,9 +21,11 @@ const language = currentLanguage(), say = (vi: string, en: string) => language =
 const stage = document.getElementById("welcome-stage")!, status = document.getElementById("welcome-status")!;
 document.documentElement.lang = language;
 document.getElementById("welcome-tagline")!.textContent = say("Làm chủ tiền bạc. Làm chủ chính mình.", "Master your money. Master yourself.");
-const redirect = location.origin + "/welcome.html", incoming = location.href, returned = new URL(incoming).search !== "";
+/** Set by the installed phone app, where Google must open in the system browser. */
+const native = (window as { mafikoSignIn?: { open(url: string): void; onReturn(done: (url: string) => void): void } }).mafikoSignIn;
+const page = location.origin + "/welcome.html", redirect = native ? NATIVE_REDIRECT : page, incoming = location.href, returned = new URL(incoming).search !== "";
 // Remove the one-time code from the address bar before anything else runs.
-if (location.search || location.hash) history.replaceState(null, "", redirect);
+if (location.search || location.hash) history.replaceState(null, "", page);
 
 function note(text = "", error = false): void { status.textContent = text; status.dataset.state = error ? "error" : ""; }
 function show(title: string, ...nodes: (Node | string | false | undefined)[]): void {
@@ -58,13 +60,13 @@ const guestLedger = ledgerFile(ledgerName(GUEST));
 
 const config = await loadCloudConfig();
 let controller: MobileAuthController | undefined;
-try { if (config) controller = new MobileAuthController(new MobileOAuthFlow(sessionStorage, redirect), new MobileSupabaseAuth(config)); } catch { /* Neither HTTPS nor the PC launcher. */ }
+try { if (config) controller = new MobileAuthController(new MobileOAuthFlow(native ? localStorage : sessionStorage, redirect), new MobileSupabaseAuth(config)); } catch { /* Neither HTTPS, the PC launcher nor the phone app. */ }
 
 async function choose(message?: string): Promise<void> {
     const kept = !isUntouched(await guestLedger.read());
     const google = button("welcome-google", say("Tiếp tục với Google", "Continue with Google"), () => {
         google.disabled = true; note(say("Đang mở Google…", "Opening Google…"));
-        controller!.startGoogle().then(url => location.assign(url)).catch(() => { google.disabled = false; note(say("Không mở được Google. Kiểm tra mạng rồi thử lại.", "Could not open Google. Check the connection and try again."), true); });
+        controller!.startGoogle().then(url => { if (native) { native.open(url); google.disabled = false; note(say("Đăng nhập trong trình duyệt vừa mở, rồi quay lại đây.", "Sign in with the browser that opened, then return here.")); } else location.assign(url); }).catch(() => { google.disabled = false; note(say("Không mở được Google. Kiểm tra mạng rồi thử lại.", "Could not open Google. Check the connection and try again."), true); });
     }, true);
     google.disabled = !controller;
     show(say("Chào mừng đến MafiKO", "Welcome to MafiKO"),
@@ -140,10 +142,13 @@ function createPassphrase(vault: AccountVault, source: Import | undefined, open:
     note();
 }
 
-if (controller && returned) {
+async function finish(url: string): Promise<void> {
     show(say("Đang xác minh với Google…", "Verifying with Google…"));
-    const accepted = await controller.finishGoogle(incoming, () => {}), state = controller.state;
+    const accepted = await controller!.finishGoogle(url, () => {}), state = controller!.state;
     if (accepted && state.status === "mfa-required") secondFactor(state.factors);
-    else if (accepted && controller.verifiedCredential) await signedIn(controller.verifiedCredential).catch(() => choose(say("Chưa mở được sổ của tài khoản. Hãy thử lại.", "The account ledger could not be opened. Please try again.")));
+    else if (accepted && controller!.verifiedCredential) await signedIn(controller!.verifiedCredential).catch(() => choose(say("Chưa mở được sổ của tài khoản. Hãy thử lại.", "The account ledger could not be opened. Please try again.")));
     else await choose(say("Đăng nhập không thành công. Hãy thử lại.", "Sign-in did not work. Please try again."));
-} else await choose();
+}
+if (controller && returned) await finish(incoming); else await choose();
+// The phone may have closed the app meanwhile; it then hands over the address on the next start.
+if (controller) native?.onReturn(url => void finish(url));

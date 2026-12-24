@@ -37,8 +37,8 @@ try {
         try{if(sessionStorage.getItem("mafiko.oauth.workspace")==="shared"){callback.searchParams.set("workspace","shared");history.replaceState(history.state,"",callback);}sessionStorage.removeItem("mafiko.oauth.workspace");}catch{}
     }
     // With Google sign-in configured, the first visit chooses an account or guest use.
-    // Without it, and in the phone app, everything starts as before.
-    if(!callback.searchParams.has("account")&&callback.searchParams.get("workspace")!=="shared"&&!document.documentElement.dataset.native){
+    // Without it, everything starts as before.
+    if(!callback.searchParams.has("account")&&callback.searchParams.get("workspace")!=="shared"){
         let chosen="guest";try{chosen=localStorage.getItem("mafiko.account.active");}catch{}
         if(!chosen){
             const config=await fetch("/mobile-cloud-config.html").then(response=>response.ok?response.text():"").catch(()=>"");
