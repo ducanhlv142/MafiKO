@@ -26,7 +26,7 @@ async function start(){
         const web=await connect();
         try{await until(()=>web.js("document.readyState==='complete'"),"First page did not load");await delay(3000);await web.js("1");return web;}
         catch(error){
-            web.close();const now=shell("sh","-c","pidof "+app+" || true"),log=crashes();console.log("Connection "+attempt+" lost: "+error.message+"; process "+first+" -> "+(now||"gone")+"\n"+log);
+            web.close();const now=shell("pidof "+app+" || true"),log=crashes();console.log("Connection "+attempt+" lost: "+error.message+"; process "+first+" -> "+(now||"gone")+"\n"+log);
             if(now!==first||log.includes(app)||attempt===3)throw Error("The app did not stay up while starting");
         }
     }
