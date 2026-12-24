@@ -1,15 +1,17 @@
 import {createDefaultCategories} from "../domain/finance/category-catalog.js";
-import {DATABASE_NAME,DATABASE_VERSION,DATABASE_STORES,DatabaseError,assertDatabaseSchema,upgradeDatabase} from "./database-schema.js";
+import {ledgerName} from "./active-account.js";
+import {DATABASE_VERSION,DATABASE_STORES,DatabaseError,assertDatabaseSchema,upgradeDatabase} from "./database-schema.js";
 export {DATABASE_NAME,DATABASE_VERSION,DatabaseError} from "./database-schema.js";
 
 // Reject blocked opens rather than leaving the UI waiting indefinitely. IndexedDB
 // has no cancel-open API, so abort a late upgrade and close a late connection.
-export function openDatabase():Promise<IDBDatabase>{
+// The default is the ledger of the account this page was opened with.
+export function openDatabase(name=ledgerName()):Promise<IDBDatabase>{
     return new Promise((resolve,reject)=>{
         let request:IDBOpenDBRequest;
         let settled=false,upgradeFailure:unknown;
         function fail(error:unknown){if(!settled){settled=true;reject(error);}}
-        try{request=indexedDB.open(DATABASE_NAME,DATABASE_VERSION);}
+        try{request=indexedDB.open(name,DATABASE_VERSION);}
         catch{fail(new DatabaseError("DATABASE_OPEN_FAILED"));return;}
         request.onblocked=()=>fail(new DatabaseError("DATABASE_BLOCKED"));
         request.onupgradeneeded=event=>{

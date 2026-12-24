@@ -1,4 +1,4 @@
-import {DATABASE_NAME,DATABASE_VERSION,DATABASE_STORES,assertDatabaseSchema} from "./database-schema.js";
+import {DATABASE_VERSION,DATABASE_STORES,assertDatabaseSchema} from "./database-schema.js";
 export interface DatabaseHealth{
     name:string;version:number;expectedVersion:number;
     stores:{name:string;records:number;indexes:number}[];
@@ -11,7 +11,7 @@ export function readDatabaseHealth(db:IDBDatabase):Promise<DatabaseHealth>{
             const store=tx.objectStore(name);
             return {name,indexes:store.indexNames.length,request:store.count()};
         });
-        tx.oncomplete=()=>resolve({name:DATABASE_NAME,version:db.version,expectedVersion:DATABASE_VERSION,stores:entries.map(e=>({name:e.name,indexes:e.indexes,records:e.request.result}))});
+        tx.oncomplete=()=>resolve({name:db.name,version:db.version,expectedVersion:DATABASE_VERSION,stores:entries.map(e=>({name:e.name,indexes:e.indexes,records:e.request.result}))});
         tx.onabort=()=>reject(tx.error??new Error("Database diagnostics failed."));
     });
 }

@@ -6,6 +6,8 @@ No change to finance calculations, database versions, backup formats, sync, auth
 
 ### Added
 
+- Google accounts: each person has their own full-featured ledger on every device, encrypted before it is synced. Guest use stays available and an existing ledger can be copied in. Off until the owner adds a publishable key (`docs/CAU-HINH-GOOGLE.md`).
+- Automatic sync with safe merging. A real conflict changes nothing until the person chooses, and the other version is kept encrypted.
 - **MafiKO Mind**: check-in, decision journal with an optional pause, values, resilience scenarios, reflection space, and an AI companion that prepares text for manual sharing. Separate database, optional encryption, export, import and erase.
 - **Calm Mode** on every page. Debts, due dates and warnings are never softened.
 - **Theme engine**: ten themes with independent light and dark palettes, original artwork, preview before applying, decoration and motion switches, automatic dates including Tết by the Vietnamese lunar calendar.
@@ -22,6 +24,7 @@ No change to finance calculations, database versions, backup formats, sync, auth
 
 ### Fixed
 
+- Google sign-in in the browser could never contact the provider ("Illegal invocation"); only mocked tests had passed.
 - A single lost module request no longer leaves a page unusable: it reloads once, and a repeated failure is still reported.
 - Pages no longer jump while starting on desktop.
 - Accessible names for the search and language buttons and the CSV and Excel file inputs.

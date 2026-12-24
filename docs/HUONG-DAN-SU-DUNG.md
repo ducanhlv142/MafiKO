@@ -45,3 +45,12 @@ Thời gian suy nghĩ chỉ là lời nhắc. MafiKO không khóa tiền và kh�
 - Khi đã mã hóa, mỗi lần tải lại hoặc chuyển trang cần nhập lại mật khẩu.
 
 MafiKO Mind không chẩn đoán và không thay thế chuyên gia. Nếu chuyện tiền bạc khiến bạn thấy quá sức, hãy nói với một người bạn tin tưởng hoặc tìm hỗ trợ chuyên môn gần bạn.
+
+## Tài khoản Google và đồng bộ
+
+- Mỗi tài khoản Google có một sổ riêng. Nút tài khoản nằm ở góc phải đầu trang; chấm xanh là đã đồng bộ, chấm đỏ là cần bạn xem.
+- **Mật khẩu mở sổ** khác mật khẩu Google. Sổ được khóa bằng nó trước khi rời máy. Quên mật khẩu này thì không ai mở lại được bản trên cloud, nên hãy cất kỹ và vẫn sao lưu thường xuyên.
+- Mất mạng vẫn dùng bình thường; có mạng lại thì tự đồng bộ.
+- Nếu hai máy sửa cùng một mục, MafiKO không ghi đè mà hỏi bạn giữ bản nào. Bản còn lại vẫn tải về được.
+- Nhật ký MafiKO Mind không đồng bộ. Đăng xuất không xóa sổ khỏi máy, nên đừng đăng nhập trên máy lạ.
+- Chưa thấy nút đăng nhập? Chủ ứng dụng cần làm theo [hướng dẫn cấu hình](CAU-HINH-GOOGLE.md).

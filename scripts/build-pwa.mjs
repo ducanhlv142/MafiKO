@@ -37,6 +37,7 @@ function icon(size,maskable=false){
 await verifyKuvkoBrand(root);
 const compiled=verifyCompilerOutput(root);
 const mobileCloud=mobileCloudFromEnv();
+console.log(mobileCloud?"Google sign-in: "+mobileCloud.url:"Google sign-in: off (add the publishable key to cloud.config.json).");
 await rm(pwa,{recursive:true,force:true});await mkdir(pwa,{recursive:true});
 const protection=await minifyWeb(root,compiled);
 await writeFile(resolve(pwa,"MINIFY-INFO.json"),JSON.stringify(protection,null,2)+"\n");

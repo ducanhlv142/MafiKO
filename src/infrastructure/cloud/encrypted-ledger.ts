@@ -53,14 +53,20 @@ export function createEncryptedLedgerTransport(config:{url:string;publishableKey
         const all=new Uint8Array(total);let offset=0;for(const chunk of chunks){all.set(chunk,offset);offset+=chunk.length;}
         try{return JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(all));}catch{throw new CloudLedgerError("INVALID");}
     }
+    async function sealed(accessToken:string,owner?:string,signal?:AbortSignal):Promise<EncryptedCloudSnapshot|null>{
+        if(owner!==undefined&&!/^[a-f0-9-]{36}$/i.test(owner))throw new CloudLedgerError("AUTH");
+        signal?.throwIfAborted();
+        const rows=await request(owner===undefined?"mafiko_ledgers?select=revision,digest,updated_at,envelope":"mafiko_ledgers?"+new URLSearchParams({select:"owner_id,revision,digest,updated_at,envelope",owner_id:"eq."+owner,limit:"2"}),accessToken,undefined,signal);
+        if(!Array.isArray(rows)||rows.length>1)throw new CloudLedgerError("INVALID");if(!rows.length)return null;
+        const r=rows[0],m=meta(r);if(owner!==undefined&&r.owner_id!==owner)throw new CloudLedgerError("AUTH");if(typeof r.envelope!=="string")throw new CloudLedgerError("INVALID");
+        return {...m,envelope:r.envelope};
+    }
     return {
+        /** Fetch without decrypting: enough to tell whether another device has written. */
+        readSealed:sealed,
         async read(accessToken:string,password:string,owner?:string,signal?:AbortSignal):Promise<CloudSnapshot|null>{
-            if(owner!==undefined&&!/^[a-f0-9-]{36}$/i.test(owner))throw new CloudLedgerError("AUTH");
-            signal?.throwIfAborted();
-            const rows=await request(owner===undefined?"mafiko_ledgers?select=revision,digest,updated_at,envelope":"mafiko_ledgers?"+new URLSearchParams({select:"owner_id,revision,digest,updated_at,envelope",owner_id:"eq."+owner,limit:"2"}),accessToken,undefined,signal);
-            if(!Array.isArray(rows)||rows.length>1)throw new CloudLedgerError("INVALID");if(!rows.length)return null;
-            const r=rows[0],m=meta(r);if(owner!==undefined&&r.owner_id!==owner)throw new CloudLedgerError("AUTH");if(typeof r.envelope!=="string")throw new CloudLedgerError("INVALID");
-            return decodeCloudSnapshot({...m,envelope:r.envelope},password,signal);
+            const snapshot=await sealed(accessToken,owner,signal);
+            return snapshot&&decodeCloudSnapshot(snapshot,password,signal);
         },
         async write(accessToken:string,password:string,backup:FinanceBackup,expected:{revision:number;digest:string},confirm:boolean,signal?:AbortSignal):Promise<CloudRevision>{
             if(confirm!==true||!Number.isSafeInteger(expected.revision)||expected.revision<0||expected.revision>=Number.MAX_SAFE_INTEGER||(expected.revision===0?expected.digest!=="":!/^[a-f0-9]{64}$/.test(expected.digest)))throw new CloudLedgerError("INVALID");

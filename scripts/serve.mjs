@@ -3,6 +3,7 @@ import {createLedgerService} from "../runtime/finance/ledger-store.mjs";
 import {cloudConfig,createCloudAuth,flowCookie} from "../runtime/accounts/cloud-auth.mjs";
 import {createAccountService} from "../runtime/accounts/account-service.mjs";
 import {createInteractiveAi} from "../runtime/ai-interactive.mjs";
+import {mobileCloudCsp,parseMobileCloudHtml} from "./mobile-cloud-config.mjs";
 import {loadAssetManifest,pathForAsset,readRegularAsset,sha256} from "./public-assets.mjs";
 import {spawn} from "node:child_process";
 import {handleLocalApi} from "../runtime/local-api.mjs";
@@ -25,6 +26,8 @@ export const securityHeaders={
 export function createLocalServer({assetRoot=root,workerAtRoot=false,enableApi=!workerAtRoot,enableAi=false,aiOptions={},enableAccounts=false,accountOptions={},cloudOptions,captchaOptions,enableLedger=false,ledgerOptions={}}={}){
     const root=resolve(assetRoot);
     const integrity=loadAssetManifest(root,workerAtRoot);
+    // Only the provider named in the verified build may be contacted by the page.
+    const contentPolicy=mobileCloudCsp(securityHeaders["Content-Security-Policy"],parseMobileCloudHtml(readRegularAsset(root,pathForAsset(root,"mobile-cloud-config.html",workerAtRoot)).toString("utf8")));
     const sessions=createSessionStore();
     const accounts=enableApi&&enableAccounts?createAccountService(accountOptions):undefined;
     const ledgers=accounts&&enableLedger?createLedgerService(ledgerOptions):undefined;
@@ -34,6 +37,7 @@ export function createLocalServer({assetRoot=root,workerAtRoot=false,enableApi=!
     const ai=enableApi&&enableAi?createInteractiveAi({...aiOptions,sessions}):undefined;
     const server=createServer({requestTimeout:15000,headersTimeout:10000,maxHeaderSize:8192},async(req,res)=>{
         for(const [key,value] of Object.entries(securityHeaders))res.setHeader(key,value);
+        res.setHeader("Content-Security-Policy",contentPolicy);
         res.setHeader("Cache-Control","no-store");
         try{
             // Canonical loopback origin only; reject DNS rebinding and cross-origin requests.
@@ -41,7 +45,7 @@ export function createLocalServer({assetRoot=root,workerAtRoot=false,enableApi=!
             if(captcha&&serveCaptchaWidget(req,res,canonical,captcha))return;
             // Stable desktop CSP for offline-cached pages, even if settings change later.
             // The alias rejects every request when the widget is not configured; external scripts remain forbidden.
-            if(accounts)res.setHeader("Content-Security-Policy",securityHeaders["Content-Security-Policy"].replace("frame-src 'none';", "frame-src http://localhost:"+req.socket.localPort+";"));
+            if(accounts)res.setHeader("Content-Security-Policy",contentPolicy.replace("frame-src 'none';", "frame-src http://localhost:"+req.socket.localPort+";"));
             // Only this exact top-level GET may cross origins; the Lax flow cookie and PKCE bind it.
             if(cloud&&req.headers.host===canonical&&req.method==="GET"&&req.url?.startsWith("/api/v1/account/callback?")&&(!req.headers["sec-fetch-mode"]||req.headers["sec-fetch-mode"]==="navigate")&&(!req.headers["sec-fetch-dest"]||req.headers["sec-fetch-dest"]==="document")){
                 try{
@@ -52,7 +56,10 @@ export function createLocalServer({assetRoot=root,workerAtRoot=false,enableApi=!
                 }catch{res.writeHead(303,{Location:"/index.html?account=failed"}).end();}
                 return;
             }
-            if(req.headers.host!==canonical||req.headers["sec-fetch-site"]==="cross-site"||
+            // Google returns here from another site. This is one static page; it ignores any
+            // request that does not match the sign-in it started itself (state and PKCE).
+            const signInReturn=req.method==="GET"&&req.url?.split("?")[0]==="/welcome.html"&&req.headers["sec-fetch-mode"]==="navigate"&&req.headers["sec-fetch-dest"]==="document";
+            if(req.headers.host!==canonical||req.headers["sec-fetch-site"]==="cross-site"&&!signInReturn||
                 (req.headers.origin!==undefined&&req.headers.origin!=="http://"+canonical)){
                 res.writeHead(403).end("Forbidden");return;
             }

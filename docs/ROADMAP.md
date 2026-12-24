@@ -24,6 +24,8 @@ Updated 22 December 2026. The earlier cost-aware plan is preserved below for dec
 | 39 | Next generation experience: design system, theme engine, layered dashboard, MafiKO Mind, Calm Mode, AI companion architecture ([details](NEXT-GENERATION-ARCHITECTURE.md)) |
 | 35B / 38 (remaining) | Live Google OAuth/CAPTCHA, actual HTTPS deployment, real-device authenticated sync, independent security review and stable distribution decision |
 
+**Module 41 (24 December 2026):** Google accounts become the main sign-in, with a separate browser ledger per person and automatic encrypted sync. The password-based SQLite workspace stays available but is no longer developed. Live acceptance is pending.
+
 Release tiers: local RC first; experimental Google/email/Supabase and direct AI require separate live acceptance. Mobile static PWA is independent; the experimental mobile HTTPS account workspace, encrypted manual sync and Authenticator UI are implemented, but live Google/provider configuration and real device acceptance remain open. Automatic sync, durable notifications, native store distribution, full account-workspace parity, paid integrations and OS-backed at-rest encryption are deferred or separately gated. See [release readiness](RELEASE-READINESS.md) for actual evidence and outstanding gates.
 
 ---
