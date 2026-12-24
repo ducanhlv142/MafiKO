@@ -51,7 +51,13 @@ async function connect(){
 async function open(web,page){
     const token=Math.random();await web.js("window.leaving="+token);
     await web.js("location.href="+JSON.stringify(origin+page)+";if(location.pathname==="+JSON.stringify("/"+page.split("#")[0])+")location.reload()",false);
-    await until(()=>web.js("window.leaving!=="+token+"&&document.readyState==='complete'"),"No navigation to "+page);
+    const arrived=()=>web.js("window.leaving!=="+token+"&&document.readyState==='complete'");
+    try{await until(arrived,"No navigation to "+page);}
+    catch(error){
+        // Seen once on a cold emulator. Say what the page was doing, then ask once more.
+        console.log("Navigation to "+page+" stalled: "+await web.js("JSON.stringify({at:location.href,state:document.readyState,boot:document.body?.dataset.boot,left:window.leaving!=="+token+"})")+"\n"+crashes());
+        await web.js("location.href="+JSON.stringify(origin+page),false);await until(arrived,error.message);
+    }
 }
 async function run(web,phase,only){
     for(const step of steps)if(step.phase===phase&&!step.ios&&(!only||only.includes(step.name))){
@@ -77,6 +83,7 @@ const saved=await until(()=>shell("find","/sdcard/Download","/sdcard/Documents",
 const ledger=await until(()=>JSON.parse(shell("cat",saved)),"Saved file stayed empty or incomplete");assert.equal(ledger.accounts.length,1);assert.equal(ledger.accounts[0].name,"Smoke Wallet");assert.equal(ledger.transactions.length,1);
 console.log("PASS export: "+saved);
 // Restore: pick that same file with the system picker.
+await web.js("location.hash='backup-file'");await until(()=>web.js("document.querySelector('#restore-panel').open"),"Restore panel did not open");
 await delay(1500);await web.js("(()=>{const i=document.querySelector('#backup-file');i.scrollIntoView({block:'center'});})()");await delay(500);
 const box=JSON.parse(await web.js("(()=>{const r=document.querySelector('#backup-file').getBoundingClientRect();return JSON.stringify([r.left+50,r.top+r.height/2,devicePixelRatio]);})()"));
 const top=Number(/class="android.webkit.WebView"[^>]*bounds="\[\d+,(\d+)\]/.exec(screen())?.[1]??0);
