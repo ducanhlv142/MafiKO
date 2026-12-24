@@ -60,21 +60,21 @@
   <p id="status" role="status"></p>
   </section></div>
   <section class="workspace-panel exchange-panel"><h2>Sao lưu &amp; xuất dữ liệu</h2><p class="muted">JSON lưu toàn bộ sổ. CSV và Excel dùng để trao đổi giao dịch và xem báo cáo.</p><div class="exchange-actions">
-  <button id="export-backup" type="button" disabled>Tải bản sao lưu JSON</button>
+  <button id="export-backup" class="card-primary" type="button" disabled>Tải bản sao lưu JSON</button>
+  <p id="backup-status" role="status"></p>
   <p class="muted">JSON, CSV và Excel thường không được mã hóa. Chỉ chia sẻ khi thực sự cần thiết.</p>
-  <fieldset><legend>Bản sao lưu mã hóa</legend>
+
+  <button id="export-csv" type="button" disabled>Xuất CSV</button>
+  <p id="csv-status" role="status"></p>
+  <button id="export-excel" type="button" disabled>Xuất Excel</button>
+  <p id="excel-status" role="status"></p>
+  <details id="protect-panel" class="tool-panel"><summary>Bản sao lưu mã hóa</summary>
   <p class="muted">Mật khẩu từ 12 ký tự. Nếu mất mật khẩu, không thể khôi phục bản sao mã hóa.</p>
   <label>Mật khẩu bản sao<input id="protect-password" type="password" autocomplete="new-password" minlength="12" maxlength="1024"></label>
   <label>Nhập lại mật khẩu<input id="protect-confirm" type="password" autocomplete="new-password" minlength="12" maxlength="1024"></label>
   <button id="export-protected" type="button" disabled>Tải bản sao mã hóa</button>
-  <p id="protected-status" role="status"></p></fieldset>
-  <button id="export-csv" type="button" disabled>Xuất CSV</button>
-  <p id="csv-status" role="status"></p>
-  <button id="export-excel" type="button" disabled>Xuất Excel</button>
-  <p id="excel-status" role="status"></p></div></section>
-  <div class="exchange-grid"><section class="workspace-panel">
-
-  <h2>Nhập giao dịch từ Excel</h2>
+  <p id="protected-status" role="status"></p></details></div></section>
+  <details id="import-excel-panel" class="workspace-panel form-panel"><summary>Nhập giao dịch từ Excel</summary>
 
   <input id="excel-file" aria-label="Chọn file Excel" type="file" accept=".xlsx">
 
@@ -100,8 +100,8 @@
     </button>
   </p>
 
-  </section><section class="workspace-panel">
-  <h2>Nhập giao dịch từ CSV</h2>
+  </details>
+  <details id="import-csv-panel" class="workspace-panel form-panel"><summary>Nhập giao dịch từ CSV</summary>
 
   <input id="csv-file" aria-label="Chọn file CSV" type="file" accept=".csv,text/csv">
 
@@ -130,8 +130,8 @@
     Xác nhận nhập CSV
   </button>
 
-  </section></div>
-  <section class="workspace-panel restore-panel"><h2>Khôi phục toàn bộ sổ</h2><p class="muted">Thao tác này thay thế dữ liệu hiện tại. Hãy xuất JSON riêng trước khi khôi phục.</p><p id="backup-status" role="status"></p>
+  </details>
+  <details id="restore-panel" class="workspace-panel form-panel restore-panel"><summary>Khôi phục toàn bộ sổ</summary><p class="muted">Thao tác này thay thế dữ liệu hiện tại. Hãy xuất JSON riêng trước khi khôi phục.</p>
   <p>
     <label>Chọn bản sao để khôi phục
       <input id="backup-file" type="file" accept=".json,application/json">
@@ -155,8 +155,7 @@
     <label>Chọn lại file bản sao an toàn<input id="checkpoint-file" type="file" accept=".json,application/json" disabled></label>
     <p id="checkpoint-status" role="status"></p></fieldset>
   </section>
-  <button id="restore-backup" type="button" disabled>Khôi phục và thay thế sổ</button></section>
-  
+  <button id="restore-backup" type="button" disabled>Khôi phục và thay thế sổ</button></details>
 </main>
 <footer class="kuvko-footer" aria-label="by KUVKO">
   <img class="kuvko-symbol kuvko-symbol-light" src="/assets/brand/svg/kuvko-symbol-small-color.svg" width="24" height="21" alt="">

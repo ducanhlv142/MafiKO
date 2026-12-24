@@ -115,7 +115,10 @@ async function showAccounts(
       const state=walletState(account);
       if(state){item.dataset.state=account.status;const badge=document.createElement("span");badge.className="wallet-badge";badge.textContent=state;header.append(badge);}
       const manage=document.createElement("button");manage.type="button";manage.className="wallet-manage";manage.textContent=uiText("Quản lý","Manage");manage.setAttribute("aria-label",uiText("Quản lý ví ","Manage wallet ")+account.name);
-      manage.onclick=()=>manageWallet(account,walletUse(snapshot,account.id),command=>finance.changeAccount(command),message=>{status.textContent=message;void showAccounts(finance,db);});
+      manage.onclick=()=>manageWallet(account,walletUse(snapshot,account.id),command=>finance.changeAccount(command),(kind,amountMinor)=>{
+        const wanted=kind==="expense"?"otherExpense":"otherIncome",usual=snapshot.categories.find(category=>category.id===wanted&&!category.archived);
+        return finance.createTransaction({id:crypto.randomUUID(),accountId:account.id,kind,categoryId:usual?.id,amountMinor,date:today(),note:uiText("Khớp số dư","Balance match")},account.currency,today());
+      },message=>{status.textContent=message;void showAccounts(finance,db);});
       actions.append(records,manage);item.append(actions);(account.status==="closed"?closedList:list).append(item);
     }
     if(!accounts.length){
@@ -813,8 +816,17 @@ async function start() {
     }
   };
 
+  // A link to one of the tools opens it; the rest stay folded.
+  const openLinked = () => {
+    const target = location.hash.length > 1 ? document.getElementById(location.hash.slice(1)) : null, panel = target?.closest("details");
+    if (!panel) return;
+    panel.open = true; panel.scrollIntoView({ block: "start" }); target!.focus({ preventScroll: true });
+  };
+  window.addEventListener("hashchange", openLinked);
+
   dateInput.value = today();
   await showAccounts(finance, db);
+  openLinked();
   saveButton.disabled = false;
 
   form.onsubmit = async (event) => {

@@ -20,6 +20,7 @@ Bấm **Tùy chỉnh** để kéo thả, đổi vị trí hoặc ẩn từng m�
 - Số tiền gõ kiểu nào cũng được: `45000`, `45.000`, `45k`, `1tr5`, `2 triệu`. Gõ `45` thì có sẵn nút 45.000, 450.000, 4.500.000.
 - Nội dung không bắt buộc. Gõ lại nội dung cũ thì danh mục tự điền theo lần ghi trước. Danh mục hay dùng nằm ngay dưới ô chọn.
 - Lưu xong, ví, loại và ngày vẫn giữ nguyên để ghi tiếp. Bấm nhầm thì có **Hoàn tác**.
+- Thiếu danh mục thì gõ tên vào ô tìm rồi bấm **Tạo danh mục**, không phải rời trang.
 - Bấm vào một dòng trong lịch sử để sửa, đổi sang ví khác, ghi lại cho hôm nay, hoàn tiền, chia danh mục hoặc xóa.
 - Lịch sử gộp theo ngày, lọc được theo ví, loại, danh mục (gồm cả danh mục con), tháng và từ khóa. Khi lọc có tổng thu, tổng chi.
 
@@ -38,6 +39,7 @@ Mở **Tài khoản**, bấm **Quản lý** trên ví cần sửa.
 | Tình huống | Chọn | Kết quả |
 | --- | --- | --- |
 | Đổi tên | Lưu tên | Lịch sử giữ nguyên |
+| Số trong sổ lệch với tiền thật | Khớp số dư | Nhập số đúng, MafiKO ghi phần lệch thành một khoản thu hoặc chi tên "Khớp số dư" sau khi hỏi lại |
 | Ngân hàng hoặc ví điện tử bị khóa, còn chờ xử lý | Tạm khóa | Tiền vẫn tính vào tài sản; không ghi mới được cho tới khi mở lại |
 | Không dùng nữa | Đóng ví | Cần chuyển hết số dư và dừng lịch định kỳ trước. Lịch sử và báo cáo giữ nguyên |
 | Mất hẳn số tiền trong ví | Ghi mất và đóng | Tạo một khoản chi bằng đúng số dư rồi đóng ví; tổng tài sản giảm đúng số đó |

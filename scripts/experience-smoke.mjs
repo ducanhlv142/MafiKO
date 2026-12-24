@@ -272,6 +272,22 @@ try{
     // Long ledgers arrive in pages and a filter covers a whole main category.
     await js("document.querySelector('#history-clear').click()");await until(()=>js("document.querySelector('#history-clear').hidden"),"Filters stayed");assert.ok(await js("document.querySelectorAll('#history li').length<=60"));
     await js("(()=>{const c=document.querySelector('#history-category');c.value='food';c.dispatchEvent(new Event('change'));})()");assert.match(await text("#history-totals"),/Chi/);await shot("ledger-desktop");
+    // The ledger can be brought to the money that is really there.
+    await go(origin+"/account-demo.html");await js("window.askManually=true");await until(()=>js("document.querySelectorAll('.wallet-manage').length>0"),"No wallets");const cash="[...document.querySelectorAll('.wallet-card')].find(c=>c.textContent.includes('Tiền mặt'))";
+    await js(cash+".querySelector('.wallet-manage').click()");await js("document.querySelector('#wallet-reconcile').click()");await until(()=>js("!!document.querySelector('.ask-field input')"),"No amount asked");
+    await js("document.querySelector('.ask-field input').value='3.210.000';document.querySelector('.ask-yes').click()");await until(()=>js("!!document.querySelector('#ask-dialog')&&!document.querySelector('.ask-field')"),"The record must be confirmed");await delay(300);await shot("wallet-reconcile");
+    await js("document.querySelector('.ask-yes').click()");await until(()=>js(cash+".querySelector('.wallet-value').textContent.includes('3.210.000')"),"Balance not matched");
+    assert.equal(await js("['protect-panel','import-excel-panel','import-csv-panel','restore-panel'].some(id=>document.getElementById(id).open)"),false,"Rare tools stay folded");
+    await js("location.hash='backup-file'");await until(()=>js("document.querySelector('#restore-panel').open"),"The restore link must open its tool");
+    // A missing category is created without leaving the form.
+    await go(origin+"/transactions.html");await ready();await type(entry("amount"),"99k");const picker="document.querySelector('#entry-category').parentElement.querySelector('.category-open')";
+    await mouse(picker);await until(()=>js("document.querySelector('#category-dialog')?.open"),"No tree");await js("(()=>{const s=document.querySelector('.category-search');s.value='ăn uống';s.dispatchEvent(new Event('input'));})()");assert.equal(await js("document.querySelector('.category-add').hidden"),true,"An existing name must not be offered again");
+    await js("(()=>{const s=document.querySelector('.category-search');s.value='Quà cưới';s.dispatchEvent(new Event('input'));})()");await shot("category-new");await js("document.querySelector('.category-add').click()");
+    await until(()=>js("!document.querySelector('#category-dialog')&&document.querySelector('#entry-category').selectedOptions[0].text==='Quà cưới'"),"New category not chosen");assert.equal(await js(entry("amount")+".value"),"99.000","The rest of the form stays");
+    // Left open overnight, the form moves on to the new day.
+    await go(origin+"/transactions.html");await ready();const oldDay=await js("document.querySelector('#date').value");
+    await js("(()=>{const Real=Date,shift=86400000;window.Date=class extends Real{constructor(...a){if(a.length)super(...a);else super(Real.now()+shift);}static now(){return Real.now()+shift;}};window.dispatchEvent(new Event('focus'));})()");
+    await until(()=>js("document.querySelector('#date').value>"+JSON.stringify(oldDay)+"&&document.querySelector('#date').max===document.querySelector('#date').value"),"The entry date stayed on yesterday");assert.match(await text("#history h3"),/^Hôm qua|^Thứ|^Chủ/);
     // Budgets: sub-categories on request, last month's limits in one step.
     await go(origin+"/budgets.html");await until(()=>js("document.querySelectorAll('#budget-list .record-card').length>0"),"No budgets");const shown=await js("document.querySelectorAll('#budget-list .record-card').length");
     await js("(()=>{const m=document.querySelector('#budget-month'),d=new Date(m.value+'-15T00:00:00Z');d.setUTCMonth(d.getUTCMonth()+1);m.value=d.toISOString().slice(0,7);m.dispatchEvent(new Event('change'));})()");await until(()=>js("!document.querySelector('#budget-copy').hidden"),"Copy not offered");await js("document.querySelector('#budget-copy').click()");

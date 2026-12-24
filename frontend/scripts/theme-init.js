@@ -34,3 +34,9 @@
   if (read("motion") === "reduced") data.motion = "reduced";
   if (read("calm") === "on") data.calm = "on";
 })();
+/* The browser may skip the animation between two pages, for example when the next page asks
+   for reduced motion. Navigation still works, so a skipped animation is not an error. */
+if (typeof window !== "undefined" && window.addEventListener) for (const type of ["pageswap", "pagereveal"]) window.addEventListener(type, event => {
+    const change = event.viewTransition; if (!change) return;
+    for (const step of [change.ready, change.finished, change.updateCallbackDone]) step?.catch(() => {});
+});

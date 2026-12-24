@@ -1,9 +1,15 @@
 import type { CategoryRecord } from "../../domain/finance/category-catalog";
 import { h } from "../shared/dom.js";
+import { localizedError } from "../shared/localization.js";
 import { uiIcon } from "../shared/ui-icons.js";
 import { uiText } from "../shared/workspace-localization.js";
 import { arrangeChoices, searchChoices, visibleChoices } from "./category-choices.js";
 import type { CategoryChoice } from "./category-choices";
+
+type Creator = (name: string) => Promise<string>;
+const creators = new WeakMap<HTMLSelectElement, Creator>();
+/** Lets a form add a missing category from the search box. The callback saves it, refills the select and returns its id. */
+export function allowNewCategory(select: HTMLSelectElement, create: Creator): void { creators.set(select, create); }
 
 const covers = new WeakMap<HTMLSelectElement, HTMLButtonElement>();
 /** Searching only helps once a list no longer fits in one look. */
@@ -85,9 +91,15 @@ function openPicker(select: HTMLSelectElement, button: HTMLButtonElement): void 
     const title = labelOf(select), search = h("input", { type: "search", class: "category-search", placeholder: uiText("Tìm danh mục", "Search categories"), "aria-label": uiText("Tìm danh mục", "Search categories"), autocomplete: "off", enterkeyhint: "search" });
     const tree = h("div", { role: "tree", class: "category-tree", "aria-label": title });
     const empty = h("p", { class: "category-none", role: "status", hidden: true, text: uiText("Không có danh mục phù hợp.", "No matching categories.") });
+    const create = creators.get(select), add = h("button", { type: "button", class: "quiet category-add", hidden: true });
+    add.onclick = async () => {
+        add.disabled = true;
+        try { const id = await create!(search.value.trim()); dialog.close(); select.value = id; select.dispatchEvent(new Event("change", { bubbles: true })); }
+        catch (error) { empty.hidden = false; empty.textContent = localizedError(error); add.disabled = false; }
+    };
     const close = h("button", { type: "button", class: "category-close", "aria-label": uiText("Đóng", "Close") }, uiIcon("close"));
     const dialog = h("dialog", { id: "category-dialog", class: "category-dialog", "aria-label": title },
-        h("div", { class: "category-head" }, h("strong", { text: title }), close), choices.length >= SEARCH_FROM && search, tree, empty);
+        h("div", { class: "category-head" }, h("strong", { text: title }), close), (choices.length >= SEARCH_FROM || creators.has(select)) && search, tree, empty, add);
 
     const pick = (id: string) => {
         dialog.close();
@@ -119,7 +131,9 @@ function openPicker(select: HTMLSelectElement, button: HTMLButtonElement): void 
             item.onclick = () => row.group ? toggle(choice.id) : pick(choice.id);
             return item;
         }));
-        empty.hidden = rows.length > 0;
+        empty.hidden = rows.length > 0; empty.textContent = uiText("Không có danh mục phù hợp.", "No matching categories.");
+        // Offered only when that exact name does not exist yet.
+        add.hidden = !create || !query || choices.some(choice => choice.name.toLocaleLowerCase("vi") === query.toLocaleLowerCase("vi")); add.disabled = false; add.textContent = uiText(`Tạo danh mục “${query}”`, `Create category “${query}”`);
         const first = items().find(item => item.getAttribute("aria-selected") === "true") ?? items()[0];
         if (first) first.tabIndex = 0;
     }
@@ -128,7 +142,7 @@ function openPicker(select: HTMLSelectElement, button: HTMLButtonElement): void 
         const list = items(), at = list.indexOf(document.activeElement as HTMLElement), item = list[at];
         if (event.target === search) {
             if (event.key === "ArrowDown") { event.preventDefault(); focus(list[0]); }
-            if (event.key === "Enter") { event.preventDefault(); if (search.value.trim()) list[0]?.click(); }
+            if (event.key === "Enter") { event.preventDefault(); if (search.value.trim()) (list[0] ?? (add.hidden ? undefined : add))?.click(); }
             return;
         }
         if (!item) return;

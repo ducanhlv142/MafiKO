@@ -4,7 +4,7 @@ import { makeFinanceFixture, TEST_DATE } from "../fixtures/finance.fixture";
 import { FinanceService } from "../../src/application/services/finance-service.js";
 import type { Account } from "../../src/domain/finance/account";
 import { isValidAccount } from "../../src/domain/finance/account.js";
-import { walletUse } from "../../src/domain/finance/account-lifecycle.js";
+import { balanceCorrection, walletUse } from "../../src/domain/finance/account-lifecycle.js";
 import { buildFinanceOverview } from "../../src/domain/finance/finance-overview.js";
 import { IndexedDbFinanceRepository } from "../../src/infrastructure/indexeddb/finance-repository.js";
 import { createBackup } from "../../src/storage/backup.js";
@@ -77,6 +77,17 @@ describe("Wallet management", () => {
         const backup = await createBackup(db), entry = backup.recordHistory.find(item => item.recordId === "mistake" && item.operation === "delete")!;
         await recoverDeletedRecord(db, entry.id, backup);
         expect(await assets()).toBe(total);
+    });
+    it("matches the real balance with one ordinary record, for wallets and for cards", async () => {
+        const recorded = async (id: string) => walletUse(await createBackup(db), id).balanceMinor;
+        await finance.createAccount({ id: "card", name: "Card", kind: "credit_card", currency: "JPY", openingBalanceMinor: 300, openingBalanceDate: "2026-11-01" }, TEST_DATE);
+        for (const [id, actual, kind] of [["blocked", 4200, "expense"], ["blocked", 4950, "income"], ["blocked", -30, "expense"], ["card", 450, "expense"], ["card", 100, "income"]] as const) {
+            const account = await wallet(id), correction = balanceCorrection(account, await recorded(id), actual)!;
+            expect(correction.kind).toBe(kind);
+            await finance.createTransaction({ id: id + actual, accountId: id, ...correction, date: TEST_DATE, note: "Balance match" }, "JPY", TEST_DATE);
+            expect(await recorded(id)).toBe(actual);
+        }
+        expect(balanceCorrection(await wallet("blocked"), 100, 100)).toBeUndefined();
     });
     it("accepts only known states, so older data stays valid", () => {
         const account = makeFinanceFixture().accounts[0];
