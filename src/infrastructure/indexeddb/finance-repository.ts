@@ -28,7 +28,7 @@ import type {
 import { updateTransaction } from
     "../../storage/update-transaction.js";
 
-import { deleteTransaction } from
+import { deleteTransaction, deleteTransactions } from
     "../../storage/delete-transaction.js";
 
 import { changeCategory } from
@@ -119,6 +119,7 @@ export class IndexedDbFinanceRepository
             switch (command.type) {
 
                 case "transaction.create":
+                case "transaction.createMany":
                     stores.push(
                         "transactions",
                         "categories"
@@ -167,7 +168,7 @@ export class IndexedDbFinanceRepository
                 tx.objectStore("accounts");
 
             const categoryRequest =
-                command.type === "transaction.create"
+                command.type === "transaction.create" || command.type === "transaction.createMany"
 
                     ? tx.objectStore("categories").getAll()
 
@@ -201,6 +202,15 @@ export class IndexedDbFinanceRepository
                             addWithHistory(tx, "transactions", stampCreatedRecord(command.entry, new Date().toISOString()));
 
                             break;
+
+                        case "transaction.createMany": {
+
+                            const at = new Date().toISOString();
+
+                            for (const entry of command.entries) addWithHistory(tx, "transactions", stampCreatedRecord(entry, at));
+
+                            break;
+                        }
 
                         case "transfer.create":
 
@@ -268,6 +278,12 @@ export class IndexedDbFinanceRepository
 
             case "transaction.delete":
                 return deleteTransaction(
+                    this.db,
+                    command.expected
+                );
+
+            case "transaction.deleteMany":
+                return deleteTransactions(
                     this.db,
                     command.expected
                 );

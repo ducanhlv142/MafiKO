@@ -23,6 +23,8 @@ import { parseBackupWithMetadata, restoreBackup } from "./restore.js";
 import { createLedgerCsv } from "./export-csv.js";
 import { prepareCsvImport } from "./import-csv.js";
 import { analyzeCsvIdentity } from "./csv-identity.js";
+import { CSV_V1_HEADER } from "./csv-format.js";
+import { mountImportPanel } from "../presentation/import/import-panel.js";
 import { commitCsvImport } from "./commit-csv.js";
 import type { ImportRow } from "./import-csv";
 import { createExcelWorkbook } from "./export-excel.js";
@@ -653,6 +655,18 @@ async function start() {
       csvFile.disabled = false;
     }
   };
+
+  mountImportPanel({
+    panel: document.querySelector<HTMLElement>("#import-table-panel")!, finance, maxBytes: MAX_EXCEL_BYTES, load: () => readDashboardSnapshot(db), changed: () => { void showAccounts(finance, db); },
+    // Files from this app carry record IDs, so they go through the exact import that uses them.
+    handOver(file, sheets) {
+      const excel = sheets.some(sheet => sheet.name === "Transactions") && sheets.some(sheet => sheet.name === "Transfers");
+      if (!excel && !(sheets.length === 1 && CSV_V1_HEADER.every((title, index) => sheets[0].table[0]?.[index] === title))) return false;
+      const input = excel ? excelFile : csvFile, files = new DataTransfer(); files.items.add(file); input.files = files.files;
+      const panel = input.closest("details")!; panel.open = true; input.dispatchEvent(new Event("change")); panel.scrollIntoView({ block: "start" });
+      return true;
+    },
+  });
 
   const backupFile = document.querySelector<HTMLInputElement>("#backup-file")!;
   const preview = document.querySelector<HTMLElement>("#restore-preview")!;

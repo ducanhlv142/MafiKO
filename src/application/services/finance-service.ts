@@ -84,6 +84,21 @@ export class FinanceService {
         });
     }
 
+    /** Saves all records of one import, or none. */
+    createTransactions(
+        entries: readonly Transaction[],
+        expectedCurrency: SupportedCurrencyCode,
+        maxDate: string
+    ): Promise<void> {
+
+        return this.repository.execute({
+            type: "transaction.createMany",
+            entries,
+            expectedCurrency,
+            maxDate,
+        });
+    }
+
     createTransfer(
         transfer: Transfer,
         maxDate: string
@@ -119,6 +134,17 @@ export class FinanceService {
 
         return this.repository.mutate({
             type: "transaction.delete",
+            expected,
+        });
+    }
+
+    /** Deletes all of the given records, or none. */
+    deleteTransactions(
+        expected: readonly Transaction[]
+    ): Promise<void> {
+
+        return this.repository.mutate({
+            type: "transaction.deleteMany",
             expected,
         });
     }

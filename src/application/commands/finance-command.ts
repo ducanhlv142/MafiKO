@@ -36,6 +36,8 @@ import {
     assertCategoryReference,
 } from "../../domain/finance/category-catalog.js";
 
+export const MAX_IMPORTED_ROWS = 5_000;
+
 export type FinanceCommand =
     | {
         type: "account.create";
@@ -45,6 +47,13 @@ export type FinanceCommand =
     | {
         type: "transaction.create";
         entry: Transaction;
+        expectedCurrency: SupportedCurrencyCode;
+        maxDate: string;
+    }
+    | {
+        /** Records read from one file. Either all of them are saved or none. */
+        type: "transaction.createMany";
+        entries: readonly Transaction[];
         expectedCurrency: SupportedCurrencyCode;
         maxDate: string;
     }
@@ -159,6 +168,18 @@ export function validateFinanceCommand(
                     "INVALID_DATE"
                 );
             }
+
+            return;
+        }
+
+        case "transaction.createMany": {
+
+            if (!command.entries.length || command.entries.length > MAX_IMPORTED_ROWS)
+                throw new DomainError("INVALID_TRANSACTION");
+            for (const entry of command.entries) validateFinanceCommand(
+                { type: "transaction.create", entry, expectedCurrency: command.expectedCurrency, maxDate: command.maxDate },
+                accounts, categoryRecords
+            );
 
             return;
         }

@@ -24,6 +24,21 @@ Bấm **Tùy chỉnh** để kéo thả, đổi vị trí hoặc ẩn từng m�
 - Bấm vào một dòng trong lịch sử để sửa, đổi sang ví khác, ghi lại cho hôm nay, hoàn tiền, chia danh mục hoặc xóa.
 - Lịch sử gộp theo ngày, lọc được theo ví, loại, danh mục (gồm cả danh mục con), tháng và từ khóa. Khi lọc có tổng thu, tổng chi.
 
+## Nhập từ sao kê hoặc file Excel cũ
+
+Mở **Tài khoản → Nhập sao kê ngân hàng, Excel hoặc CSV**, hoặc bấm **Nhập từ sao kê, Excel** ở trang Thu chi.
+
+1. Chọn file `.xlsx`, `.csv`, hoặc copy bảng từ Excel/Google Sheets rồi dán vào. Bảng chỉ cần có cột ngày và cột số tiền.
+2. Chọn ví. MafiKO tự nhận ra các cột; nếu nhầm thì sửa ở **Cách đọc các cột**.
+3. Xem lại từng dòng, bỏ chọn dòng không muốn ghi, chọn danh mục. Các dòng cùng nội dung nhận chung danh mục.
+4. Bấm **Ghi … giao dịch vào sổ**. Nhầm thì bấm **Hoàn tác lần nhập này**.
+
+- Dòng trùng ngày và số tiền với khoản đã có trong ví thì chưa được chọn sẵn.
+- Dòng trước ngày bắt đầu của ví không ghi được, vì số dư đầu kỳ đã tính chúng.
+- Chuyển tiền giữa hai ví của bạn hiện trong sao kê như một khoản thu hoặc chi. Hãy bỏ chọn dòng đó rồi ghi bằng **Chuyển**.
+- File `.xls` kiểu cũ: mở bằng Excel, lưu lại thành `.xlsx`. PDF chưa đọc được.
+- File được đọc ngay trên máy, không gửi đi đâu.
+
 ## Ngân sách
 
 Ngân sách của danh mục lớn có thể **tính cả danh mục con**. Ngân sách tạo mới bật sẵn; ngân sách cũ giữ nguyên cách tính, thẻ sẽ cho biết danh mục con đã chi bao nhiêu và có nút bật. Sang tháng mới, bấm **Chép ngân sách từ tháng trước**.

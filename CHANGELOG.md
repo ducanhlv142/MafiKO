@@ -16,6 +16,7 @@ No change to finance calculations, database versions, backup formats, sync, auth
 - Bundled Vietnamese typeface and tabular figures.
 - `npm run check:experience`: browser suite for all of the above, 320px to 4K, offline and network isolation.
 
+- Import of any table: bank statements, own Excel or CSV files, or cells pasted from a spreadsheet. Columns are recognized and can be corrected, every row is reviewed, likely duplicates are left out, and a whole import can be undone. Files are read on the device only. Files exported by MafiKO keep their exact import.
 - Wallets can be renamed, frozen, closed, reopened, written off as lost, or deleted when they were never used. A frozen or closed wallet keeps its history and refuses new records.
 
 ### Changed

@@ -637,3 +637,12 @@ select{contain:paint}
 
 /* Installed phone app: these two entries need a local PC backend or a hosted HTTPS site. */
 [data-native] :is(#dashboard-account-link,a[href^="/mobile-cloud.html"]){display:none}
+
+/* Import of any table: choose, check the columns, review each row. */
+#import-table-panel textarea{width:100%;font-family:ui-monospace,monospace;font-size:var(--fs-sm)}#import-table-panel>input[type=file]{max-width:100%}
+.import-target{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:14px 0 6px;max-width:640px}.import-columns{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:4px 14px}.tool-panel .import-columns label{max-width:none}.import-columns select,.import-target select{width:100%}
+.import-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 18px;margin-top:18px}.import-head label,.import-create{display:flex;align-items:center;gap:10px}.import-summary{display:flex;flex-wrap:wrap;gap:4px 14px;font-variant-numeric:tabular-nums}.import-notes p{margin:8px 0 0;font-size:var(--fs-sm);color:var(--muted)}
+.import-rows{list-style:none;margin:12px 0;padding:0;border-top:1px solid var(--border)}.import-rows>li{display:grid;grid-template-columns:auto minmax(0,1fr) auto minmax(150px,210px);align-items:center;gap:6px 14px;padding:10px 0;border-bottom:1px solid var(--border)}.import-rows input[type=checkbox],.import-head input,.import-create input{width:20px;height:20px;min-height:0;margin:0;flex:none}.import-text{min-width:0}.import-title{display:block;overflow-wrap:anywhere}.import-rows small{color:var(--muted)}.import-rows>li>strong{font-variant-numeric:tabular-nums;white-space:nowrap}.import-rows [data-state=problem] small{color:var(--negative)}.import-rows [data-state=duplicate] small{color:var(--warning)}.import-category .category-pick{display:block}.import-category select{width:100%}
+.import-foot{display:flex;flex-direction:column;align-items:flex-start;gap:14px;margin-top:14px}
+@media(max-width:640px){.import-rows>li{grid-template-columns:auto minmax(0,1fr) auto}.import-category{grid-column:2/-1}.import-foot button{width:100%}}
+.ledger-title{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 16px}
