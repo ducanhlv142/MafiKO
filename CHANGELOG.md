@@ -20,6 +20,7 @@ No change to finance calculations, database versions, backup formats, sync, auth
 
 ### Changed
 
+- MafiKO Mind saves category links in place: the list stays open and in position, sub-categories sit under their main category, and confirmations fade out.
 - Category pickers show main categories first and open sub-categories on demand, with search that ignores accents. The category list folds the same way and its buttons are no longer cut off.
 - Every yes/no question uses MafiKO's own dialog: it names the record and amount, says what can be undone, and gives focus to the safe choice before anything destructive.
 - Stylesheets consolidated into tokens, themes, shell, dashboard, Mind and motion.

@@ -21,6 +21,8 @@ export interface MindContext {
     say(vi: string, en: string): string;
     repository: MindRepository;
     finance: FinanceView | undefined;
+    /** Saves a change without redrawing, for controls that already show their new value. Errors are reported. */
+    keep(update: (journal: MindJournal) => MindJournal): Promise<boolean>;
     /** Saves a change, reports the outcome in the section's status line and redraws. Resolves to success. */
     save(update: (journal: MindJournal) => MindJournal, done: string): Promise<boolean>;
     notify(text: string, error?: boolean): void;

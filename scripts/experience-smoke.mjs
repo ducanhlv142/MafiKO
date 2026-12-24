@@ -116,8 +116,21 @@ try{
     await mind("values");
     for(const value of ["family","freedom","knowledge"]){await click("#value-choices input[value="+value+"]");await until(()=>js("document.querySelector('#value-choices input[value="+value+"]').checked"),"Value not saved");await said("Đã lưu");await js("document.querySelector('#mind-status').textContent=''");}
     await js("document.querySelector('#value-assign').open=true");
-    await js("(()=>{const label=[...document.querySelectorAll('.assign-list label')].find(l=>l.textContent.startsWith('Ăn uống'));const s=label.querySelector('select');s.value='family';s.dispatchEvent(new Event('change'));})()");await said("Đã lưu");
+    await js("(()=>{const label=[...document.querySelectorAll('.assign-list label')].find(l=>l.textContent.startsWith('Ăn uống'));const s=label.querySelector('select');s.value='family';s.dispatchEvent(new Event('change'));})()");await until(()=>js("!!document.querySelector('[data-category=food]').closest('label').querySelector('.assign-note').textContent"),"Link was not saved");
     assert.match(await text("#value-shares"),/Gia đình.*%/);
+    // Linking many categories in a row: the list stays open and in place, and nothing already linked is lost.
+    const linkValue=(id,value)=>js(`(()=>{const s=document.querySelector('[data-category="${id}"]');s.focus({preventScroll:true});s.value=${JSON.stringify(value)};s.dispatchEvent(new Event('change'));})()`);
+    await fill("#independence-form [name=meaning]","Bản nháp chưa lưu");await js("document.querySelector('[data-category=housing]').scrollIntoView({block:'center'})");await delay(100);
+    const rowHeight=()=>js("document.querySelector('[data-category=housing]').closest('label').getBoundingClientRect().height"),calmHeight=await rowHeight();
+    const listTop=await js("scrollY");await js("window.sameList=document.querySelector('#value-assign')");
+    await Promise.all([linkValue("housing","freedom"),linkValue("transport","knowledge"),linkValue("shopping","family")]);
+    await until(()=>js("[...document.querySelectorAll('.assign-note')].filter(n=>n.textContent).length>=3"),"Links were not saved");
+    assert.equal(await rowHeight(),calmHeight,"The saved note must not move the list");
+    assert.deepEqual(await js("[window.sameList.isConnected,window.sameList.open,scrollY,document.activeElement.dataset.category]"),[true,true,listTop,"shopping"]);await shot("mind-values-assign");
+    await js("document.querySelector('#value-choices input[value=community]')?.focus()");await click("#value-choices input[value=health]");await until(()=>js("document.querySelector('#value-choices input[value=health]').checked&&!window.sameList.isConnected"),"Value not added");
+    assert.equal(await js("document.activeElement.value"),"community","Saving must not move the keyboard focus");
+    assert.deepEqual(await js("[document.querySelector('#value-assign').open,...['food','housing','transport','shopping'].map(id=>document.querySelector('[data-category=\"'+id+'\"]').value),document.querySelector('#independence-form [name=meaning]').value]"),[true,"family","freedom","knowledge","family","Bản nháp chưa lưu"]);
+    await go(origin+"/mind.html#values");await until(()=>js("document.querySelector('[data-category=housing]')?.value==='freedom'"),"Links were not kept");
     await fill("#independence-form [name=months]","24");await fill("#independence-form [name=meaning]","Dám nhận việc mình thích");await click("#independence-form button[type=submit]");await said("Đã lưu mục tiêu");assert.equal(await js("getComputedStyle(document.querySelector('#value-shares .track')).display"),"block","Shared data styles missing");
     const mindCovers=/khoảng ([\d,]+) tháng/.exec(await text("#mind-body"))[1];await shot("mind-values",true);
     await mind("resilience");await click("input[name=scenario][value=income-loss]");await click("#scenario-form button[type=submit]");
