@@ -91,3 +91,29 @@ describe("Posting a bill whose amount varies", () => {
         expect((await stored()).cursor).toBe(0);
     });
 });
+
+describe("Saving and taking back one import", () => {
+    const rows = (count: number) => Array.from({ length: count }, (_, index) => ({ id: "row-" + index, accountId: "second", kind: "expense" as const, categoryId: "food", amountMinor: 5 + index, date: TEST_DATE, note: "Row " + index }));
+    const imported = async () => (await createBackup(db)).transactions.filter(item => item.id.startsWith("row-"));
+    it("saves every row with its history, and removes all of them in one step", async () => {
+        await finance.createTransactions(rows(30), "JPY", TEST_DATE);
+        const saved = await imported(); expect(saved).toHaveLength(30); expect(inspectFinanceIntegrity(await createBackup(db)).ok).toBe(true);
+        expect((await createBackup(db)).recordHistory.filter(item => item.recordId.startsWith("row-"))).toHaveLength(30);
+        await finance.deleteTransactions(saved); expect(await imported()).toHaveLength(0);
+        const backup = await createBackup(db); expect(inspectFinanceIntegrity(backup).ok).toBe(true); expect(() => parseBackup(JSON.stringify(backup))).not.toThrow();
+    });
+    it("saves nothing when one row is wrong, the list is empty or too long", async () => {
+        const [first, ...rest] = rows(5);
+        for (const bad of [{ ...first, date: "2020-01-01" }, { ...first, categoryId: "missing" }, { ...first, amountMinor: 0 }, { ...first, id: "row-1" }, { ...first, accountId: "missing" }])
+            await expect(finance.createTransactions([...rest, bad], "JPY", TEST_DATE)).rejects.toThrow();
+        await expect(finance.createTransactions([], "JPY", TEST_DATE)).rejects.toThrow(); await expect(finance.createTransactions(rows(5_001), "JPY", TEST_DATE)).rejects.toThrow();
+        await expect(finance.createTransactions(rows(2), "USD", TEST_DATE)).rejects.toMatchObject({ code: "CURRENCY_MISMATCH" });
+        expect(await imported()).toHaveLength(0);
+    });
+    it("takes nothing back once a row was edited, deleted or refunded", async () => {
+        await finance.createTransactions(rows(3), "JPY", TEST_DATE); const saved = await imported(), current = saved[1];
+        await finance.updateTransaction(current, { kind: "expense", categoryId: "food", amountMinor: 99, date: current.date, note: "Edited" }, TEST_DATE);
+        await expect(finance.deleteTransactions(saved)).rejects.toThrow("đã thay đổi"); expect(await imported()).toHaveLength(3);
+        const now = await imported(); await finance.deleteTransaction(now[0]); await expect(finance.deleteTransactions(now)).rejects.toThrow("không còn"); expect(await imported()).toHaveLength(2);
+    });
+});

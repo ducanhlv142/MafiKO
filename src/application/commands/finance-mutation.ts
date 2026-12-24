@@ -76,6 +76,11 @@ export type FinanceMutationCommand =
         expected: Transaction;
     }
     | {
+        /** Takes back one import. Stops without deleting anything if a record changed since. */
+        type: "transaction.deleteMany";
+        expected: readonly Transaction[];
+    }
+    | {
         type: "transaction.changeCategory";
         expected: Transaction;
         categoryId: NonNullable<
