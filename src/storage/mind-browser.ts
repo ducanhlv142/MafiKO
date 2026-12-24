@@ -47,11 +47,20 @@ function financeView(): FinanceView | undefined {
     const data = buildDashboard(snapshot, { currency: code, asOf, month: asOf.slice(0, 7), trendMonths: 12 }), { history, stability } = planningBasis(snapshot, code, asOf);
     return { snapshot, currency: code, currencies, data, history, stability };
 }
-function notify(text: string, error = false): void { status.textContent = text; status.dataset.state = error ? "error" : "ready"; }
+let fading: number | undefined;
+/** Errors stay; a confirmation leaves by itself so it does not cover the page. */
+function notify(text: string, error = false): void {
+    status.textContent = text; status.dataset.state = error ? "error" : "ready"; clearTimeout(fading);
+    if (text && !error) fading = window.setTimeout(() => { status.textContent = ""; }, 5000);
+}
 const context: MindContext = {
     language, say, repository, finance: undefined, notify,
     async save(update, done) {
-        try { await repository.change(update); draw(); notify(done); return true; }
+        if (!await context.keep(update)) return false;
+        draw(); notify(done); return true;
+    },
+    async keep(update) {
+        try { await repository.change(update); return true; }
         catch (error) {
             const conflict = error instanceof MindStorageError && error.code === "CONFLICT";
             notify(conflict ? say("Nhật ký vừa được sửa ở cửa sổ khác. Hãy bấm lưu lần nữa.", "The journal was changed in another window. Please save again.")
@@ -62,9 +71,25 @@ const context: MindContext = {
     refresh: () => draw(),
     setCurrency(code) { currency = code; context.finance = financeView(); draw(); },
 };
+let drawn = "";
+/** Finds the same control after a redraw: by its own id, or by its value or label inside the nearest named block. */
+function placeOf(element: Element | null): string | undefined {
+    if (!element || element === body || !body.contains(element)) return undefined;
+    if (element.id) return "#" + CSS.escape(element.id);
+    const block = element.parentElement?.closest("[id]"), label = element.getAttribute("aria-label");
+    if (!block || !body.contains(block)) return undefined;
+    const mark = label ? `[aria-label="${CSS.escape(label)}"]` : element instanceof HTMLInputElement && element.type === "checkbox" ? `[value="${CSS.escape(element.value)}"]` : "";
+    return mark ? "#" + CSS.escape(block.id) + " " + element.localName + mark : undefined;
+}
 function draw(): void {
-    const locked = !repository.available;
+    const locked = !repository.available, same = !locked && drawn === active;
+    // Saving something must not close what the person opened or move them away from it.
+    const opened = same ? Array.from(body.querySelectorAll<HTMLElement>("details[open][id]"), details => details.id) : [], focused = same ? placeOf(document.activeElement) : undefined, top = scrollY;
     body.replaceChildren(...(locked ? lockedView : sections[active].view)(context));
+    drawn = locked ? "" : active;
+    for (const id of opened) document.getElementById(id)?.setAttribute("open", "");
+    if (focused) body.querySelector<HTMLElement>(focused)?.focus({ preventScroll: true });
+    if (same && Math.abs(scrollY - top) > 1) scrollTo({ top, behavior: "instant" });
     for (const link of nav.querySelectorAll("a")) { if (link.dataset.section === active) link.setAttribute("aria-current", "true"); else link.removeAttribute("aria-current"); }
 }
 function open(name: string, animate = true): void {
