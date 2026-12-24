@@ -1,3 +1,4 @@
+import { ask } from "../shared/ask.js";
 import { loadCloudConfig } from "../../infrastructure/cloud/cloud-config.js";
 import { ACTIVE_KEY, activeId, activeProfile, clearSelection, isAccountActive, readActive } from "../../storage/active-account.js";
 import { h } from "../shared/dom.js";
@@ -29,7 +30,7 @@ export function mountAccountMenu(language: "vi" | "en"): HTMLButtonElement {
     document.addEventListener("input", event => { if (!dialog.contains(event.target as Node)) edited = true; }, true);
     function reloadLedger(): void {
         // Never throw away something the person is typing.
-        if (!edited && !dialog.open) { location.reload(); return; }
+        if (!edited && !document.querySelector("dialog[open]")) { location.reload(); return; }
         if (document.getElementById("account-news")) return;
         const reload = h("button", { type: "button", text: say("Tải lại trang", "Reload page") });
         reload.onclick = () => location.reload();
@@ -82,7 +83,7 @@ export function mountAccountMenu(language: "vi" | "en"): HTMLButtonElement {
             nodes.push(h("p", { id: "account-status", role: "status", "data-state": state, text: words(state) }));
             if (state === "conflict" && active.conflict) {
                 const count = (ledger: FinanceBackup) => ledger.transactions.length + say(" giao dịch", " transactions") + (ledger.recordHistory.length ? say(", sửa lần cuối ", ", last change ") + time(ledger.recordHistory.reduce((last, entry) => entry.at > last ? entry.at : last, "")) : "");
-                const choose = (keep: "device" | "cloud") => { if (confirm(say("Bản không được chọn sẽ được cất lại dưới dạng mã hóa để tải về khi cần. Tiếp tục?", "The other version is kept encrypted so you can download it. Continue?"))) void active.resolve(keep); };
+                const choose = async (keep: "device" | "cloud") => { if (await ask({title:keep==="device"?say("Giữ bản trên máy này?","Keep the version on this device?"):say("Giữ bản trên cloud?","Keep the cloud version?"),text:say("Bản còn lại được cất dưới dạng mã hóa, tải về lúc nào cũng được.","The other version is kept encrypted and can be downloaded at any time."),action:say("Giữ bản này","Keep this version")})) void active.resolve(keep); };
                 nodes.push(h("div", { class: "account-choice" }, button("account-keep-device", say("Giữ bản trên máy này", "Keep this device") + " · " + count(active.conflict.device), () => choose("device")), button("account-keep-cloud", say("Giữ bản trên cloud", "Keep the cloud") + " · " + count(active.conflict.cloud), () => choose("cloud"))));
             }
             if (state === "passphrase" || state === "wrong-passphrase") nodes.push(button("account-passphrase", say("Nhập mật khẩu mở sổ", "Enter ledger passphrase"), go, true));
@@ -103,8 +104,7 @@ export function mountAccountMenu(language: "vi" | "en"): HTMLButtonElement {
     async function signOut(): Promise<void> {
         if (runner) await runner.run();
         const safe = runner?.state === "synced";
-        if (!confirm(safe ? say("Sổ đã đồng bộ. Đăng xuất khỏi máy này?", "The ledger is synced. Sign out on this device?")
-            : say("Có thay đổi CHƯA được đồng bộ. Chúng vẫn nằm trên máy này nhưng máy khác sẽ không thấy. Vẫn đăng xuất?", "Some changes are NOT synced. They stay on this device but other devices will not see them. Sign out anyway?"))) return;
+        if (!await ask(safe?{title:say("Đăng xuất khỏi máy này?","Sign out on this device?"),text:say("Sổ đã đồng bộ xong.","The ledger is synced."),action:say("Đăng xuất","Sign out")}:{title:say("Đăng xuất khi chưa đồng bộ?","Sign out before syncing?"),text:say("Có thay đổi chưa lên cloud. Chúng vẫn nằm trên máy này, nhưng máy khác sẽ không thấy.","Some changes have not reached the cloud. They stay on this device, but other devices will not see them."),action:say("Vẫn đăng xuất","Sign out anyway"),cancel:say("Ở lại","Stay"),danger:true})) return;
         await runner?.signOut().catch(() => {});
         clearSelection();
         location.assign("/welcome.html");

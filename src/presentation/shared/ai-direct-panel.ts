@@ -1,3 +1,4 @@
+import { ask } from "./ask.js";
 // Experimental runtime only. All external credentials remain on the PC backend.
 type Phase="idle"|"session-required"|"busy"|"authorizing"|"verifying"|"ready"|"running"|"disconnecting";
 interface Status {enabled:boolean;phase:Phase;account?:string;registration?:string;models?:{slug:string;name:string}[];registrations?:{id:string;label:string}[];authorizationUrl?:string;revocationUnconfirmed?:boolean}
@@ -44,12 +45,12 @@ export function mountDirectAi(panel:HTMLElement,language:"vi"|"en",getPreview:()
     }
     async function run(fn:()=>Promise<void>){if(busy)return;setBusy(true);try{await fn();}catch{hide();message(say("Không xác nhận được kết nối. Kiểm tra chế độ --ai, phiên local và quyền gói ChatGPT; không tự chuyển sang API tính phí.","Connection unavailable. Check --ai mode, local session and ChatGPT plan permission; no paid API fallback."));}finally{setBusy(false);}}
     check.onclick=()=>void run(async()=>render(await api<Status>("ai/status")));
-    start.onclick=()=>void run(async()=>{if(!confirm(say("Mở cấp quyền ChatGPT cho MafiKO? Hạn mức hoặc credits có thể được sử dụng khi gửi yêu cầu.","Authorize MafiKO with ChatGPT? Plan allowance or credits may be used when sending requests.")))return;answer.hidden=true;answer.textContent="";render(await api<Status>("ai/start",{registration:accounts.value},await csrf()));});
+    start.onclick=()=>void run(async()=>{if(!await ask({title:say("Kết nối ChatGPT với MafiKO?","Connect ChatGPT to MafiKO?"),action:say("Mở cấp quyền","Authorize"),text:say("Khi gửi yêu cầu, hạn mức hoặc credits của bạn có thể được sử dụng.","Sending requests may use your plan allowance or credits.")}))return;answer.hidden=true;answer.textContent="";render(await api<Status>("ai/start",{registration:accounts.value},await csrf()));});
     stop.onclick=()=>void run(async()=>{const result=await api<{revocationUnconfirmed:boolean}>("ai/disconnect",{},await csrf());answer.hidden=true;answer.textContent="";render(await api<Status>("ai/status"));if(result.revocationUnconfirmed)message(say("Đã xóa token local nhưng chưa xác nhận thu hồi từ xa. Ngắt app trong ChatGPT Settings.","Local tokens cleared; remote revocation unconfirmed. Disconnect the app in ChatGPT Settings."));});
     send.onclick=()=>void run(async()=>{
         const prompt=getPreview(),model=models.value;
         if(phase!=="ready"||!prompt||!model){message(say("Tạo và xác nhận nội dung xem trước trước.","Prepare and consent to the preview first."));return;}
-        if(!confirm(say("Gửi đúng nội dung xem trước tới OpenAI? Số tiền là dữ liệu nhạy cảm và lượt dùng có thể tính vào hạn mức hoặc credits.","Send this exact preview to OpenAI? Amounts are sensitive, and the request may count toward plan limits or credits.")))return;
+        if(!await ask({title:say("Gửi nội dung này tới OpenAI?","Send this to OpenAI?"),action:say("Gửi","Send"),text:[say("Đúng phần xem trước sẽ được gửi, không thêm gì khác. Số tiền là dữ liệu nhạy cảm.","Exactly the preview is sent, nothing more. Amounts are sensitive."),say("Lượt dùng có thể tính vào hạn mức hoặc credits.","The request may count toward plan limits or credits.")]}))return;
         answer.hidden=true;answer.textContent="";message(say("Đang nhận phản hồi...","Receiving response..."));
         const version=generation,token=await csrf();if(version!==generation||getPreview()!==prompt)return;
         const result=options?await options.send(model,token):await api<{answer:string}>("ai/ask",{model,prompt,confirm:true},token);

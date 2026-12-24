@@ -1,3 +1,4 @@
+import { ask } from "./shared/ask.js";
 import { mountAppearance } from "./shared/appearance.js";
 import { currentLanguage } from "./shared/localization.js";
 import { MobileVaultSession } from "../infrastructure/indexeddb/mobile-vault.js";
@@ -124,7 +125,7 @@ mfaStart.onclick=async()=>{
     if(!controller||busy)return;
     const active=controller,enrolled=active.mfaEnabled,name=deviceName.value.trim()||(!enrolled?"MafiKO":""),proofFactorId=proofFactor.value,code=proofCode.value;
     if(!name||enrolled&&(!proofFactorId||!/^\d{6}$/.test(code))){render("Nhập tên thiết bị mới và mã xác thực nếu cần / Enter new device name and proof code if required");return;}
-    if(!confirm(enrolled?"Thêm thiết bị dự phòng độc lập? / Add an independent backup authenticator?":"Bật 2FA cloud? Hãy thêm thiết bị dự phòng. / Enable cloud 2FA? Add a backup authenticator."))return;
+    if(!await ask({title:enrolled?"Thêm thiết bị dự phòng? / Add a backup device?":"Bật xác thực hai lớp? / Turn on two-step verification?",text:enrolled?"Thiết bị này độc lập với thiết bị hiện tại. / It works independently of the current one.":"Hãy thêm thiết bị dự phòng sau khi bật. / Add a backup device afterwards.",action:"Tiếp tục / Continue"}))return;
     const generation=pageGeneration,secretVersion=secretGeneration;
     proofCode.value="";busy=true;render();
     let error=false;try{const result=await active.startMfa({name,...(enrolled?{proofFactorId,code}:{})});if(active!==controller||generation!==pageGeneration||active.state.status!=="verified")return;
@@ -136,7 +137,7 @@ removeDevice.onclick=async()=>{
     if(!controller||busy)return;
     const active=controller,generation=pageGeneration,factorId=removeFactor.value,proofFactorId=proofFactor.value,code=proofCode.value;
     if(!factorId||!proofFactorId||factorId===proofFactorId||!/^\d{6}$/.test(code)){render("Chọn hai thiết bị khác nhau và nhập mã mới / Select two distinct devices and enter a fresh code");return;}
-    if(!confirm("Gỡ "+(removeFactor.selectedOptions[0]?.textContent??"")+" và đăng xuất mọi phiên cloud? / Remove device and sign out all cloud sessions?"))return;
+    if(!await ask({title:"Gỡ thiết bị xác thực? / Remove this device?",details:[["Thiết bị / Device",removeFactor.selectedOptions[0]?.textContent??""]],text:"Mọi phiên cloud sẽ bị đăng xuất. / All cloud sessions will be signed out.",action:"Gỡ / Remove",danger:true}))return;
     proofCode.value="";busy=true;render();let message:string|undefined;
     try{const result=await active.removeMfa({factorId,proofFactorId,code});clearSetup();
         message=result.removed?(result.sessionsRevoked?"Đã gỡ thiết bị, thu hồi phiên / Device removed, sessions revoked":"Đã gỡ, chưa xác nhận thu hồi phiên / Device removed; revocation unconfirmed"):"Chưa xác nhận gỡ. Đăng nhập lại kiểm tra / Removal unconfirmed; sign in to check";

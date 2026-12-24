@@ -1,3 +1,4 @@
+import { ask } from "../shared/ask.js";
 import { reviewMonth, summarizeEmotions } from "../../domain/mind/insights.js";
 import { addReflection, emotions, LIMITS, removeEntry } from "../../domain/mind/journal.js";
 import { reflectionQuestions } from "../../domain/mind/prompts.js";
@@ -58,7 +59,7 @@ export const reflectionSection: SectionView = context => {
         used.length ? h("section", { class: "mind-block" }, h("h2", { text: say("Sáu tháng gần đây", "The last six months") }), h("div", { class: "table-scroll", tabindex: 0 }, grid), h("p", { class: "muted", text: say("Số lần bạn đã ghi. Không phải thước đo sức khỏe tinh thần.", "How often you wrote each one down. Not a measure of mental health.") })) : h("span", { hidden: true }),
         h("section", { class: "mind-block" }, h("h2", { text: say("Những trang đã viết", "Earlier pages") }), entries.length ? h("div", { class: "pages" }, ...entries.map(entry => {
             const asked = reflectionQuestions.find(item => item.id === entry.promptId), remove = h("button", { type: "button", class: "quiet", text: say("Xóa trang này", "Delete this page") });
-            remove.onclick = () => { if (confirm(say("Xóa trang này? Không thể hoàn tác.", "Delete this page? This cannot be undone."))) void context.save(current => removeEntry(current, entry.id), say("Đã xóa.", "Deleted.")); };
+            remove.onclick = async () => { if (await ask({title:say("Xóa trang này?","Delete this page?"),action:say("Xóa trang","Delete page"),text:say("Không thể hoàn tác.","This cannot be undone."),danger:true})) void context.save(current => removeEntry(current, entry.id), say("Đã xóa.", "Deleted.")); };
             return h("details", {}, h("summary", {}, dateTime(entry.at, language), h("small", { text: " · " + (asked ? pick(asked, language) : entry.text.slice(0, 60)) })), h("p", { class: "page-text", text: entry.text }), remove);
         })) : h("p", { class: "empty-note", text: say("Chưa có trang nào.", "No pages yet.") })),
     ];

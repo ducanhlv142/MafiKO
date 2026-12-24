@@ -1,3 +1,4 @@
+import { ask } from "./shared/ask.js";
 import { MobileWorkspaceGate } from "./mobile-workspace-gate.js";
 import { mountLedgerEditor } from "./shared/shared-ledger-editor.js";
 import { mountAdvancedEditor } from "./shared/advanced-ledger-editor.js";
@@ -95,7 +96,7 @@ export function mountMobileLedgerPanel(auth:MobileAuthController,gate=new Mobile
             assertMigrationSource(backup);
             signal.throwIfAborted();
             if(auth.state.status!=="verified"||document.hidden)throw Error("Expired or hidden");
-            const confirmed=window.confirm("Khởi tạo sổ tài khoản đang đăng nhập từ bản sao mã hóa? Sổ khách không bị thay đổi. / Initialize current account from encrypted backup? Guest data stays unchanged.\n\n"+summary(backup));
+            const confirmed=await ask({title:"Khởi tạo sổ từ bản sao? / Initialize from this backup?",text:["Sổ khách không bị thay đổi. / Guest data stays unchanged.",summary(backup)],action:"Khởi tạo / Initialize"});
             if(!confirmed)return null;
             signal.throwIfAborted();
             const saved=await repo.write(backup,{revision:0,digest:""},true);
@@ -142,7 +143,7 @@ export function mountMobileLedgerPanel(auth:MobileAuthController,gate=new Mobile
             assertMigrationMatch(before.backup,safety);
             signal.throwIfAborted();
             if(document.hidden||auth.state.status!=="verified")throw Error("Session changed");
-            if(!window.confirm("Mã hóa sổ và checkpoint hiện tại? Giữ bản sao độc lập và mật khẩu kho. Không có chức năng đặt lại mật khẩu. / Encrypt current ledger and checkpoint? Keep your independent backup and passphrase. No password reset."))return null;
+            if(!await ask({title:"Mã hóa sổ này? / Encrypt this ledger?",text:"Giữ bản sao độc lập và mật khẩu kho. Không có chức năng đặt lại mật khẩu. / Keep an independent backup and the passphrase. It cannot be reset.",action:"Mã hóa / Encrypt"}))return null;
             return repo.enableVault(secret,safety,true);
         },snapshot=>{
             display(snapshot);details.textContent=snapshot?summary(snapshot.backup):"";

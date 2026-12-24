@@ -1,3 +1,4 @@
+import { ask } from "../shared/ask.js";
 import { mergeJournals, parseJournal, serializeJournal } from "../../domain/mind/journal.js";
 import { MindStorageError } from "../../infrastructure/indexeddb/mind-repository.js";
 import { isProtectedBackup, MAX_PROTECTED_BYTES, protectBackup, unlockBackup } from "../../storage/protected-backup.js";
@@ -51,7 +52,7 @@ export const privacySection: SectionView = context => {
     }); };
     const lock = h("button", { type: "button", id: "mind-lock", text: say("Khóa ngay", "Lock now") }), decrypt = h("button", { type: "button", class: "quiet", id: "mind-decrypt", text: say("Tắt mã hóa", "Turn off encryption") });
     lock.onclick = () => { repository.lock(); clearScenario(); context.refresh(); };
-    decrypt.onclick = () => { if (confirm(say("Lưu nhật ký ở dạng không mã hóa trên thiết bị này?", "Store the journal unencrypted on this device?"))) void run(decrypt, async () => { await repository.disableEncryption(); context.refresh(); return say("Đã tắt mã hóa.", "Encryption is off."); }); };
+    decrypt.onclick = async () => { if (await ask({title:say("Bỏ mã hóa nhật ký?","Stop encrypting the journal?"),action:say("Bỏ mã hóa","Stop encrypting"),text:say("Ai dùng được trình duyệt này sẽ đọc được nhật ký.","Anyone who can use this browser will be able to read the journal."),cancel:say("Giữ mã hóa","Keep encryption"),danger:true})) void run(decrypt, async () => { await repository.disableEncryption(); context.refresh(); return say("Đã tắt mã hóa.", "Encryption is off."); }); };
 
     const exportPassword = secret(say("Mật khẩu cho file (bỏ trống nếu xuất không mã hóa)", "File passphrase (leave empty for an unencrypted export)"), "mind-export-password"), exportButton = h("button", { type: "submit", id: "mind-export", text: say("Xuất nhật ký", "Export journal") });
     const exportForm = h("form", { class: "mind-form", id: "mind-export-form" }, exportPassword.row, h("div", { class: "actions" }, exportButton));

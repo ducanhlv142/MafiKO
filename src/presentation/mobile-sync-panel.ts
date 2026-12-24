@@ -1,3 +1,4 @@
+import { ask } from "./shared/ask.js";
 import { MobileWorkspaceGate } from "./mobile-workspace-gate.js";
 import type { MobileAuthController } from "../application/mobile-auth-controller.js";
 import { MobileVaultSession,MobileVaultLocked } from "../infrastructure/indexeddb/mobile-vault.js";
@@ -40,7 +41,7 @@ export function mountMobileSync(auth:MobileAuthController,config:{url:string;key
             if(action==="save-base"){
                 if(plan.state!=="equal")return {message:report+"\nChỉ lưu mốc khi hai sổ khớp / Save base only when ledgers match"};
                 valid();
-                if(!window.confirm(report+"\n\nLưu mốc chung mã hóa trên thiết bị này? / Save encrypted common base on this device?"))return {message:"Đã hủy / Cancelled"};
+                if(!await ask({title:"Lưu mốc chung trên máy này? / Save the common base here?",text:report.split("\n").filter(Boolean),action:"Lưu mốc / Save base"}))return {message:"Đã hủy / Cancelled"};
                 const base=await saveMobileCommonBase(local,remote,plan,true,signal);
                 return {message:"Đã lưu mốc chung mã hóa / Encrypted common base saved · Cloud r"+base.revision};
             }
@@ -72,7 +73,7 @@ export function mountMobileSync(auth:MobileAuthController,config:{url:string;key
             }
             valid();
             const label=chosen==="merge"?"Hợp nhất → Mobile (cloud không đổi / cloud unchanged)":chosen==="push"?"Mobile → Cloud":"Cloud → Mobile";
-            if(!window.confirm(report+"\n\n"+label+"\nReplace destination only if backup matches? / Xác nhận ghi sổ đích?"))return {message:"Đã hủy / Cancelled"};
+            if(!await ask({title:"Ghi đè sổ đích? / Replace the destination?",text:[...report.split("\n").filter(Boolean),label],action:"Ghi / Replace",danger:true}))return {message:"Đã hủy / Cancelled"};
             // Even an uncertain local write may have committed; never keep stale editors visible.
             if(chosen!=="push")invalidateLocal();
             if(chosen==="merge"){

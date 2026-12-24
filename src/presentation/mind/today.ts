@@ -1,3 +1,4 @@
+import { ask } from "../shared/ask.js";
 import { addCheckIn, LIMITS, removeEntry, setFocus } from "../../domain/mind/journal.js";
 import type { CheckIn } from "../../domain/mind/journal";
 import { CALM_EVENT } from "../shared/calm-mode.js";
@@ -54,7 +55,7 @@ export const todaySection: SectionView = context => {
     const recent = [...journal.checkIns].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 12);
     const list = h("ul", { class: "entry-list" }, ...recent.map(entry => {
         const remove = h("button", { type: "button", class: "quiet", text: say("Xóa", "Delete"), "aria-label": say("Xóa lần ghi lúc ", "Delete check-in from ") + dateTime(entry.at, language) });
-        remove.onclick = () => { if (confirm(say("Xóa lần ghi này?", "Delete this check-in?"))) void context.save(current => removeEntry(current, entry.id), say("Đã xóa.", "Deleted.")); };
+        remove.onclick = async () => { if (await ask({title:say("Xóa lần ghi này?","Delete this check-in?"),action:say("Xóa lần ghi","Delete check-in"),text:say("Không thể hoàn tác.","This cannot be undone."),danger:true})) void context.save(current => removeEntry(current, entry.id), say("Đã xóa.", "Deleted.")); };
         const related = entry.transactionId && notes.get(entry.transactionId);
         return h("li", {}, emotionLine(entry.emotion), h("div", {}, h("strong", { text: pick(emotionNames[entry.emotion], language) }), h("small", { text: dateTime(entry.at, language) + " · " + say(...phases[entry.phase]) + (related ? " · " + related : "") }), entry.note ? h("p", { text: entry.note }) : undefined), remove);
     }));

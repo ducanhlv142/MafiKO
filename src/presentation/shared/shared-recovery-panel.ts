@@ -1,3 +1,4 @@
+import { ask } from "./ask.js";
 import type {FinanceBackup} from "../../storage/backup";
 import {compareLedgers} from "../../storage/data-portability.js";
 import {parseBackup} from "../../storage/restore.js";
@@ -43,7 +44,7 @@ export function mountSharedRecovery(parent:HTMLElement,language:"vi"|"en",restor
         finally{working=false;controls();}
     };
     previous.onclick=()=>{resetPreview();checkpoint();};
-    commit.onclick=()=>{if(!incoming||!current||working||externalBusy)return;if(!window.confirm(say("THAY TOÀN BỘ dữ liệu sổ SQLite hiện tại bằng bản xem trước?","REPLACE ALL current SQLite ledger records with the preview?")))return;restore(incoming,rev,sha);};
+    commit.onclick=async ()=>{if(!incoming||!current||working||externalBusy)return;if(!await ask({title:say("Thay toàn bộ sổ SQLite?","Replace the whole SQLite ledger?"),action:say("Thay toàn bộ","Replace everything"),text:say("Dữ liệu hiện tại sẽ được thay bằng bản xem trước, không gộp.","Current data is replaced by the preview, not merged."),cancel:say("Giữ sổ hiện tại","Keep current ledger"),danger:true}))return;restore(incoming,rev,sha);};
     root.append(title,notice,file,password,preview,previous,status,summary,commit);parent.append(root);controls();
     return {clear,render(b:FinanceBackup,revision:number,digest:string){clear();current=b;rev=revision;sha=digest;root.hidden=false;controls();},show,noCheckpoint(){status.textContent=say("Chưa có bản trước lần khôi phục.","No previous restore checkpoint.");},busy(value:boolean){externalBusy=value;controls();}};
 }

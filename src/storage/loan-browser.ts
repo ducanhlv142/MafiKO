@@ -1,3 +1,5 @@
+import { walletOption } from "../presentation/wallets/wallet-option.js";
+import { ask } from "../presentation/shared/ask.js";
 import { localizedError, localizeLoanMaturity } from "../presentation/shared/localization.js";
 import { uiText } from "../presentation/shared/workspace-localization.js";
 import { minorToDecimalString, safeAddMinor, safeSubtractMinor } from "../domain/finance/money.js";
@@ -417,10 +419,7 @@ async function start() {
             if (account.currency !== loan.currency) continue;
 
             paymentAccount.add(
-                new Option(
-                    `${account.name} · ${account.currency}`,
-                    account.id
-                )
+                walletOption(account)
             );
         }
 
@@ -510,15 +509,7 @@ async function start() {
             deleteButton.onclick = async () => {
                 if (writing) return;
 
-                const confirmed = window.confirm(
-                    uiText(`Xóa thanh toán ngày ${payment.date}?\n\n`, `Delete payment dated ${payment.date}?\n\n`) +
-
-                    uiText(`Tổng tiền: ${money(paymentTotal(payment))}\n\n`, `Total amount: ${money(paymentTotal(payment))}\n\n`) +
-
-                    uiText("Số dư, dư nợ và báo cáo thu chi sẽ được tính lại.\n", "Balances, outstanding debt and income/expense reports will be recalculated.\n") +
-
-                    uiText("Có thể khôi phục tại trang Lịch sử nếu dữ liệu liên quan vẫn hợp lệ.","Recover from History if related data remain valid.")
-                );
+                const confirmed = await ask({title:uiText("Xóa lần thanh toán này?","Delete this payment?"),action:uiText("Xóa thanh toán","Delete payment"),text:[uiText("Số dư, dư nợ và báo cáo sẽ được tính lại.","Balances, debt and reports are recalculated."),uiText("Có thể khôi phục tại trang Lịch sử nếu dữ liệu liên quan vẫn hợp lệ.","It can be recovered from History if related data remain valid.")],details:[[uiText("Ngày","Date"),payment.date],[uiText("Tổng tiền","Total"),money(paymentTotal(payment))]],danger:true});
 
                 if (!confirmed) return;
 
@@ -624,10 +615,7 @@ async function start() {
 
         for (const account of accounts) {
             accountSelect.add(
-                new Option(
-                    `${account.name} · ${account.currency}`,
-                    account.id
-                )
+                walletOption(account)
             );
         }
 
@@ -872,15 +860,7 @@ async function start() {
                     return;
                 }
 
-                const confirmed = window.confirm(
-                    uiText(`Xóa khoản vay của ${loan.counterparty}?\n\n`, `Delete loan for ${loan.counterparty}?\n\n`) +
-
-                    uiText(`Tiền gốc: ${money(loan.principalMinor)}\n\n`, `Principal: ${money(loan.principalMinor)}\n\n`) +
-
-                    uiText("Biến động tiền ban đầu sẽ bị loại khỏi số dư.\n", "The original cash movement will be removed from the balance.\n") +
-
-                    uiText("Có thể khôi phục tại trang Lịch sử nếu dữ liệu liên quan vẫn hợp lệ.","Recover from History if related data remain valid.")
-                );
+                const confirmed = await ask({title:uiText("Xóa khoản vay này?","Delete this loan?"),action:uiText("Xóa khoản vay","Delete loan"),text:[uiText("Khoản tiền ban đầu sẽ được loại khỏi số dư.","The original cash movement leaves the balance."),uiText("Có thể khôi phục tại trang Lịch sử nếu dữ liệu liên quan vẫn hợp lệ.","It can be recovered from History if related data remain valid.")],details:[[uiText("Đối tác","Counterparty"),loan.counterparty],[uiText("Tiền gốc","Principal"),money(loan.principalMinor)]],danger:true});
 
                 if (!confirmed) return;
 
@@ -1002,15 +982,7 @@ async function start() {
 
             const total = paymentTotal(payment);
 
-            const confirmed = window.confirm(
-                (loan.direction === "borrowed" ? uiText("Xác nhận trả nợ?\n\n", "Confirm repayment?\n\n") : uiText("Xác nhận thu hồi nợ?\n\n", "Confirm loan recovery?\n\n")) +
-
-                uiText(`Đối tác: ${loan.counterparty}\n`, `Counterparty: ${loan.counterparty}\n`) +
-
-                uiText(`Tổng tiền: ${formatMoney(total, loan.currency)}\n\n`, `Total amount: ${formatMoney(total, loan.currency)}\n\n`) +
-
-                uiText("Số dư tài khoản sẽ thay đổi.","Account balance will change.")
-            );
+            const confirmed = await ask({title:loan.direction==="borrowed"?uiText("Ghi lần trả nợ này?","Record this repayment?"):uiText("Ghi lần thu nợ này?","Record this collection?"),text:uiText("Số dư tài khoản sẽ thay đổi.","The account balance will change."),details:[[uiText("Đối tác","Counterparty"),loan.counterparty],[uiText("Tổng tiền","Total"),formatMoney(total, loan.currency)]],action:uiText("Ghi vào sổ","Record")});
 
             if (!confirmed) return;
 
@@ -1129,15 +1101,7 @@ async function start() {
                 }
                 : draft;
 
-            const confirmed = window.confirm(
-                (original ? uiText("Cập nhật khoản vay?\n\n", "Update loan?\n\n") : uiText("Tạo khoản vay?\n\n", "Create loan?\n\n")) +
-
-                uiText(`Đối tác: ${loan.counterparty}\n`, `Counterparty: ${loan.counterparty}\n`) +
-
-                uiText(`Tiền gốc: ${formatMoney(loan.principalMinor, loan.currency)}\n\n`, `Principal: ${formatMoney(loan.principalMinor, loan.currency)}\n\n`) +
-
-                uiText("Số dư và dư nợ có thể thay đổi.","Balances and debt may change.")
-            );
+            const confirmed = await ask({title:original?uiText("Cập nhật khoản vay?","Update this loan?"):uiText("Tạo khoản vay?","Create this loan?"),text:uiText("Số dư và dư nợ có thể thay đổi.","Balances and debt may change."),details:[[uiText("Đối tác","Counterparty"),loan.counterparty],[uiText("Tiền gốc","Principal"),formatMoney(loan.principalMinor, loan.currency)]],action:original?uiText("Cập nhật","Update"):uiText("Tạo khoản vay","Create loan")});
 
             if (!confirmed) return;
 

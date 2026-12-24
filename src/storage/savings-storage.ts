@@ -1,3 +1,4 @@
+import { isUsable } from "../domain/finance/account-lifecycle.js";
 import type { SavingsMutationCommand } from "../application/commands/savings-mutation";
 import type { SavingsPlan, SavingsMovement } from "../domain/finance/savings";
 import { isValidSavingsPlan, isValidSavingsMovement, summarizeSavings } from "../domain/finance/savings.js";
@@ -52,14 +53,17 @@ export function mutateSavings(db: IDBDatabase, command: SavingsMutationCommand):
                     if (movement.date > maxDate || movement.date < plan.startDate ||
                         movement.date < account.openingBalanceDate) throw new DomainError("INVALID_DATE");
                 }
+                function requireUsable(accountId: string) {
+                    if (!isUsable(current.accounts.find(a => a.id === accountId)!)) throw new DomainError("ACCOUNT_LOCKED");
+                }
                 function addPlan(plan: SavingsPlan) {
-                    validatePlan(plan); checkNewId("savingsPlans", plan.id);
+                    validatePlan(plan); requireUsable(plan.accountId); checkNewId("savingsPlans", plan.id);
                     const record = stampCreatedRecord(plan, now);
                     next.savingsPlans.push(record);
                     writes.push({ kind: "add", store: "savingsPlans", next: record });
                 }
                 function addMovement(movement: SavingsMovement, plan: SavingsPlan) {
-                    validateMovement(movement, plan); checkNewId("savingsMovements", movement.id);
+                    validateMovement(movement, plan); requireUsable(movement.accountId); checkNewId("savingsMovements", movement.id);
                     const record = stampCreatedRecord(movement, now);
                     next.savingsMovements.push(record);
                     writes.push({ kind: "add", store: "savingsMovements", next: record });

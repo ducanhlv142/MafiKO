@@ -1,3 +1,4 @@
+import { mutateAccount } from "./account-mutation.js";
 import { mutateAdjustment } from "../../storage/adjustment-storage.js";
 import { mutateRecurring } from "../../storage/recurring-storage.js";
 import { mutateGoal } from "../../storage/goal-storage.js";
@@ -231,6 +232,12 @@ export class IndexedDbFinanceRepository
             case "recurring.delete":
             case "recurring.resolve":
                 return mutateRecurring(this.db, command);
+
+            case "account.rename":
+            case "account.setStatus":
+            case "account.writeOff":
+            case "account.delete":
+                return mutateAccount(this.db, command);
 
             case "goal.save":
             case "goal.delete":

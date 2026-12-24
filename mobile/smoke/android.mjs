@@ -17,15 +17,30 @@ async function tap(pattern,label){
     const [x1,y1,x2,y2]=/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(node).slice(1).map(Number);
     shell("input","tap",String((x1+x2)>>1),String((y1+y2)>>1));
 }
+const crashes=()=>shell("logcat","-b","crash","-d","-t","60");
+/** A dropped debugging connection is retried only while the app starts, and only if the app itself kept running. */
 async function start(){
     shell("am","start","-W","-n",app+"/.MainActivity");
+    const first=await until(()=>shell("pidof",app),"App not running");
+    for(let attempt=1;;attempt++){
+        const web=await connect();
+        try{await until(()=>web.js("document.readyState==='complete'"),"First page did not load");await delay(3000);await web.js("1");return web;}
+        catch(error){
+            web.close();const now=shell("pidof "+app+" || true"),log=crashes();console.log("Connection "+attempt+" lost: "+error.message+"; process "+first+" -> "+(now||"gone")+"\n"+log);
+            if(now!==first||log.includes(app)||attempt===3)throw Error("The app did not stay up while starting");
+        }
+    }
+}
+async function connect(){
     const pid=await until(()=>shell("pidof",app),"App not running");
     adb("forward","tcp:9333","localabstract:webview_devtools_remote_"+pid);
     const page=await until(async()=>(await (await fetch("http://127.0.0.1:9333/json")).json()).find(target=>target.type==="page"),"No web view");
     const socket=new WebSocket(page.webSocketDebuggerUrl);await new Promise((done,fail)=>{socket.onopen=done;socket.onerror=fail;});
     let id=0;const waiting=new Map();
     socket.onmessage=event=>{const message=JSON.parse(event.data);waiting.get(message.id)?.(message);waiting.delete(message.id);};
+    let open=true;socket.onclose=()=>{open=false;for(const done of waiting.values())done({error:"Web view connection closed"});waiting.clear();};
     const js=async(expression,awaitPromise=true)=>{
+        if(!open)throw Error("Web view connection closed");
         const number=++id,answer=await new Promise(done=>{waiting.set(number,done);socket.send(JSON.stringify({id:number,method:"Runtime.evaluate",params:{expression,awaitPromise,returnByValue:true,allowUnsafeEvalBlockedByCSP:false}}));});
         if(answer.error||answer.result.exceptionDetails)throw Error(JSON.stringify(answer.error??answer.result.exceptionDetails.exception?.description));
         return answer.result.result.value;
@@ -41,7 +56,7 @@ async function open(web,page){
 async function run(web,phase,only){
     for(const step of steps)if(step.phase===phase&&!step.ios&&(!only||only.includes(step.name))){
         await open(web,step.page);
-        try{console.log("PASS "+step.name+": "+await web.js("(async()=>{"+step.script+"})()"));}catch(error){shot("failure");throw Error(step.name+": "+error.message);}
+        try{console.log("PASS "+step.name+": "+await web.js("(async()=>{"+step.script+"})()"));}catch(error){shot("failure");console.log(crashes());throw Error(step.name+": "+error.message);}
         shot(step.name.replaceAll(" ","-"));
     }
 }
@@ -53,7 +68,8 @@ web.close();shell("am","force-stop",app);web=await start();await run(web,"2");
 // Real export through the system dialogs, then check the saved bytes.
 await open(web,"account-demo.html");await until(()=>web.js("!document.querySelector('#export-backup').disabled"),"Export disabled");
 await web.js("setTimeout(()=>document.querySelector('#export-backup').click(),50)",false);
-await tap(/resource-id="android:id\/button1"/,"confirm");
+await until(()=>web.js("document.querySelector('#ask-dialog')?.open===true"),"Export question not shown");
+await web.js("setTimeout(()=>document.querySelector('#ask-dialog .ask-yes').click(),50)",false);
 await until(()=>/documentsui/.test(screen()),"System file picker not shown");shot("save-dialog");
 await tap(/resource-id="android:id\/button1"/,"Save");
 const saved=await until(()=>shell("find","/sdcard/Download","/sdcard/Documents","-name","mafiko-*.json").split("\n").find(Boolean),"No file saved");

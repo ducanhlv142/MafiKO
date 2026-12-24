@@ -16,7 +16,11 @@ No change to finance calculations, database versions, backup formats, sync, auth
 - Bundled Vietnamese typeface and tabular figures.
 - `npm run check:experience`: browser suite for all of the above, 320px to 4K, offline and network isolation.
 
+- Wallets can be renamed, frozen, closed, reopened, written off as lost, or deleted when they were never used. A frozen or closed wallet keeps its history and refuses new records.
+
 ### Changed
+
+- Every yes/no question uses MafiKO's own dialog: it names the record and amount, says what can be undone, and gives focus to the safe choice before anything destructive.
 
 - Stylesheets consolidated into tokens, themes, shell, dashboard, Mind and motion.
 - Mobile tab bar shows Mind in place of Budgets; Budgets is under More.

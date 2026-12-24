@@ -35,6 +35,7 @@ export const steps=[
     {phase:"2",ios:true,name:"sealed storage without entitlements",page:"index.html",script:`await ready();try{${vault}return "works";}catch(error){return "refused: "+error.name+" "+error.message;}`},
     {phase:"2",name:"offline panel text",page:"account-demo.html",script:`await ready();const status=await until(()=>$("#pwa-status")?.dataset.state,"No panel");if(status!=="native")throw Error(status);return $("#pwa-status").textContent;`},
     {phase:"2",ios:true,name:"export backup",page:"account-demo.html",script:`await ready();await until(()=>!$("#export-backup").disabled,"Export disabled");$("#export-backup").click();
+        await until(()=>$("#ask-dialog")?.open,"No question");$("#ask-dialog .ask-yes").click();
         await until(()=>$("#backup-status").textContent.includes("1"),"No backup");await new Promise(done=>setTimeout(done,2000));return $("#backup-status").textContent;`},
     // Phases 3 and 4 use a build with a synthetic sign-in project.
     {phase:"3",name:"first visit asks",page:"index.html",script:`await until(()=>location.pathname.endsWith("/welcome.html")&&$("#welcome-google")&&!$("#welcome-google").disabled,"No sign-in page");return "asked";`},

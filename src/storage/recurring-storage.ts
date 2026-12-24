@@ -1,3 +1,4 @@
+import { isUsable } from "../domain/finance/account-lifecycle.js";
 import type { RecurringMutationCommand } from "../application/commands/recurring-mutation";
 import { assertRecurringRules, nextOccurrence, occurrenceId } from "../domain/finance/recurring.js";
 import { assertCategoryReference, createCategoryCatalog } from "../domain/finance/category-catalog.js";
@@ -33,6 +34,8 @@ export function mutateRecurring(db: IDBDatabase, command: RecurringMutationComma
                         throw new DomainError("RECORD_CONFLICT", "Không thay đổi mốc lịch hoặc tiến độ đã xử lý.");
                     const next = current ? stampUpdatedRecord(current, rule, now) : stampCreatedRecord(rule, now);
                     assertRecurringRules([...snapshot.recurringRules.filter(r => r.id !== id), next], snapshot.accounts, snapshot.categories);
+                    // A paused schedule may keep a locked wallet; a running one may not.
+                    if (!next.paused && !isUsable(snapshot.accounts.find(a => a.id === next.accountId)!)) throw new DomainError("ACCOUNT_LOCKED");
                     if (!current || current.categoryId !== next.categoryId || current.kind !== next.kind || (current.paused && !next.paused))
                         assertCategoryReference(createCategoryCatalog(snapshot.categories), next.categoryId, next.kind);
                     if (current) updateWithHistory(tx, "recurringRules", current, next);

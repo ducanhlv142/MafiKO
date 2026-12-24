@@ -1,3 +1,4 @@
+import { ask } from "../presentation/shared/ask.js";
 import { uiText } from "../presentation/shared/workspace-localization.js";
 import type { Transaction, TransactionAllocation } from "../domain/finance/transaction";
 import type { FinanceBackup } from "./backup";
@@ -56,7 +57,7 @@ function render(){
     for(const r of refunds){
         const line=document.createElement("p");line.textContent=r.date+" · "+money(r.amountMinor)+" · "+label(r.categoryId)+" · "+r.note+" ";
         const button=document.createElement("button");button.type="button";button.textContent=uiText("Xóa khoản hoàn","Delete refund");
-        button.onclick=()=>{if(!busy&&window.confirm(uiText("Xóa khoản hoàn? Chi phí sẽ tăng lại.","Delete refund? Expenses will increase again.")))void write(()=>finance.deleteTransaction(r));};
+        button.onclick=async ()=>{if(!busy&&await ask({title:uiText("Xóa khoản hoàn tiền?","Delete this refund?"),action:uiText("Xóa khoản hoàn","Delete refund"),text:uiText("Chi phí sẽ tăng lại đúng số đã hoàn.","The expense goes back up by the refunded amount."),danger:true}))void write(()=>finance.deleteTransaction(r));};
         line.append(button);el("refunds").append(line);
     }
     if(!refunds.length)el("refunds").textContent=uiText("Chưa có hoàn tiền.","No refunds.");
@@ -87,7 +88,7 @@ split.onsubmit=e=>{
         void write(()=>finance.splitTransaction(t,single?[]:allocations,single?allocations[0].categoryId:undefined));
     }catch(e){status.textContent=localizedError(e);}
 };
-refund.onsubmit=e=>{
+refund.onsubmit=async e=>{
     e.preventDefault();if(busy)return;
     try{
         const t=current(),p=remaining[Number(category.value)],currency=accountOf(t).currency;
@@ -95,7 +96,7 @@ refund.onsubmit=e=>{
         const amountMinor=parseMoneyInput(amount.value,currency);
         if(amountMinor>p.amountMinor)throw new Error(uiText("Vượt số tiền còn được hoàn.","Exceeds remaining refundable amount."));
         const entry:Transaction={id:crypto.randomUUID(),refundOfId:t.id,accountId:t.accountId,kind:"expense",amountMinor,date:date.value,note:note.value.trim(),categoryId:p.categoryId};
-        if(window.confirm(uiText("Ghi nhận tiền thực tế đã hoàn về tài khoản gốc?","Record money actually refunded to the original account?")))void write(()=>finance.refundTransaction(t,entry,today()));
+        if(await ask({title:uiText("Ghi nhận khoản hoàn tiền?","Record this refund?"),action:uiText("Ghi nhận","Record"),text:uiText("Chỉ ghi khi tiền đã thực sự về tài khoản gốc.","Record it only when the money is back in the original account.")}))void write(()=>finance.refundTransaction(t,entry,today()));
     }catch(e){status.textContent=localizedError(e);}
 };
 refreshButton.onclick=async()=>{if(busy||!db)return;busy=true;setFields();try{await refresh();status.textContent="";}catch(e){status.textContent=localizedError(e);}finally{busy=false;setFields();}};

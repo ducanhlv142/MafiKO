@@ -1,3 +1,4 @@
+import { ask } from "./ask.js";
 import type {FinanceBackup} from "../../storage/backup";
 import type {SharedCommand} from "../../application/commands/shared-ledger-command";
 import type {Account} from "../../domain/finance/account";
@@ -59,7 +60,7 @@ export function mountLedgerEditor(parent:HTMLElement,language:"vi"|"en",submit:(
         error.textContent="";
     }
     operation.onchange=fill;account.onchange=fill;transaction.onchange=fill;kind.onchange=()=>categories();
-    form.onsubmit=event=>{
+    form.onsubmit=async event=>{
         event.preventDefault();if(!data||button.disabled)return;
         try{
             const op=operation.value;let command:SharedCommand;
@@ -75,7 +76,7 @@ export function mountLedgerEditor(parent:HTMLElement,language:"vi"|"en",submit:(
                 command=op==="transaction.create"?{type:op,accountId:a.id,...values}:{type:op,id:t!.id,...values};
             }else if(op==="transaction.delete"){const t=selectedTx();if(!t)throw Error();command={type:op,id:t.id};}
             else throw Error();
-            if(!window.confirm(storage==="mobile"?say("Xác nhận ghi vào sổ mobile?","Confirm change to mobile ledger?"):say("Xác nhận ghi thay đổi vào sổ SQLite chung?","Confirm this change to the shared SQLite ledger?")))return;
+            if(!await ask({title:say("Ghi thay đổi này?","Save this change?"),text:storage==="mobile"?say("Thay đổi được ghi vào sổ mobile.","The change goes to the mobile ledger."):say("Thay đổi được ghi vào sổ SQLite trên PC.","The change goes to the SQLite ledger on this PC."),action:say("Ghi vào sổ","Save to ledger")}))return;
             submit(command);
         }catch{error.textContent=say("Kiểm tra số tiền, tài khoản và các trường nhập.","Check the amount, account and input fields.");}
     };

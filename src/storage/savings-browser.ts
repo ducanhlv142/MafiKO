@@ -1,3 +1,5 @@
+import { walletOption } from "../presentation/wallets/wallet-option.js";
+import { ask } from "../presentation/shared/ask.js";
 import { uiText } from "../presentation/shared/workspace-localization.js";
 import type { FinanceSnapshot } from "../application/queries/finance-snapshot";
 import type { SavingsContext } from "../application/commands/savings-mutation";
@@ -56,7 +58,7 @@ function selectAccounts(f: HTMLFormElement, currency?: SavingsPlan["currency"], 
     s.replaceChildren(new Option(uiText("Chọn tài khoản","Select account"), ""));
     for (const a of snapshot.accounts) {
         if (a.kind === "credit_card" || (currency && a.currency !== currency)) continue;
-        s.add(new Option(a.name + " · " + a.currency, a.id));
+        s.add(walletOption(a));
     }
     if (selected) s.value = selected;
 }
@@ -132,8 +134,8 @@ function render() {
         const buttons = row.insertCell();
         action(buttons, uiText("Chi tiết","Details"), () => { selectedId = plan.id; renderDetail(); });
         action(buttons, uiText("Sửa","Edit"), () => editPlan(plan));
-        action(buttons, uiText("Xóa","Delete"), () => {
-            if (window.confirm(uiText("Xóa sổ này? Có thể khôi phục trong Lịch sử.","Delete this plan? It can be recovered from History."))) void write(() =>
+        action(buttons, uiText("Xóa","Delete"), async () => {
+            if (await ask({title:uiText("Xóa sổ tiết kiệm này?","Delete this savings plan?"),action:uiText("Xóa sổ","Delete plan"),text:uiText("Có thể khôi phục trong Lịch sử.","It can be recovered from History."),danger:true})) void write(() =>
                 finance.mutateSavings({ plan, movements }, { kind: "deletePlan" }, today()));
         }, movements.length > 0 || !!plan.renewedFromId || snapshot.savingsPlans.some(p => p.renewedFromId === plan.id));
     }
@@ -165,8 +167,8 @@ function renderDetail() {
         cell(row, money(m.amountMinor)); cell(row, m.note);
         const buttons = row.insertCell();
         action(buttons, uiText("Sửa","Edit"), () => editMovement(m), successor && m.kind === "withdrawal");
-        action(buttons, uiText("Xóa","Delete"), () => {
-            if (window.confirm(uiText("Xóa biến động? Số dư sẽ được tính lại.","Delete movement? Balance will be recalculated."))) void write(() =>
+        action(buttons, uiText("Xóa","Delete"), async () => {
+            if (await ask({title:uiText("Xóa biến động này?","Delete this movement?"),action:uiText("Xóa biến động","Delete movement"),text:uiText("Số dư sẽ được tính lại.","The balance is recalculated."),danger:true})) void write(() =>
                 finance.mutateSavings({ plan, movements }, { kind: "deleteMovement", expected: m }, today()));
         }, successor && m.kind === "withdrawal");
     }
@@ -201,7 +203,7 @@ async function write(operation: () => Promise<void>) {
     } catch (error) { status.textContent = localizedError(error); }
     finally { setBusy(false); }
 }
-form.onsubmit = event => {
+form.onsubmit = async event => {
     event.preventDefault(); if (busy) return;
     try {
         const original = editingPlan;
@@ -215,13 +217,13 @@ form.onsubmit = event => {
             interestMethod: value(form, "method") as SavingsPlan["interestMethod"], note: value(form, "note").trim(),
             renewedFromId: original?.renewedFromId };
         const plan = original ? { ...original, ...input } : createSavingsPlan(input);
-        if (!window.confirm(original ? uiText("Lưu thay đổi sổ?","Save plan changes?") : uiText("Mở sổ và chuyển tiền gốc từ tài khoản nguồn?","Open plan and transfer principal from source account?"))) return;
+        if (!await ask(original?{title:uiText("Lưu thay đổi của sổ?","Save plan changes?"),action:uiText("Lưu","Save")}:{title:uiText("Mở sổ tiết kiệm?","Open this savings plan?"),text:uiText("Tiền gốc sẽ được chuyển từ tài khoản nguồn.","The principal moves from the source account."),action:uiText("Mở sổ","Open plan")})) return;
         void write(() => original
             ? finance.mutateSavings({ plan: original, movements: snapshot.savingsMovements.filter(m => m.savingsId === original.id) }, { kind: "updatePlan", next: plan }, today())
             : finance.createSavings(plan, today()));
     } catch (error) { status.textContent = localizedError(error); }
 };
-movementForm.onsubmit = event => {
+movementForm.onsubmit = async event => {
     event.preventDefault(); if (busy) return;
     try {
         const ctx = context(); const original = editingMovement;
@@ -230,7 +232,7 @@ movementForm.onsubmit = event => {
             amountMinor: parseMoneyInput(value(movementForm, "amount"), ctx.plan.currency),
             date: value(movementForm, "date"), note: value(movementForm, "note").trim() };
         const movement = original ? { ...original, ...input } : createSavingsMovement(input);
-        if (!window.confirm(uiText("Ghi nhận biến động thực tế?","Record actual movement?"))) return;
+        if (!await ask({title:uiText("Ghi biến động này?","Record this movement?"),action:uiText("Ghi vào sổ","Record"),text:uiText("Chỉ ghi khi biến động đã thực sự xảy ra.","Record it only when it has actually happened.")})) return;
         void write(() => finance.mutateSavings(ctx, original ? { kind: "updateMovement", expected: original, next: movement }
             : { kind: "addMovement", movement }, today()));
     } catch (error) { status.textContent = localizedError(error); }
@@ -244,7 +246,7 @@ forecastForm.onsubmit = event => {
             uiText(" · Số dư dự kiến: "," · Estimated balance: ") + formatDisplayMoney(result.projectedBalanceMinor, plan.currency) + uiText(" · Đến "," · Through ") + result.through;
     } catch (error) { el("forecast-result").textContent = localizedError(error); }
 };
-renewForm.onsubmit = event => {
+renewForm.onsubmit = async event => {
     event.preventDefault(); if (busy) return;
     try {
         const ctx = context(); const plan = ctx.plan;
@@ -256,7 +258,7 @@ renewForm.onsubmit = event => {
             currency: plan.currency, accountId: plan.accountId, initialMinor: amount, startDate: date,
             maturityDate: value(renewForm, "maturity"), annualRateBps: parseAnnualRate(value(renewForm, "rate")),
             interestMethod: value(renewForm, "method") as SavingsPlan["interestMethod"], renewedFromId: plan.id, note: "" });
-        if (!window.confirm(uiText("Tất toán và mở sổ mới với toàn bộ số dư hiện tại?","Close and open a new plan with the entire current balance?"))) return;
+        if (!await ask({title:uiText("Tất toán và mở sổ mới?","Close and reopen as a new plan?"),action:uiText("Tất toán và mở mới","Close and reopen"),text:uiText("Toàn bộ số dư hiện tại chuyển sang sổ mới.","The entire current balance moves to the new plan.")})) return;
         void write(() => finance.mutateSavings(ctx, { kind: "renew", withdrawal, next }, today()));
     } catch (error) { status.textContent = localizedError(error); }
 };

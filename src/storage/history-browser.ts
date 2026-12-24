@@ -1,3 +1,4 @@
+import { ask } from "../presentation/shared/ask.js";
 import { openDatabase } from "./database.js";
 import { createBackup } from "./backup.js";
 import type { FinanceBackup } from "./backup";
@@ -28,7 +29,7 @@ function showEntry(entry: HistoryEntry, parent: HTMLElement, recover = false) {
         button.type = "button";
         button.textContent = translate("recover");
         button.onclick = async () => {
-            if (busy || !db || !current || !window.confirm(translate("confirmRecover"))) return;
+            if (busy || !db || !current || !await ask({title:uiText("Khôi phục bản ghi này?","Recover this record?"),text:translate("confirmRecover"),action:uiText("Khôi phục","Recover")})) return;
             busy = true;
             button.disabled = true;
             refreshButton.disabled = true;

@@ -1,3 +1,4 @@
+import { ask } from "./ask.js";
 import type {FinanceBackup} from "../../storage/backup";
 import {advancedFields} from "../../application/commands/advanced-ledger-command.js";
 import type {AdvancedType,AdvancedCommand} from "../../application/commands/advanced-ledger-command";
@@ -174,7 +175,7 @@ export function mountAdvancedEditor(parent:HTMLElement,language:"vi"|"en",page:s
         button.disabled=busy||!backup;
     }
     select.onchange=draw;
-    form.onsubmit=event=>{
+    form.onsubmit=async event=>{
         event.preventDefault();if(!backup||busy)return;
         try{
             const command:AdvancedCommand={type:op()};
@@ -188,7 +189,7 @@ export function mountAdvancedEditor(parent:HTMLElement,language:"vi"|"en",page:s
                 }else if(key==="paused"||key==="archived")command[key]=raw==="true";
                 else command[key]=raw;
             }
-            if(!window.confirm(page==="mobile-cloud.html"?say("Xác nhận "+titles[op()][0]+" vào sổ mobile?","Confirm "+titles[op()][1]+" in the mobile ledger?"):say("Xác nhận "+titles[op()][0]+" vào sổ SQLite chung?","Confirm "+titles[op()][1]+" in the shared SQLite ledger?")))return;
+            if(!await ask({title:say("Ghi thay đổi này?","Save this change?"),details:[[say("Thao tác","Action"),say(titles[op()][0],titles[op()][1])],[say("Sổ","Ledger"),page==="mobile-cloud.html"?"Mobile":say("SQLite trên PC","SQLite on this PC")]],action:say("Ghi vào sổ","Save to ledger")}))return;
             submit(command);
         }catch{error.textContent=say("Kiểm tra dữ liệu, tiền tệ và số tiền.","Check data, currency and amounts.");}
     };

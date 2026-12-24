@@ -9,7 +9,7 @@ import { DomainError } from "../domain/finance/errors.js";
 import { assertImportSnapshot } from "./import-snapshot.js";
 
 const recoverableStores: ReadonlySet<FinanceStore> = new Set([
-    "transactions", "transfers", "budgets", "loans", "loanPayments", "savingsPlans", "savingsMovements", "goals", "recurringRules",
+    "accounts", "transactions", "transfers", "budgets", "loans", "loanPayments", "savingsPlans", "savingsMovements", "goals", "recurringRules",
 ]);
 
 export function recoverDeletedRecord(db: IDBDatabase, historyId: string, expected: FinanceBackup): Promise<void> {
