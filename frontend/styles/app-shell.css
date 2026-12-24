@@ -167,7 +167,7 @@ tbody tr:last-child td{border-bottom:0}
 tbody tr:hover{background:var(--surface-alt)}
 td{overflow-wrap:anywhere}td button{min-height:36px;padding:5px 10px;font-size:var(--fs-xs)}
 td select{min-width:110px}
-[data-page="loans"] table,[data-page="budgets"] table,[data-page="categories"] table{min-width:680px}
+[data-page="loans"] table,[data-page="budgets"] table{min-width:680px}
 #accounts,#history,#payment-history,#loan-alerts,#budget-alerts,#integrity-counts,#integrity-issues,#csv-import-errors{list-style:none;padding:0;display:grid;gap:0;margin:var(--sp-3) 0}
 #history li,#payment-history li,#loan-alerts li,#budget-alerts li,#integrity-counts li,#integrity-issues li,#csv-import-errors li{padding:13px 2px;border-bottom:1px solid var(--border);overflow-wrap:anywhere}
 #history li:last-child,#payment-history li:last-child{border-bottom:0}
@@ -456,7 +456,7 @@ details.pwa-panel>summary{color:var(--muted);font-size:14px}
 .ask-dialog h2{margin:0 0 8px;font-size:21px;line-height:1.28;text-wrap:balance;overflow-wrap:anywhere}
 .ask-text{color:var(--muted);line-height:1.55;max-height:46dvh;overflow:auto}
 .ask-text p{margin:0 0 8px;overflow-wrap:anywhere;white-space:pre-line}
-.ask-details{margin:14px 0 4px;padding:4px 14px;border-radius:var(--radius);background:var(--surface-alt);border:1px solid var(--border);color:var(--text)}
+.ask-details{margin:14px 0 4px;padding:4px 14px;border-radius:var(--radius);background:var(--surface-alt);border:1px solid var(--border);color:var(--ink)}
 .ask-details>div{display:flex;justify-content:space-between;gap:18px;padding:9px 0}
 .ask-details>div+div{border-top:1px solid var(--border)}
 .ask-details dt{color:var(--muted);flex:none}
@@ -464,8 +464,59 @@ details.pwa-panel>summary{color:var(--muted);font-size:14px}
 .ask-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:22px}
 .ask-actions button{width:100%;min-height:48px;margin:0}
 .danger-solid{background:var(--negative);border-color:var(--negative);color:var(--bg);font-weight:600}
-.danger-solid:hover{background:color-mix(in srgb,var(--negative) 88%,var(--text));color:var(--bg)}
+.danger-solid:not(:disabled):hover,dialog .danger-solid:hover{border-color:var(--negative);background:color-mix(in srgb,var(--negative) 88%,var(--ink));color:var(--bg)}
 @media(max-width:340px){.ask-actions{grid-template-columns:1fr}.ask-yes{order:-1}}
+
+/* Categories: main ones first, sub-categories on demand */
+.category-pick{position:relative;display:inline-grid;min-width:0;max-width:100%;vertical-align:middle}
+label>.category-pick{display:grid;margin-top:5px}
+.category-pick>select{margin:0!important;width:100%;pointer-events:none}
+.category-pick>.category-open,.category-pick>.category-open:hover{position:absolute;inset:0;width:100%;min-height:0!important;margin:0!important;padding:0;border-color:transparent;background:transparent!important}
+.category-pick:hover>select:not(:disabled){border-color:var(--accent)}
+.category-pick>.category-open:disabled{opacity:0}
+.category-dialog{position:fixed;inset:auto;margin:0;left:var(--pick-left);top:var(--pick-top);bottom:var(--pick-bottom);width:var(--pick-width);max-width:none;max-height:var(--pick-height);padding:8px;border-radius:var(--radius);overflow:hidden;text-align:left}
+.category-dialog[open]{display:flex;flex-direction:column}
+.category-dialog::backdrop{background:transparent;backdrop-filter:none}
+.category-head{display:none;align-items:center;justify-content:space-between;gap:12px;padding:4px 4px 10px 10px;font-size:18px}
+.category-close{display:grid;place-items:center;width:44px;height:44px;padding:0;margin:0;border-color:transparent;background:transparent}
+.category-search{width:100%;margin:0 0 8px;flex:none}
+.category-tree{overflow:auto;min-height:0;overscroll-behavior:contain;padding:2px}
+.category-row{display:flex;align-items:center;gap:8px;min-height:42px;padding:8px 10px;padding-left:calc(12px + var(--level,0)*26px);border-radius:10px;cursor:pointer;color:var(--ink);line-height:1.35}
+.category-row:hover{background:var(--surface-alt)}
+.category-row:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.category-row[aria-selected="true"]{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.category-row .ui-icon{width:18px;height:18px;flex:none}
+.category-name{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.category-name small{display:block;color:var(--muted);font-weight:400}
+.category-row[aria-expanded]{font-weight:600}
+.category-children{flex:none;min-width:24px;padding:2px 7px;border-radius:99px;background:var(--surface-alt);color:var(--muted);font-size:12px;font-weight:600;text-align:center;font-family:var(--font-num)}
+.category-row:not([aria-expanded]){padding-left:calc(38px + var(--level,0)*26px)}
+[aria-expanded]>svg:first-child{transition:transform .16s ease}
+[aria-expanded="true"]:is(.category-row,.category-toggle)>svg:first-child{transform:rotate(90deg)}
+.category-none{margin:0;padding:14px 12px;color:var(--muted)}
+.category-line{display:flex;align-items:center;min-height:36px;padding-left:calc(28px + var(--level,0)*26px);overflow-wrap:anywhere}
+.category-line:has(>.category-toggle){padding-left:calc(var(--level,0)*26px)}
+.category-toggle,.category-toggle:not(:disabled):hover{display:flex;align-items:center;gap:8px;margin:0;padding:4px 8px 4px 2px;border-color:transparent;background:transparent;color:inherit;font-size:inherit;text-align:left}
+.category-toggle:hover strong{color:var(--accent)}
+.category-toggle svg{width:18px;height:18px;flex:none}
+.category-path,.category-note{margin-left:28px}
+.category-note{display:none;color:var(--muted);font-size:var(--fs-xs)}
+.category-table{container-type:inline-size}
+.category-table .category-actions{flex-wrap:nowrap;margin-top:0}
+.category-table td:last-child,.category-table th:last-child{width:1%;white-space:nowrap}
+.category-table .category-state-cell{overflow-wrap:normal}
+@container (max-width:620px){.category-kind-cell{display:none}}
+@container (max-width:480px){
+  .category-table :is(th,td).category-state-cell{display:none}
+  .category-note{display:block}
+  .category-table :is(th,td){padding-inline:4px}
+}
+@media(max-width:600px){
+  .category-dialog{left:0;right:0;top:auto;bottom:0;width:100%;max-height:min(620px,82dvh);border-radius:20px 20px 0 0;border-width:1px 0 0;padding:12px 12px calc(12px + env(safe-area-inset-bottom,0px))}
+  .category-dialog::backdrop{background:rgb(0 0 0/.45)}
+  .category-head{display:flex}
+  .category-row{min-height:50px;font-size:16px}
+}
 
 /* Wallet states and management */
 .wallet-badge{margin-left:auto;align-self:flex-start;flex:none;padding:3px 9px;border-radius:99px;font-size:12px;font-weight:600;color:var(--warning);background:var(--warning-soft)}
@@ -475,11 +526,11 @@ details.pwa-panel>summary{color:var(--muted);font-size:14px}
 #closed-wallets{margin-top:18px}
 #closed-wallets ul{list-style:none;padding:0}
 #closed-wallets .wallet-card{padding:16px;border:1px dashed var(--border);border-radius:var(--radius);min-width:0}
-.wallet-locked{padding:10px 14px;border-radius:var(--radius);background:var(--warning-soft);color:var(--text)}
+.wallet-locked{padding:10px 14px;border-radius:var(--radius);background:var(--warning-soft);color:var(--ink)}
 .wallet-dialog{width:min(520px,calc(100% - 24px));max-height:min(760px,92dvh);overflow:auto}
 .wallet-dialog h2{margin-bottom:14px}
 .wallet-now{display:flex;justify-content:space-between;align-items:baseline;gap:16px;margin:0 0 18px;color:var(--muted)}
-.wallet-now strong{font-size:22px;color:var(--text);overflow-wrap:anywhere;text-align:right}
+.wallet-now strong{font-size:22px;color:var(--ink);overflow-wrap:anywhere;text-align:right}
 #wallet-rename label{display:block;font-weight:600;margin-bottom:6px}
 .wallet-rename-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}
 .wallet-rename-row input,.wallet-rename-row button{min-height:46px;margin:0;width:100%}
@@ -488,7 +539,7 @@ details.pwa-panel>summary{color:var(--muted);font-size:14px}
 .wallet-choice h3{margin:0 0 4px;font-size:16px}
 .wallet-choice p{margin:0;color:var(--muted);line-height:1.5}
 .wallet-choice button{min-height:44px;margin:0}
-.wallet-blocked{color:var(--text)}
+.wallet-blocked{color:var(--ink)}
 #wallet-status{margin:4px 0 0;color:var(--negative);font-weight:600}
 #wallet-status:empty{display:none}
 @media(max-width:480px){.wallet-choice{grid-template-columns:1fr}.wallet-choice button{width:100%}}

@@ -1,4 +1,5 @@
 import { ask } from "./ask.js";
+import { asCategoryTree } from "../categories/category-picker.js";
 import type {FinanceBackup} from "../../storage/backup";
 import type {SharedCommand} from "../../application/commands/shared-ledger-command";
 import type {Account} from "../../domain/finance/account";
@@ -46,6 +47,7 @@ export function mountLedgerEditor(parent:HTMLElement,language:"vi"|"en",submit:(
     }
     function categories(preferred=""){
         options(category,[["",say("Không phân loại","Uncategorized")],...(data?.categories.filter(c=>c.kind===kind.value&&(!c.archived||c.id===preferred)).map(c=>[c.id,c.name+(c.archived?" (archived)":"")] as [string,string])??[])],preferred);
+        asCategoryTree(category,data?.categories??[]);
     }
     function today(){const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");}
     function fill(){

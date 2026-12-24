@@ -28,6 +28,10 @@ Mở **Tài khoản**, bấm **Quản lý** trên ví cần sửa.
 
 Ví đã có giao dịch không xóa hẳn được, vì xóa sẽ làm sai lịch sử và báo cáo cũ. MafiKO chỉ ghi sổ: tạm khóa hay đóng ví ở đây không khóa tài khoản thật ở ngân hàng.
 
+## Danh mục
+
+Ô chọn danh mục chỉ hiện danh mục lớn. Bấm vào danh mục có số bên cạnh để mở danh mục con; muốn chọn chính danh mục lớn thì bấm dòng "Chọn …" ngay bên dưới. Có thể gõ để tìm, không cần dấu. Trang **Danh mục** cũng gập mở như vậy, kèm nút **Mở hết**.
+
 ## Chủ đề
 
 Bấm **Giao diện**. Chọn một chủ đề để xem trước trên chính trang đang mở, rồi **Áp dụng** để lưu hoặc **Hủy** để quay lại. Sáng và tối chọn riêng. Có thể tắt hình trang trí và chuyển động. Chế độ tự động tính Tết theo âm lịch Việt Nam.

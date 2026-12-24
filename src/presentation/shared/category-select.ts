@@ -1,4 +1,5 @@
 import { uiText } from "./workspace-localization.js";
+import { asCategoryTree } from "../categories/category-picker.js";
 import type {
     CategoryCatalog,
     CategoryKind,
@@ -89,4 +90,6 @@ export function populateCategorySelect(
 
         select.value = "";
     }
+
+    asCategoryTree(select, records);
 }
