@@ -24,7 +24,7 @@ Chỉ chủ ứng dụng làm, một lần. Chưa làm thì MafiKO vẫn chạy 
 3. Mở **Project Settings → API Keys**, sao chép khóa bắt đầu bằng `sb_publishable_`. Khóa này được phép công khai.
 
 ## 3. MafiKO
-1. Mở `cloud.config.json` ở thư mục gốc, dán khóa vào `supabasePublishableKey`.
+1. Khóa của dự án KUVKO đã có sẵn trong `cloud.config.json`. Chỉ sửa file này khi đổi khóa hoặc dùng dự án Supabase khác.
 2. Chạy lại `Start-MafiKO.bat`. Dòng `Google sign-in: https://…` trong cửa sổ đen là đã bật.
 3. Đóng hết cửa sổ MafiKO rồi mở lại.
 
@@ -36,7 +36,7 @@ Dùng hai tài khoản Google và dữ liệu giả:
 - Sửa ở một bên, bấm **Đồng bộ ngay** ở cả hai, bên kia thấy.
 
 ## 5. Dùng trên điện thoại
-**App Android và iPhone** ([Module 40](MODULE-40-PHONE-APPS.md)): thêm vào **Redirect URLs** của Supabase, rồi build lại app sau khi đã dán khóa ở bước 3:
+**App Android và iPhone** ([Module 40](MODULE-40-PHONE-APPS.md)): thêm vào **Redirect URLs** của Supabase, rồi build lại app:
 
     vn.kuvko.mafiko://signin
     vn.kuvko.mafiko://signin\?state=*
