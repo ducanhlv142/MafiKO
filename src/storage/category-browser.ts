@@ -1,3 +1,4 @@
+import { planCategoryPreset } from "../domain/finance/category-preset.js";
 import { ask } from "../presentation/shared/ask.js";
 import { localizedError } from "../presentation/shared/localization.js";
 import { uiText } from "../presentation/shared/workspace-localization.js";
@@ -744,6 +745,46 @@ async function start() {
 
                 uiText("Đã tạo danh mục.","Category created.")
             );
+        }
+    };
+
+    document.querySelector<HTMLButtonElement>("#category-preset")!.onclick = async () => {
+        if (busy || !ready) return;
+        try {
+            const expected = records.map(record => ({ ...record }));
+            const plan = planCategoryPreset(expected);
+            const expense = plan.created.filter(record => record.kind === "expense").length;
+            const income = plan.created.length - expense;
+            const skipped = (plan.archived || plan.blocked)
+                ? uiText(` Giữ nguyên ${plan.archived} mục đã lưu trữ; bỏ qua ${plan.blocked} mục con của nhóm đã lưu trữ.`,
+                    ` Kept ${plan.archived} archived categories; skipped ${plan.blocked} children of archived groups.`)
+                : "";
+            if (!plan.created.length) {
+                showStatus(uiText("Không có danh mục mới cần thêm.", "No new categories to add.") + skipped, "success");
+                return;
+            }
+            if (!await confirmDiscardDraft()) return;
+            if (!await ask({
+                title: uiText("Thêm bộ danh mục đầy đủ?", "Apply complete category preset?"),
+                text: uiText(
+                    "Chỉ thêm mục còn thiếu vào sổ hiện tại. Không thay đổi tên, nhóm cha, trạng thái hay lịch sử của mục đã có. Bộ danh mục bằng tiếng Việt.",
+                    "Only missing categories are added to this ledger. Existing names, parents, status and history stay unchanged. The preset uses Vietnamese names."),
+                details: [
+                    [uiText("Chi phí mới", "New expense categories"), String(expense)],
+                    [uiText("Thu nhập mới", "New income categories"), String(income)],
+                    [uiText("Đang có", "Already present"), String(plan.existing)],
+                    [uiText("Đã lưu trữ (giữ nguyên)", "Archived (unchanged)"), String(plan.archived)],
+                    [uiText("Bỏ qua do nhóm đã lưu trữ", "Skipped under archived groups"), String(plan.blocked)],
+                ],
+                action: uiText(`Thêm ${plan.created.length} danh mục`, `Add ${plan.created.length} categories`),
+                cancel: uiText("Hủy", "Cancel"),
+            })) return;
+            await runWrite(
+                () => finance.applyCategoryPreset(expected),
+                uiText(`Đã thêm ${plan.created.length} danh mục mới.`, `Added ${plan.created.length} new categories.`) + skipped
+            );
+        } catch (error) {
+            showStatus(errorMessage(error), "error");
         }
     };
 

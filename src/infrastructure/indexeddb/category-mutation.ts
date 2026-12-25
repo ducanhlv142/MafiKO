@@ -1,5 +1,6 @@
+import { planCategoryPreset } from "../../domain/finance/category-preset.js";
 import { HISTORY_STORE, addWithHistory, updateWithHistory, deleteWithHistory } from "../../storage/record-history.js";
-import { stampCreatedRecord, stampUpdatedRecord, sameRecordState } from "../../domain/finance/record-metadata.js";
+import { stampCreatedRecord, stampUpdatedRecord, sameRecordState, sameRecordSet } from "../../domain/finance/record-metadata.js";
 import type { CategoryRecord } from
     "../../domain/finance/category-catalog";
 
@@ -61,6 +62,18 @@ export function mutateCategory(
                     request.result;
 
                 assertValidCategoryCatalog(records);
+
+                if (input.type === "category.applyPreset") {
+                    if (!sameRecordSet(records, input.expected)) {
+                        throw new DomainError("RECORD_CONFLICT");
+                    }
+                    const plan = planCategoryPreset(records);
+                    const now = new Date().toISOString();
+                    for (const record of plan.created) {
+                        addWithHistory(tx, "categories", stampCreatedRecord(record, now));
+                    }
+                    return;
+                }
 
                 // ============================
                 // CREATE
