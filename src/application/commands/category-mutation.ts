@@ -12,6 +12,11 @@ export type CategoryDefinitionChanges = Pick<
 export type CategoryMutationCommand =
 
     | {
+        type: "category.applyPreset";
+        expected: readonly CategoryRecord[];
+    }
+
+    | {
         type: "category.create";
 
         kind: CategoryKind;

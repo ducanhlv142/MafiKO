@@ -315,6 +315,10 @@ export class FinanceService {
     // CATEGORY MUTATIONS
     // ========================================
 
+    applyCategoryPreset(expected: readonly CategoryRecord[]): Promise<void> {
+        return this.repository.mutate({ type: "category.applyPreset", expected });
+    }
+
     createCategory(
         kind: CategoryKind,
         name: string,

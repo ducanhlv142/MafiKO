@@ -257,6 +257,7 @@ export class IndexedDbFinanceRepository
             case "savings.mutate":
                 return mutateSavings(this.db, command);
 
+            case "category.applyPreset":
             case "category.create":
 
             case "category.update":

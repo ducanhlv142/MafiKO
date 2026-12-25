@@ -63,6 +63,7 @@ Switch workspace explicitly from the app. Browser data does not become private t
 
 - Income, expense, accounts and same-currency transfers; refunds and split allocations.
 - Monthly budgets, loans/repayment, savings, goals and recurring schedules.
+- In the Browser Workspace (including Google-account ledgers), open **Danh mục / Categories → Thêm toàn bộ danh mục / Apply complete preset**. Preview and add the missing entries from a Vietnamese 286-category preset (30 groups, 256 subcategories) in one transaction. Matching names and built-in IDs are reused, archived categories are not restored, and existing assignments/history remain unchanged. Apply on one synced device; the normal encrypted sync carries categories to the others. The legacy SQLite account workspace does not expose this preset.
 - Currency-specific net worth and reporting; no implicit FX conversion.
 - JSON backups, CSV/Excel exchange, audit history and integrity checks.
 - Three-layer dashboard: overview, intelligence and awareness, with movable widgets and interactive charts.

@@ -1,3 +1,4 @@
+import { planCategoryPreset } from "../../src/domain/finance/category-preset.js";
 import {
     describe,
     it,
@@ -541,5 +542,60 @@ describe("Atomic Category Mutations", () => {
         expect(
             (await getCategory("food")).name
         ).toBe("Ẩm thực");
+    });
+});
+describe("Complete category preset transaction", () => {
+    it("adds missing records with history and preserves the rest of the ledger; repeat is a no-op", async () => {
+        await finance.createCategory("expense", "Cà phê", "food");
+        await finance.createCategory("expense", "Xây dựng & cải tạo");
+        const before = await createBackup(db);
+        const preview = planCategoryPreset(before.categories);
+        await finance.applyCategoryPreset(before.categories);
+        const after = await createBackup(db);
+        expect(after.categories).toHaveLength(before.categories.length + preview.created.length);
+        for (const record of before.categories) expect(after.categories.find(r => r.id === record.id)).toEqual(record);
+        const added = after.categories.filter(r => !before.categories.some(old => old.id === r.id));
+        expect(added).toHaveLength(preview.created.length);
+        expect(added.every(r => r.revision === 1 && r.createdAt === r.updatedAt && !!r.createdAt)).toBe(true);
+        expect(after.recordHistory.slice(0, before.recordHistory.length)).toEqual(before.recordHistory);
+        const newHistory = after.recordHistory.slice(before.recordHistory.length);
+        expect(newHistory).toHaveLength(added.length);
+        for (const record of added) expect(newHistory.find(e => e.recordId === record.id)).toMatchObject({ store: "categories", operation: "create", before: null, after: record });
+        const stable = ({ categories, recordHistory, exportedAt, ...rest }: typeof before) => rest;
+        expect(stable(after)).toEqual(stable(before));
+        await finance.applyCategoryPreset(after.categories);
+        const repeated = await createBackup(db);
+        expect(repeated.categories).toEqual(after.categories);
+        expect(repeated.recordHistory).toEqual(after.recordHistory);
+        // Backup parsing/restore must accept the enlarged catalog and its audit history.
+        expect(parseBackup(JSON.stringify(repeated)).categories).toEqual(after.categories);
+    });
+
+    it("rejects stale preview without partially adding any categories or history", async () => {
+        const expected = await finance.listCategories();
+        await finance.createCategory("expense", "Ăn sáng", "food");
+        const before = await createBackup(db);
+        await expect(finance.applyCategoryPreset(expected)).rejects.toMatchObject({ code: "RECORD_CONFLICT" });
+        const after = await createBackup(db);
+        expect(after.categories).toEqual(before.categories);
+        expect(after.recordHistory).toEqual(before.recordHistory);
+    });
+
+    it("serializes simultaneous applies across two tabs", async () => {
+        const second = await openDatabase();
+        try {
+            const other = new FinanceService(new IndexedDbFinanceRepository(second));
+            const expected = await finance.listCategories();
+            const plan = planCategoryPreset(expected);
+            const result = await Promise.allSettled([
+                finance.applyCategoryPreset(expected),
+                other.applyCategoryPreset(expected),
+            ]);
+            expect(result.filter(r => r.status === "fulfilled")).toHaveLength(1);
+            expect(result.find(r => r.status === "rejected")).toMatchObject({ reason: { code: "RECORD_CONFLICT" } });
+            expect(await finance.listCategories()).toHaveLength(expected.length + plan.created.length);
+        } finally {
+            second.close();
+        }
     });
 });

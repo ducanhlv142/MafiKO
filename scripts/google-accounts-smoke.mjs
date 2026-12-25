@@ -109,6 +109,43 @@ try{
     assert.deepEqual(await phone.ledger(),original);
     console.log("Second device PASS: wrong passphrase refused, same ledger arrives.");
 
+    // The opt-in category preset operates on the signed-in account, not the
+    // anonymous database. Preview is read-only, repeat is idempotent, and the
+    // encrypted cloud sync carries the new hierarchy to the second device.
+    const categories=async who=>who.js(`(async()=>{
+        const {openDatabase}=await import('/dist-web/storage/database.js'),{createBackup}=await import('/dist-web/storage/backup.js');
+        const db=await openDatabase();try{return (await createBackup(db)).categories.sort((a,b)=>a.id.localeCompare(b.id));}finally{db.close();}
+    })()`);
+    const beforePreset=await categories(pc);
+    await pc.visit("/categories.html");await pc.on("/categories.html");
+    await until(()=>pc.js("!document.querySelector('#category-controls').disabled"),"Category controls unavailable");
+    await pc.js("window.askManually=true");
+    await pc.click("#category-preset");await pc.wait("#ask-dialog[open]");
+    assert.match(await pc.js("document.querySelector('#ask-title').textContent"),/danh mục|category preset/i);
+    assert.deepEqual(await categories(pc),beforePreset);
+    await pc.click(".ask-no");await until(()=>pc.js("!document.querySelector('#ask-dialog')"),"Preset cancel failed");
+    assert.deepEqual(await categories(pc),beforePreset);
+    await pc.click("#category-preset");await pc.wait("#ask-dialog[open]");await pc.click(".ask-yes");
+    await until(()=>pc.js("/Đã thêm|Added .* new categories/.test(document.querySelector('#category-status').textContent)"),"Preset not applied",30000);
+    const expandedPreset=await categories(pc);
+    assert.ok(expandedPreset.length>=286);
+    for(const record of beforePreset)assert.deepEqual(expandedPreset.find(r=>r.id===record.id),record);
+    assert.equal(expandedPreset.find(r=>r.name==="Ăn sáng")?.parentId,"food");
+    assert.equal(expandedPreset.find(r=>r.name==="Lương công việc chính")?.parentId,"salary");
+    assert.deepEqual(await pc.ledger(),original);
+    await pc.click("#category-preset");
+    await until(()=>pc.js("/Không có danh mục mới|No new categories to add/.test(document.querySelector('#category-status').textContent)"),"Preset repeated");
+    assert.deepEqual(await categories(pc),expandedPreset);
+    await pc.shot("category-preset-desktop");
+    await pc.visit("/index.html");await pc.on("/index.html");await pc.sync();
+    await phone.sync();await until(async()=>JSON.stringify(await categories(phone))===JSON.stringify(expandedPreset),"Preset hierarchy did not sync",40000);
+    await phone.viewport(390,844,true);await phone.visit("/categories.html");await phone.on("/categories.html");
+    await until(()=>phone.js("!document.querySelector('#category-controls').disabled"),"Phone category controls unavailable");
+    assert.ok(await phone.js("document.documentElement.scrollWidth<=document.documentElement.clientWidth"),"Preset page overflows");
+    await phone.shot("category-preset-phone");
+    await phone.visit("/index.html");await phone.on("/index.html");
+    console.log("Category preset PASS: preview, cancel, apply, repeat, ledger preservation, mobile and second-device sync.");
+
     // Separate changes on both devices, one of them offline, come together.
     await phone.cdp("Network.emulateNetworkConditions",{offline:true,latency:0,downloadThroughput:-1,uploadThroughput:-1});
     await phone.command(spend(41000,"Phone offline"));await phone.sync("offline");
@@ -140,6 +177,7 @@ try{
     await phone.type("#welcome-passphrase","another synthetic passphrase");await phone.type("#welcome-repeat","another synthetic passphrase");await phone.js("document.querySelector('#welcome-ack').checked=true");
     await phone.click("#welcome-stage button[type=submit]");await phone.on("/index.html");await phone.settled();
     assert.deepEqual(await phone.ledger(),{accounts:0,transactions:[]});assert.equal(rows.size,2);
+    assert.equal((await categories(phone)).length,11,"Another account must not receive the preset");
     assert.match(await phone.js("document.querySelector('#workspace-mode').textContent"),/bao@example\.test/);
     console.log("Separation PASS: second person starts empty, both cloud ledgers separate.");
 
