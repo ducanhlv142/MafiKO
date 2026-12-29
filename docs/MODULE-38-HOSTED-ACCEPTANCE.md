@@ -2,6 +2,8 @@
 
 Status: release candidate, not stable production acceptance. The local desktop runtime remains loopback-only; no schema change, actual finance data transfer, mandatory hosting, billing change or deployment. The two automated gates below are read-only and cannot create accounts or complete OAuth.
 
+> For the public site, use `Phat-hanh.bat` ([guide](PHAT-HANH-WEB.md)); it publishes to the name `mafiko` in `wrangler.jsonc`. The manual commands below use the generated `mafiko-mobile` name, which is a separate site with a separate link.
+
 ## 1. Choose a dedicated HTTPS test origin
 
 The static package works at the root of a dedicated HTTPS origin, not under a project subpath. Recommended no-mandatory-fee option: Cloudflare Workers **Free**, static assets only, using its `workers.dev` subdomain. No paid Worker script, database, custom domain, API purchase or local-port exposure. Provider limits and conditions can change: check the pricing page and account plan before deploying; stop if payment or an upgrade is requested. An existing worker at the same name may be replaced by deployment, so choose a fresh test account/name and check the target first. The default generated name is `mafiko-mobile`.

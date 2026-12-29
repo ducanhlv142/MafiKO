@@ -147,6 +147,10 @@ Maintained by **KolfLDA**. No mandatory new paid service for the local core. Opt
 
 Report issues via [GitHub Issues](https://github.com/ducanhlv142/MafiKO/issues). Never attach real financial records, passwords, API keys or tokens. MafiKO is not a bank or professional financial adviser.
 
+### Publish the web version
+
+The owner double-clicks `Phat-hanh.bat` to build, verify and publish the static package to Cloudflare Workers (free plan) with `wrangler.jsonc`. Nothing is published automatically. See the [publishing guide](docs/PHAT-HANH-WEB.md).
+
 ### Hosted test acceptance
 
 [Module 38 — Cloudflare Free + Supabase/Google setup and hosted acceptance](docs/MODULE-38-HOSTED-ACCEPTANCE.md) provides the owner-controlled HTTPS deployment checklist, read-only `npm run check:provider` and anchored `npm run check:hosted` gate. Live provider public/SQL checks are separate from real Google sign-in, phone installation, CAPTCHA and authenticated sync acceptance. No deployment is performed by these verification commands.
