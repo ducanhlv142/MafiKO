@@ -96,7 +96,10 @@ function Install-MafiKOPortableRuntime {
         $tar = Join-Path $env:SystemRoot 'System32\tar.exe'
         if (Test-Path -LiteralPath $tar -PathType Leaf) {
             [void](New-Item -ItemType Directory -Path $extract)
-            & $tar -xf $zip -C $extract | Out-Host
+            # tar.exe cannot open absolute paths with letters outside the system code
+            # page (for example an accented Windows user name). Relative names work.
+            Push-Location -LiteralPath $stage
+            try { & $tar -xf $archive.File -C 'extracted' | Out-Host } finally { Pop-Location }
             if ($LASTEXITCODE -ne 0) { throw 'Node.js ZIP extraction failed.' }
         } else {
             Expand-Archive -LiteralPath $zip -DestinationPath $extract
