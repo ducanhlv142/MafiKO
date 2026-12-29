@@ -1,2 +1,6 @@
 # Official KUVKO v1.0.0 SVGs must retain exact upstream bytes on every OS.
 frontend/assets/brand/svg/*.svg -text
+
+# cmd.exe needs CRLF; Windows PowerShell 5.1 needs the UTF-8 BOM kept in this script.
+Phat-hanh.bat text eol=crlf
+scripts/phat-hanh.ps1 text eol=crlf

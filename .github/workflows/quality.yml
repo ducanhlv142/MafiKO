@@ -166,3 +166,12 @@ jobs:
       - name: Windows one-click launcher without preinstalled Node or npm
         shell: powershell
         run: .\scripts\windows-launcher-smoke.ps1
+
+  windows-publish-launcher:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Phat-hanh.bat in an accented folder without Node (synthetic Cloudflare, no deployment)
+        shell: powershell
+        run: .\scripts\phat-hanh-smoke.ps1

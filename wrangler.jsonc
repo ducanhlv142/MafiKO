@@ -1,0 +1,16 @@
+{
+    // Cloudflare Workers Static Assets (free plan). Published only by Phat-hanh.bat.
+    // The name is part of the public link. Changing it creates a different site, and
+    // browser ledgers saved on the old link do not move to the new one.
+    "name": "mafiko",
+    "compatibility_date": "2025-01-01",
+    "workers_dev": true,
+    "preview_urls": false,
+    "assets": {
+        // Only the verified package made by "npm run package:mobile"; never the repository.
+        "directory": "./dist/mobile-deploy/public",
+        // Every page is a real .html file, and the offline shell rejects redirects.
+        "html_handling": "none",
+        "not_found_handling": "none"
+    }
+}
